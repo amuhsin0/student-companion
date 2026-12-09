@@ -23,7 +23,8 @@ export interface Citation { n: number; chunkId: string; documentId: string; titl
 export interface TutorMessage { id: string; role: 'user' | 'assistant'; content: string; mode: TutorMode; citations: Citation[]; createdAt: string }
 export interface TutorThread { id: string; courseId: string | null; title: string; createdAt: string; updatedAt: string }
 export interface TutorThreadDetail extends TutorThread { messages: TutorMessage[] }
-export interface AskResult { threadId: string; question: TutorMessage; answer: TutorMessage; grounded: boolean; searched: number }
+export interface AskResult { threadId: string; question: TutorMessage; answer: TutorMessage; grounded: boolean; searched: number; hintsOnly: boolean }
+export interface AiBudget { monthlyTokens: number | null; usedThisMonth: number; resetsOn: string }
 
 export function documentsApi(universityId: string) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
@@ -61,6 +62,30 @@ export function tutorApi(universityId: string) {
     thread: (id: string) => call<TutorThreadDetail>(`/threads/${id}`),
     remove: (id: string) => call(`/threads/${id}`, 'DELETE'),
     ask: (q: { threadId?: string; courseId?: string | null; question: string; mode: TutorMode }) => call<AskResult>('/ask', 'POST', q),
+    /** As ask, with the words handed to onDelta as they are written. Resolves with the saved answer. */
+    askStream: async (q: { threadId?: string; courseId?: string | null; question: string; mode: TutorMode }, onDelta: (text: string) => void): Promise<AskResult> => {
+      const r = await apiResponse('/tutor/ask/stream', { method: 'POST', universityId, body: JSON.stringify(q) });
+      if (!r.body) throw new Error('The AI Tutor could not answer just now. Try again in a moment.');
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (value) buf += decoder.decode(value, { stream: true });
+        let end: number;
+        while ((end = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, end);
+          buf = buf.slice(end + 2);
+          const event = /^event: (.+)$/m.exec(block)?.[1];
+          const data = JSON.parse(/^data: (.+)$/m.exec(block)?.[1] ?? 'null');
+          if (event === 'delta') onDelta(data.text);
+          else if (event === 'done') return data as AskResult;
+          else if (event === 'error') throw Object.assign(new Error(data.message), { status: data.status, body: data });
+        }
+        if (done) break;
+      }
+      throw new Error('The connection closed before the answer finished. It may still appear in this conversation shortly.');
+    },
   };
 }
 

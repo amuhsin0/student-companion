@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 // Requests for Notifications: a person's own in-app messages, and course announcements from staff.
 
-export const NOTIFICATION_KINDS = ['announcement', 'course_change', 'enrolled', 'deadline', 'at_risk'] as const;
+export const NOTIFICATION_KINDS = ['announcement', 'course_change', 'enrolled', 'deadline', 'at_risk', 'ai_budget'] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 

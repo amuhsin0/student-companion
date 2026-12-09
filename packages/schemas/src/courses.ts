@@ -6,6 +6,11 @@ import { ASSESSMENT_TYPES } from './planner.js';
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
 const title = z.string().trim().min(1).max(160);
 
+/** How the AI Tutor treats a course: any mode, hints only, or not at all. Set by the course's staff. */
+export const COURSE_TUTOR_MODES = ['open', 'hints', 'off'] as const;
+export const CourseTutorMode = z.enum(COURSE_TUTOR_MODES);
+export type CourseTutorMode = z.infer<typeof CourseTutorMode>;
+
 export const SESSION_KINDS = ['lecture', 'lab', 'tutorial', 'seminar'] as const;
 export const ENROLLMENT_ROLES = ['STUDENT', 'LECTURER'] as const;
 
@@ -19,7 +24,7 @@ const courseFields = {
 };
 export const CourseInput = z.object({ ...courseFields, description: courseFields.description.default(''), difficulty: courseFields.difficulty.default(3) });
 export type CourseInput = z.infer<typeof CourseInput>;
-export const CoursePatch = z.object({ ...courseFields, archived: z.boolean() }).partial();
+export const CoursePatch = z.object({ ...courseFields, archived: z.boolean(), tutorMode: CourseTutorMode }).partial();
 export type CoursePatch = z.infer<typeof CoursePatch>;
 export const CourseQuery = z.object({ archived: z.enum(['true', 'false']).optional() });
 export type CourseQuery = z.infer<typeof CourseQuery>;

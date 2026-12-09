@@ -6,6 +6,8 @@ export type TopicStatus = 'new' | 'studied' | 'mastered';
 
 export interface CourseSummary {
   id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean;
+  /** How the AI Tutor treats the course. */
+  tutorMode: 'open' | 'hints' | 'off';
   departmentId: string | null; department: string | null; topics: number; students: number; myRole: MyRole;
 }
 export interface CourseTopic { id: string; title: string; position: number; status?: TopicStatus }
@@ -14,6 +16,7 @@ export interface CourseSession { id: string; kind: string; weekday: number; star
 export interface Person { id: string; email: string; displayName: string | null }
 export interface CourseDetail {
   id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean;
+  tutorMode: 'open' | 'hints' | 'off';
   department: { id: string; code: string; name: string } | null;
   myRole: MyRole; canEdit: boolean; canEnroll: boolean;
   topics: CourseTopic[]; assessments: CourseAssessment[]; sessions: CourseSession[];
@@ -29,7 +32,7 @@ export function coursesApi(universityId: string) {
     list: (archived = false) => call<CourseSummary[]>(`/courses${archived ? '?archived=true' : ''}`),
     get: (id: string) => call<CourseDetail>(c(id)),
     create: (b: { code: string; title: string; term: string; difficulty: number; description?: string; departmentId?: string | null }) => call<CourseSummary>('/courses', 'POST', b),
-    update: (id: string, b: Partial<{ title: string; description: string; difficulty: number; archived: boolean }>) => call(c(id), 'PATCH', b),
+    update: (id: string, b: Partial<{ title: string; description: string; difficulty: number; archived: boolean; tutorMode: 'open' | 'hints' | 'off' }>) => call(c(id), 'PATCH', b),
     addTopic: (id: string, title: string) => call(`${c(id)}/topics`, 'POST', { title }),
     removeTopic: (id: string, tid: string) => call(`${c(id)}/topics/${tid}`, 'DELETE'),
     addAssessment: (id: string, b: Omit<CourseAssessment, 'id'>) => call(`${c(id)}/assessments`, 'POST', b),

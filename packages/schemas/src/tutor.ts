@@ -21,3 +21,7 @@ export const TutorAsk = z.object({
   mode: TutorMode.default('explain'),
 });
 export type TutorAsk = z.infer<typeof TutorAsk>;
+
+/** A University Admin's monthly AI allowance, in model tokens; null removes the limit. */
+export const AiBudgetInput = z.object({ monthlyTokens: z.number().int().min(10_000).max(100_000_000_000).nullable() });
+export type AiBudgetInput = z.infer<typeof AiBudgetInput>;

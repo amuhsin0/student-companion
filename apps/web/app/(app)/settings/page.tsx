@@ -6,6 +6,7 @@ import { useAuth } from '@/components/auth-provider';
 import { api, apiResponse } from '@/lib/auth';
 import { KIND_INFO, notificationsApi, type NotificationKind, type NotificationPrefs } from '@/lib/notifications';
 import { messageOf } from '@/lib/planner';
+import { AiBudgetCard } from './ai-budget';
 import { DeleteAccount, ResetTwoStep } from './danger';
 import { TwoStep } from './two-step';
 
@@ -34,7 +35,8 @@ export default function SettingsPage() {
           <SignIn me={me} />
           <TwoStep isAdmin={me.memberships.some((m) => m.university.kind === 'university' && m.role.endsWith('ADMIN'))} />
           <Spaces me={me} />
-          {me.memberships[0] && <Notifications uni={me.memberships[0].university.id} />}
+          {me.memberships[0] && <Notifications uni={me.memberships[0].university.id} isAdmin={me.memberships[0].university.kind === 'university' && me.memberships[0].role === 'UNIVERSITY_ADMIN'} />}
+          {me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
           <Data me={me} />
           {me.user.isPlatformOwner && <ResetTwoStep />}
           <DeleteAccount email={me.user.email} hasPersonalSpace={me.memberships.some((m) => m.university.kind === 'personal')} />
@@ -158,7 +160,7 @@ function Spaces({ me }: { me: Me }) {
   );
 }
 
-function Notifications({ uni }: { uni: string }) {
+function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
   const client = useMemo(() => notificationsApi(uni), [uni]);
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   useEffect(() => { client.prefs().then(setPrefs).catch(() => {}); }, [client]);
@@ -174,7 +176,7 @@ function Notifications({ uni }: { uni: string }) {
         <p className="text-sm text-muted" role="status">Loading…</p>
       ) : (
         <ul className="divide-y divide-line">
-          {prefs.kinds.map((k) => {
+          {prefs.kinds.filter((k) => k !== 'ai_budget' || isAdmin).map((k) => {
             const on = !prefs.muted.includes(k);
             return (
               <li key={k} className="flex items-center gap-3 py-2.5">

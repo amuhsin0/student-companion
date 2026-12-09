@@ -264,6 +264,7 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
 
         <Section title="Materials" hint={c.canEdit ? 'PDF, text or Markdown, up to 15 MB. Students are notified; the AI Tutor answers from those marked for it.' : 'Files from your lecturers. The AI Tutor answers from these and shows the page it used.'}>
           <Materials courseId={c.id} canEdit={c.canEdit} docs={docs} run={run} busy={busy} tick={tick} />
+          <TutorSetting c={c} client={client} run={run} busy={busy} />
         </Section>
 
         <Section title="Timetable" hint="Weekly classes. My Planner keeps these hours free.">
@@ -524,5 +525,33 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
         </form>
       )}
     </>
+  );
+}
+
+const TUTOR_SETTINGS = [
+  { id: 'open', label: 'Any explanation', about: 'Students choose how the tutor explains.' },
+  { id: 'hints', label: 'Hints only', about: 'The tutor guides without giving answers or full solutions.' },
+  { id: 'off', label: 'Off', about: 'The tutor does not use this course or its materials.' },
+] as const;
+
+/** How the AI Tutor treats this course. Its staff choose; students see the setting when it is not the default. */
+function TutorSetting({ c, client, run, busy }: { c: { id: string; tutorMode: 'open' | 'hints' | 'off'; canEdit: boolean }; client: { update: (id: string, b: { tutorMode: 'open' | 'hints' | 'off' }) => Promise<unknown> }; run: Run; busy: boolean }) {
+  if (!c.canEdit) {
+    if (c.tutorMode === 'open') return null;
+    return <p className="border-t border-line px-4 py-2.5 text-xs text-muted">{c.tutorMode === 'hints' ? 'For this course, the AI Tutor gives hints only.' : 'The AI Tutor is turned off for this course.'}</p>;
+  }
+  return (
+    <fieldset className="border-t border-line px-4 py-3">
+      <legend className="text-sm font-medium text-ink">AI Tutor for this course</legend>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {TUTOR_SETTINGS.map((t) => (
+          <label key={t.id} title={t.about} className={`cursor-pointer rounded-lg border px-3 py-1.5 text-sm ${c.tutorMode === t.id ? 'border-blue bg-blue-pale text-blue' : 'border-line text-ink hover:bg-bg-subtle'}`}>
+            <input type="radio" name={`tutor-${c.id}`} aria-label={t.label} value={t.id} className="sr-only" checked={c.tutorMode === t.id} disabled={busy} onChange={() => run(() => client.update(c.id, { tutorMode: t.id }))} />
+            {t.label}
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-muted">{TUTOR_SETTINGS.find((t) => t.id === c.tutorMode)?.about}</p>
+    </fieldset>
   );
 }

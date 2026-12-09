@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, CalendarClock, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, Trash2, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Bot, CalendarClock, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, Trash2, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { messageOf } from '@/lib/planner';
@@ -16,6 +16,7 @@ const ICON: Record<NotificationKind, { icon: LucideIcon; tone: string }> = {
   enrolled: { icon: GraduationCap, tone: 'text-success' },
   deadline: { icon: CalendarClock, tone: 'text-warning' },
   at_risk: { icon: AlertTriangle, tone: 'text-error' },
+  ai_budget: { icon: Bot, tone: 'text-warning' },
 };
 
 const dayKey = (d: Date) => d.toLocaleDateString('en-CA');

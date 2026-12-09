@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import type { AiProvider, AiRequest, AiResult } from '../src/ai/ai.provider.js';
+import pg from 'pg';
 import { createApp } from '../src/create-app.js';
 import { checkCitations } from '../src/tutor/tutor.service.js';
 import { TutorService } from '../src/tutor/tutor.service.js';
@@ -51,6 +52,11 @@ class FakeAi implements AiProvider {
   async generate(req: AiRequest): Promise<AiResult> {
     this.requests.push(req);
     return { text: this.reply, model: this.model, inputTokens: 120, outputTokens: 30 };
+  }
+  async stream(req: AiRequest, onDelta: (text: string) => void): Promise<AiResult> {
+    const r = await this.generate(req);
+    for (const piece of r.text.match(/\S+\s*/g) ?? []) onDelta(piece);
+    return r;
   }
 }
 const fake = new FakeAi();
@@ -235,5 +241,129 @@ describe('AI Tutor', () => {
       text: 'One [1], two [1] .',
       citations: [{ n: 1, chunkId: 'c', documentId: 'd', title: 'T', page: 3, quote: 'abc' }],
     });
+  });
+});
+
+/** Server-sent events from the streaming route, as [event, data] pairs. */
+async function askStream(email: string, body: object) {
+  const r = await http
+    .post('/tutor/ask/stream')
+    .set('Authorization', 'Bearer ' + (await token(email)))
+    .set('X-University-Id', SEED.uniA)
+    .send(body)
+    .buffer(true)
+    .parse((res, cb) => {
+      let d = '';
+      res.on('data', (c: Buffer) => (d += c.toString()));
+      res.on('end', () => cb(null, d));
+    });
+  const events = String(r.body)
+    .split('\n\n')
+    .filter(Boolean)
+    .map((block) => {
+      const ev = /^event: (.+)$/m.exec(block)?.[1];
+      const data = /^data: (.+)$/m.exec(block)?.[1];
+      return [ev, data ? JSON.parse(data) : null] as const;
+    });
+  return { status: r.status, type: String(r.headers['content-type']), events, json: r.status !== 200 ? JSON.parse(String(r.body)) : null };
+}
+
+/** Adds model usage to university A this month, straight into the database. */
+async function padUsage(tokens: number) {
+  if (tokens <= 0) return;
+  const su = new pg.Client({ connectionString: inject('superUrl') });
+  await su.connect();
+  await su.query("INSERT INTO ai_usage (id, university_id, user_id, feature, model, input_tokens, output_tokens, created_at) VALUES (gen_random_uuid(), $1, $2, 'tutor', 'pad', $3, 0, now())", [SEED.uniA, SEED.studentA6, tokens]);
+  await su.end();
+}
+
+describe('AI Tutor extras', () => {
+  let courseId = '';
+  beforeAll(async () => {
+    (app.get(TutorService) as unknown as { ai: AiProvider }).ai = fake;
+    courseId = ((await student('get', '/courses')).body as { id: string; code: string }[]).find((c) => c.code === 'EE420')!.id;
+  });
+
+  it('streams the answer word by word, then sends the saved answer with checked citations', async () => {
+    fake.reply = 'Amplitude modulation changes the carrier amplitude [1]. Made up [9].';
+    const r = await askStream(E.studentA6, { question: 'How does amplitude modulation work?', courseId });
+    expect(r.status).toBe(200);
+    expect(r.type).toContain('text/event-stream');
+    const deltas = r.events.filter(([e]) => e === 'delta').map(([, d]) => d.text).join('');
+    expect(deltas).toBe(fake.reply);
+    const [ev, done] = r.events.at(-1)!;
+    expect(ev).toBe('done');
+    expect(done.answer.content).toBe('Amplitude modulation changes the carrier amplitude [1]. Made up .');
+    expect(done.answer.citations).toHaveLength(1);
+    expect((await student('get', `/tutor/threads/${done.threadId}`)).body.messages).toHaveLength(2);
+  });
+
+  it('reports problems found before the model is called as ordinary errors', async () => {
+    const r = await askStream(E.studentA5, { question: 'hi', courseId });
+    expect(r.status).toBe(404);
+  });
+
+  it('lets a course’s staff limit the tutor to hints, or turn it off; students cannot', async () => {
+    expect((await student('patch', `/courses/${courseId}`, { tutorMode: 'off' })).status).toBe(403);
+    const h = await lecturer('patch', `/courses/${courseId}`, { tutorMode: 'hints' });
+    expect(h.body.tutorMode).toBe('hints');
+
+    fake.reply = 'What changes when the carrier is modulated? [1]';
+    const r = await student('post', '/tutor/ask', { question: 'How does amplitude modulation work?', courseId, mode: 'steps' });
+    expect(r.body.hintsOnly).toBe(true);
+    expect(r.body.answer.mode).toBe('hints');
+    expect(fake.requests.at(-1)!.system).toMatch(/Hints only/);
+    // Asking across all courses still gives hints when the answer draws on that course.
+    const all = await student('post', '/tutor/ask', { question: 'How does amplitude modulation work?', mode: 'explain' });
+    expect(all.body.answer.mode).toBe('hints');
+
+    await lecturer('patch', `/courses/${courseId}`, { tutorMode: 'off' });
+    const off = await student('post', '/tutor/ask', { question: 'How does amplitude modulation work?', courseId });
+    expect(off.status).toBe(403);
+    expect(off.body.code).toBe('tutor_off');
+    // Across all courses, its materials are left out.
+    const n = fake.requests.length;
+    const across = await student('post', '/tutor/ask', { question: 'How does amplitude modulation work?' });
+    expect(across.body.searched).toBe(0);
+    expect(fake.requests.length).toBe(n + 1);
+    expect(lastPrompt()).not.toContain('<source');
+
+    expect((await lecturer('patch', `/courses/${courseId}`, { tutorMode: 'open' })).body.tutorMode).toBe('open');
+  });
+
+  it('stops at the university’s monthly allowance and tells its admins at 80% and 100%, once each', async () => {
+    try {
+      expect((await student('get', '/university/ai-budget')).status).toBe(403);
+      expect((await lecturer('put', '/university/ai-budget', { monthlyTokens: 100000 })).status).toBe(403);
+      const before = (await admin('get', '/university/ai-budget')).body;
+      expect(before.monthlyTokens).toBeNull();
+      const used = before.usedThisMonth as number;
+      expect(used).toBeGreaterThan(0);
+
+      // Each fake answer uses 150 tokens. Leave room for exactly one more, which crosses 80% but not 100%.
+      const budget = Math.max(10_000, Math.ceil((used + 150) / 0.8));
+      await admin('put', '/university/ai-budget', { monthlyTokens: budget });
+      const pad = Math.floor(budget * 0.8) - used - 150;
+      await padUsage(pad);
+
+      const alerts = async () => ((await admin('get', '/notifications')).body.items ?? (await admin('get', '/notifications')).body).filter((x: { kind: string }) => x.kind === 'ai_budget');
+      expect(await alerts()).toHaveLength(0);
+      expect((await student('post', '/tutor/ask', { question: 'What is AM?', courseId })).status).toBe(200);
+      expect((await student('post', '/tutor/ask', { question: 'What is FM?', courseId })).status).toBe(200);
+      const a80 = await alerts();
+      expect(a80.map((x: { title: string }) => x.title)).toEqual(['AI Tutor allowance 80% used']);
+
+      // The answer that crosses the line still arrives; after it, questions are refused. Each alert came once.
+      await padUsage(budget - (await admin('get', '/university/ai-budget')).body.usedThisMonth - 10);
+      expect((await student('post', '/tutor/ask', { question: 'What is QAM?', courseId })).status).toBe(200);
+      const no = await student('post', '/tutor/ask', { question: 'What is PM?', courseId });
+      expect(no.status).toBe(403);
+      expect(no.body.code).toBe('ai_budget_reached');
+      expect((await askStream(E.studentA6, { question: 'What is PM?', courseId })).json.code).toBe('ai_budget_reached');
+      expect((await alerts()).map((x: { title: string }) => x.title).sort()).toEqual(['AI Tutor allowance 80% used', 'AI Tutor allowance used up for this month']);
+    } finally {
+      await admin('put', '/university/ai-budget', { monthlyTokens: null });
+    }
+    expect((await student('post', '/tutor/ask', { question: 'What is AM?', courseId })).status).toBe(200);
   });
 });

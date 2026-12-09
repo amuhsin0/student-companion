@@ -32,6 +32,8 @@ model University {
   status              UniversityStatus         @default(ACTIVE)
   /// university, or personal: one person's own space, which they own.
   kind                String                   @default("university")
+  /// Model tokens the whole university may use per calendar month (UTC). Null: no limit.
+  aiMonthlyTokens     BigInt?                  @map("ai_monthly_tokens")
   createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
   departments         Department[]
@@ -474,6 +476,8 @@ model Course {
   term             String
   description      String             @default("")
   difficulty       Int                @default(3)
+  /// open, hints (the AI Tutor only gives hints) or off (the tutor does not use this course).
+  tutorMode        String             @default("open") @map("tutor_mode")
   archived         Boolean            @default(false)
   /// Bumped on every change to the course or its topics, assessments and timetable, so
   /// enrolled students' plans know to rebuild.

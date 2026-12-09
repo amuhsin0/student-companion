@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
 import type { TutorAsk, TutorMode } from '@sc/schemas';
 import { AiProvider, notSetUp, type AiTurn } from '../ai/ai.provider.js';
@@ -9,6 +9,19 @@ import { searchPassages, type Hit } from '../documents/documents.service.js';
 
 const me = () => ({ userId: ctx().userId!, universityId: ctx().universityId! });
 const threadNotFound = () => new NotFoundException('Conversation not found');
+const tutorOff = () => new ForbiddenException({ code: 'tutor_off', message: 'The AI Tutor is turned off for this course by its lecturers.' });
+const budgetReached = () =>
+  new ForbiddenException({ code: 'ai_budget_reached', message: 'Your university has used this month’s AI Tutor allowance. It starts again on the 1st.' });
+
+type Prepared = {
+  body: TutorAsk;
+  thread: { id: string; courseId: string | null } | null;
+  courseId: string | null;
+  history: { role: string; content: string }[];
+  hits: Hit[];
+  mode: TutorMode;
+  enforced: boolean;
+};
 
 /** Passages given to the model per question. */
 export const SOURCES = 6;
@@ -106,31 +119,51 @@ export class TutorService {
     });
   }
 
+  /** Asks and waits for the whole answer. */
   async ask(body: TutorAsk) {
-    if (!this.ai.ready) throw notSetUp();
+    return this.answer(await this.prepare(body));
+  }
 
-    // 1. Read: the conversation so far, which courses to search, and the passages that match.
-    const prep = await this.db.tx(async (tx) => {
+  /**
+   * Everything before the model is called: the conversation, which courses to search, the passages, the
+   * explanation mode the course allows, and this month's allowance. Throws ordinary HTTP errors, so the
+   * streaming route can call it before it starts its event stream.
+   */
+  async prepare(body: TutorAsk): Promise<Prepared> {
+    if (!this.ai.ready) throw notSetUp();
+    return this.db.tx(async (tx) => {
       const thread = body.threadId ? await tx.tutorThread.findFirst({ where: { id: body.threadId } }) : null;
       if (body.threadId && !thread) throw threadNotFound();
       const courseId = thread ? thread.courseId : (body.courseId ?? null);
-      const courseIds = await this.scope(tx, courseId);
+      const courses = await this.scope(tx, courseId);
+      if (courseId && courses[0]?.tutorMode === 'off') throw tutorOff();
+      const searchable = courses.filter((x) => x.tutorMode !== 'off').map((x) => x.id);
+      const hintsOnly = new Set(courses.filter((x) => x.tutorMode === 'hints').map((x) => x.id));
+
+      const [budget] = await tx.$queryRaw<{ budget: bigint | null; used: bigint }[]>`SELECT * FROM app_ai_budget()`;
+      if (budget?.budget !== null && budget !== undefined && budget.used >= budget.budget) throw budgetReached();
+
       const history = thread ? (await tx.tutorMessage.findMany({ where: { threadId: thread.id }, orderBy: { createdAt: 'desc' }, take: HISTORY })).reverse() : [];
       // A follow-up like "and why?" says little alone, so the previous question helps the search.
       const lastQuestion = [...history].reverse().find((m) => m.role === 'user')?.content ?? '';
-      const hits = await searchPassages(tx, `${body.question} ${body.question.length < 60 ? lastQuestion : ''}`, { courseIds, aiOnly: true, limit: SOURCES });
-      return { thread, courseId, history, hits };
+      const hits = await searchPassages(tx, `${body.question} ${body.question.length < 60 ? lastQuestion : ''}`, { courseIds: searchable, aiOnly: true, limit: SOURCES });
+      // A course set to hints only keeps its own conversations to hints, and so does any answer that draws on it.
+      const enforced = (courseId && hintsOnly.has(courseId)) || hits.some((h) => hintsOnly.has(h.courseId));
+      return { body, thread, courseId, history, hits, mode: enforced ? 'hints' : body.mode, enforced: !!enforced && body.mode !== 'hints' };
     });
+  }
 
-    // 2. Ask the model, outside any transaction.
+  /** Asks the model (streaming to onDelta when given), then saves the question, the answer and the usage. */
+  async answer(prep: Prepared, onDelta?: (text: string) => void) {
+    const { body } = prep;
     const turns: AiTurn[] = [
       ...prep.history.map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('model' as const), text: m.content })),
       { role: 'user', text: sourcesBlock(prep.hits, body.question) },
     ];
-    const result = await this.ai.generate({ system: systemPrompt(body.mode, prep.hits.length > 0), turns });
+    const req = { system: systemPrompt(prep.mode, prep.hits.length > 0), turns };
+    const result = onDelta ? await this.ai.stream(req, onDelta) : await this.ai.generate(req);
     const { text, citations } = checkCitations(result.text, prep.hits);
 
-    // 3. Save the question, the answer and the usage together.
     return this.db.tx(async (tx) => {
       const who = me();
       let threadId = prep.thread?.id;
@@ -142,20 +175,26 @@ export class TutorService {
         if (!(await tx.tutorThread.findFirst({ where: { id: threadId }, select: { id: true } }))) throw threadNotFound();
         await tx.tutorThread.update({ where: { id: threadId }, data: { updatedAt: new Date() } });
       }
-      const q = await tx.tutorMessage.create({ data: { ...who, threadId, role: 'user', content: body.question, mode: body.mode } });
-      const a = await tx.tutorMessage.create({ data: { ...who, threadId, role: 'assistant', content: text, mode: body.mode, citations: citations as object[] } });
+      const q = await tx.tutorMessage.create({ data: { ...who, threadId, role: 'user', content: body.question, mode: prep.mode } });
+      const a = await tx.tutorMessage.create({ data: { ...who, threadId, role: 'assistant', content: text, mode: prep.mode, citations: citations as object[] } });
       await tx.aiUsage.create({ data: { ...who, feature: 'tutor', model: result.model, inputTokens: result.inputTokens, outputTokens: result.outputTokens } });
-      return { threadId, question: messageDto(q), answer: messageDto(a), grounded: citations.length > 0, searched: prep.hits.length };
+      await tx.$executeRaw`SELECT app_ai_budget_alert()`;
+      return {
+        threadId, question: messageDto(q), answer: messageDto(a), grounded: citations.length > 0, searched: prep.hits.length,
+        /** Set when the course allows hints only and another mode was asked for. */
+        hintsOnly: prep.enforced,
+      };
     });
   }
 
-  /** The courses whose materials a question searches: one the caller is on, or all of theirs. */
-  private async scope(tx: Tx, courseId: string | null): Promise<string[]> {
+  /** The courses a question may search, with their tutor setting: one the caller is on, or all of theirs. */
+  private async scope(tx: Tx, courseId: string | null): Promise<{ id: string; tutorMode: string }[]> {
     if (courseId) {
       await visibleCourse(tx, courseId);
-      return [courseId];
+      const c = await tx.course.findFirst({ where: { id: courseId }, select: { id: true, tutorMode: true } });
+      return c ? [c] : [];
     }
-    const rows = await tx.enrollment.findMany({ where: { userId: me().userId, course: { archived: false } }, select: { courseId: true } });
-    return rows.map((r) => r.courseId);
+    const rows = await tx.enrollment.findMany({ where: { userId: me().userId, course: { archived: false } }, select: { course: { select: { id: true, tutorMode: true } } } });
+    return rows.map((r) => r.course);
   }
 }

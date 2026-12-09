@@ -327,8 +327,8 @@ function myRole(departmentId: string | null, enrolled?: string): MyRole | null {
   return null;
 }
 
-type CourseRow = { id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean; departmentId: string | null };
-const summary = (c: CourseRow) => ({ id: c.id, code: c.code, title: c.title, term: c.term, description: c.description, difficulty: c.difficulty, archived: c.archived, departmentId: c.departmentId });
+type CourseRow = { id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean; departmentId: string | null; tutorMode: string };
+const summary = (c: CourseRow) => ({ id: c.id, code: c.code, title: c.title, term: c.term, description: c.description, difficulty: c.difficulty, archived: c.archived, departmentId: c.departmentId, tutorMode: c.tutorMode });
 const assessmentDto = (a: { id: string; title: string; type: string; date: Date; time: string | null; weightPercent: number | null; topicIds: string[] }) => ({
   id: a.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, weightPercent: a.weightPercent, topicIds: a.topicIds,
 });

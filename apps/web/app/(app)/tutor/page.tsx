@@ -1,8 +1,11 @@
 'use client';
 
-import { BookOpen, Bot, History, Loader2, MessageSquarePlus, SendHorizonal, Trash2, X } from 'lucide-react';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import { BookmarkPlus, BookOpen, Bot, Check, History, Loader2, MessageSquarePlus, SendHorizonal, Trash2, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { coursesApi, type CourseSummary } from '@/lib/courses';
+import { libraryApi } from '@/lib/library';
 import { currentUniversity } from '@/lib/notifications';
 import { messageOf } from '@/lib/planner';
 import {
@@ -32,6 +35,9 @@ function Tutor({ uni }: { uni: string }) {
   const [mode, setMode] = useState<TutorMode>('explain');
   const [question, setQuestion] = useState('');
   const [pending, setPending] = useState<string | null>(null);
+  /** The answer so far, while it streams in. */
+  const [draft, setDraft] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
   const [source, setSource] = useState<Citation | null>(null);
@@ -63,19 +69,35 @@ function Tutor({ uni }: { uni: string }) {
     const q = text.trim();
     if (!q || pending) return;
     setPending(q);
+    setDraft('');
     setQuestion('');
     setError(null);
+    setNotice(null);
+    let got = false;
     try {
-      const r = await client.ask({ question: q, mode, ...(threadId ? { threadId } : { courseId: courseId || null }) });
+      const r = await client.askStream({ question: q, mode, ...(threadId ? { threadId } : { courseId: courseId || null }) }, (t) => {
+        got = true;
+        setDraft((d) => d + t);
+      });
       setThreadId(r.threadId);
       setMessages((m) => [...m, r.question, r.answer]);
+      if (r.hintsOnly) setNotice('Your lecturers allow hints only for this course, so the tutor answered with hints.');
       loadThreads();
     } catch (e) {
       setError(messageOf(e));
-      setQuestion(q);
+      // Keep the question to try again, unless part of an answer already arrived (it may still be saved).
+      if (!got) setQuestion(q);
     } finally {
       setPending(null);
+      setDraft('');
     }
+  };
+
+  /** Keeps an answer as a Study Library note, with its sources listed under it. */
+  const saveNote = async (question: string, m: TutorMessage) => {
+    const title = (question || 'AI Tutor answer').replace(/\s+/g, ' ').slice(0, 150);
+    const sources = m.citations.length ? `\n\n---\nSources:\n${m.citations.map((c) => `[${c.n}] ${c.title}, page ${c.page}`).join('\n')}` : '';
+    await libraryApi(uni).addNote({ title, body: `${m.content}${sources}` });
   };
 
   const remove = async (id: string) => {
@@ -129,7 +151,7 @@ function Tutor({ uni }: { uni: string }) {
           </p>
         )}
 
-        <div className="flex-1 space-y-5 pb-4" aria-live="polite">
+        <div className="flex-1 space-y-5 pb-4" aria-live="polite" aria-busy={!!pending}>
           {!messages.length && !pending && (
             <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
               <Bot size={28} className="mx-auto text-blue" aria-hidden />
@@ -142,14 +164,27 @@ function Tutor({ uni }: { uni: string }) {
               </div>
             </div>
           )}
-          {messages.map((m) => (m.role === 'user' ? <Question key={m.id} text={m.content} /> : <Answer key={m.id} m={m} onCite={setSource} />))}
+          {messages.map((m, i) =>
+            m.role === 'user' ? <Question key={m.id} text={m.content} /> : <Answer key={m.id} m={m} question={messages[i - 1]?.role === 'user' ? messages[i - 1]!.content : ''} onCite={setSource} onSave={saveNote} />,
+          )}
           {pending && (
             <>
               <Question text={pending} />
-              <p className="flex items-center gap-2 text-sm text-muted" role="status"><Loader2 size={15} className="animate-spin" aria-hidden />Searching your materials and writing an answer…</p>
+              {draft ? (
+                <div className="flex gap-3">
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-pale text-blue" aria-hidden><Bot size={15} /></span>
+                  <div className="min-w-0 flex-1" aria-busy="true">
+                    <Markdown text={draft} cite={() => undefined} onCite={() => {}} />
+                    <span className="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-blue/60 align-middle" aria-hidden />
+                  </div>
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 text-sm text-muted" role="status"><Loader2 size={15} className="animate-spin" aria-hidden />Searching your materials…</p>
+              )}
             </>
           )}
-          {error && <p className="rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-ink" role="alert">{error}</p>}
+          {notice && <p className="rounded-lg border border-line bg-bg-subtle px-4 py-2 text-xs text-muted" role="status">{notice}</p>}
+          {error &&<p className="rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-ink" role="alert">{error}</p>}
           <div ref={endRef} />
         </div>
 
@@ -201,8 +236,18 @@ function Question({ text }: { text: string }) {
   );
 }
 
-function Answer({ m, onCite }: { m: TutorMessage; onCite: (c: Citation) => void }) {
+function Answer({ m, question, onCite, onSave }: { m: TutorMessage; question: string; onCite: (c: Citation) => void; onSave: (question: string, m: TutorMessage) => Promise<void> }) {
   const byN = new Map(m.citations.map((c) => [c.n, c]));
+  const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const save = async () => {
+    setSaved('saving');
+    try {
+      await onSave(question, m);
+      setSaved('saved');
+    } catch {
+      setSaved('failed');
+    }
+  };
   return (
     <div className="flex gap-3">
       <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-pale text-blue" aria-hidden><Bot size={15} /></span>
@@ -219,22 +264,27 @@ function Answer({ m, onCite }: { m: TutorMessage; onCite: (c: Citation) => void 
         ) : (
           <p className="mt-2 text-xs text-muted">Not from your course materials.</p>
         )}
+        <div className="mt-2 flex items-center gap-2 text-xs">
+          {m.mode === 'hints' && <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-muted">Hints only</span>}
+          {saved === 'saved' ? (
+            <a href="/library" className="inline-flex items-center gap-1 text-success hover:underline"><Check size={13} aria-hidden />Saved to your Study Library</a>
+          ) : (
+            <button onClick={save} disabled={saved === 'saving'} className="inline-flex items-center gap-1 text-muted hover:text-blue disabled:opacity-50">
+              <BookmarkPlus size={13} aria-hidden />{saved === 'saving' ? 'Saving…' : 'Save to Library'}
+            </button>
+          )}
+          {saved === 'failed' && <span className="text-error" role="alert">Couldn’t save. Try again.</span>}
+        </div>
       </div>
     </div>
   );
 }
 
-const SYMBOLS: Record<string, string> = { cdot: '·', times: '×', le: '≤', leq: '≤', ge: '≥', geq: '≥', neq: '≠', approx: '≈', pi: 'π', omega: 'ω', Delta: 'Δ', delta: 'δ', alpha: 'α', beta: 'β', theta: 'θ', lambda: 'λ', mu: 'μ', infty: '∞', pm: '±' };
-const mathText = (s: string) =>
-  s
-    .replace(/^\$+|\$+$/g, '')
-    .replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1')
-    .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (_, a: string, b: string) => `${a.length > 1 ? `(${a})` : a}/${b.length > 1 ? `(${b})` : b}`)
-    .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
-    .replace(/\^\{([^{}]*)\}/g, '^$1')
-    .replace(/_\{([^{}]*)\}/g, '_$1')
-    .replace(/\\[,;! ]/g, ' ')
-    .replace(/\\([A-Za-z]+)/g, (all, name: string) => SYMBOLS[name] ?? all);
+/** A formula typeset with KaTeX. Bad LaTeX is shown as written rather than failing; KaTeX escapes everything it outputs. */
+function Formula({ tex, display = false }: { tex: string; display?: boolean }) {
+  const html = useMemo(() => katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: 'ignore', trust: false, output: 'htmlAndMathml' }), [tex, display]);
+  return <span className={display ? 'block overflow-x-auto py-1 text-center' : undefined} dangerouslySetInnerHTML={{ __html: html }} />;
+}
 
 /** A small Markdown subset: paragraphs, lists, headings, code, bold, italics, and [n] citations. */
 function Markdown({ text, cite, onCite }: { text: string; cite: (n: number) => Citation | undefined; onCite: (c: Citation) => void }) {
@@ -242,8 +292,8 @@ function Markdown({ text, cite, onCite }: { text: string; cite: (n: number) => C
     const parts = s.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\*\*[^*]+\*\*|`[^`]+`|\[\d{1,2}\]|\*[^*\s][^*]*\*)/g);
     return parts.map((p, i) => {
       const k = `${key}-${i}`;
-      // Maths is shown as written, in a maths face, with a few common symbols (LaTeX typesetting is not loaded).
-      if (/^\$\$?[^$]+\$\$?$/.test(p)) return <span key={k} className="font-serif italic">{mathText(p)}</span>;
+      if (/^\$\$[^$]+\$\$$/.test(p)) return <Formula key={k} tex={p.slice(2, -2)} display />;
+      if (/^\$[^$]+\$$/.test(p)) return <Formula key={k} tex={p.slice(1, -1)} />;
       if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={k}>{inline(p.slice(2, -2), k)}</strong>;
       if (/^`[^`]+`$/.test(p)) return <code key={k} className="rounded bg-bg-subtle px-1 font-mono text-[0.85em]">{p.slice(1, -1)}</code>;
       if (/^\*[^*]+\*$/.test(p)) return <em key={k}>{inline(p.slice(1, -1), k)}</em>;
@@ -272,13 +322,20 @@ function Markdown({ text, cite, onCite }: { text: string; cite: (n: number) => C
       const body = [line.trim()];
       i++;
       while (!/\$\$\s*$/.test(body.join(' ').slice(2)) && i < lines.length) body.push(lines[i++]!.trim());
-      blocks.push(<p key={i} className="overflow-x-auto text-center font-serif italic">{mathText(body.join(' '))}</p>);
+      blocks.push(<Formula key={i} tex={body.join(' ').trim().replace(/^\$\$|\$\$$/g, '')} display />);
     } else if (/^\s*[-*] /.test(line) || /^\s*\d+[.)] /.test(line)) {
       const ordered = /^\s*\d/.test(line);
       const items: string[] = [];
       for (; i < lines.length && (ordered ? /^\s*\d+[.)] /.test(lines[i]!) : /^\s*[-*] /.test(lines[i]!)); i++) items.push(lines[i]!.replace(/^\s*(?:[-*]|\d+[.)]) /, ''));
-      const L = ordered ? 'ol' : 'ul';
-      blocks.push(<L key={i} className={`space-y-1 pl-5 ${ordered ? 'list-decimal' : 'list-disc'}`}>{items.map((it, j) => <li key={j}>{inline(it, `${i}-${j}`)}</li>)}</L>);
+      // A numbered list broken up by bullets or a formula carries on from its own number, not from 1.
+      const start = ordered ? Number(/^\s*(\d+)/.exec(line)![1]) : undefined;
+      blocks.push(
+        ordered ? (
+          <ol key={i} start={start} className="list-decimal space-y-1 pl-5">{items.map((it, j) => <li key={j}>{inline(it, `${i}-${j}`)}</li>)}</ol>
+        ) : (
+          <ul key={i} className="list-disc space-y-1 pl-5">{items.map((it, j) => <li key={j}>{inline(it, `${i}-${j}`)}</li>)}</ul>
+        ),
+      );
     } else if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
       blocks.push(<hr key={i} className="border-line" />);
       i++;

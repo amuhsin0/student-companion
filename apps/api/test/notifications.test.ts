@@ -135,7 +135,7 @@ describe('Notifications API', () => {
   });
 
   it('hides the kinds a person turns off, and writes no reminders of those kinds', async () => {
-    expect((await student('get', '/notifications/preferences')).body).toEqual({ kinds: ['announcement', 'course_change', 'enrolled', 'deadline', 'at_risk'], muted: [] });
+    expect((await student('get', '/notifications/preferences')).body).toEqual({ kinds: ['announcement', 'course_change', 'enrolled', 'deadline', 'at_risk', 'ai_budget'], muted: [] });
     expect((await student('put', '/notifications/preferences', { muted: ['announcement', 'deadline'] })).body.muted).toEqual(['announcement', 'deadline']);
     expect((await student('put', '/notifications/preferences', { muted: ['spam'] })).status).toBe(400);
 

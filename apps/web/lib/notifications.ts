@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './auth';
 
-export type NotificationKind = 'announcement' | 'course_change' | 'enrolled' | 'deadline' | 'at_risk';
+export type NotificationKind = 'announcement' | 'course_change' | 'enrolled' | 'deadline' | 'at_risk' | 'ai_budget';
 export interface AppNotification {
   id: string; kind: NotificationKind; title: string; body: string | null; link: string | null;
   courseId: string | null; read: boolean; createdAt: string;
@@ -17,6 +17,7 @@ export const KIND_INFO: Record<NotificationKind, { label: string; about: string 
   enrolled: { label: 'Enrolments', about: 'When you are added to a course.' },
   deadline: { label: 'Deadline reminders', about: 'Three days before, the day before and on the day.' },
   at_risk: { label: 'At-risk warnings', about: 'When My Planner cannot find enough study time before an exam.' },
+  ai_budget: { label: 'AI Tutor allowance', about: 'University admins: when 80% and all of the monthly allowance is used.' },
 };
 
 export function notificationsApi(universityId: string) {

@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpException, Logger, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { TutorAsk } from '@sc/schemas';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -9,6 +10,8 @@ const uuid = new ParseUUIDPipe();
 /** AI Tutor: any member's own conversations, answered from their courses' materials. */
 @Controller('tutor')
 export class TutorController {
+  private readonly log = new Logger('Tutor');
+
   constructor(private readonly tutor: TutorService) {}
 
   @Get('status')
@@ -36,5 +39,35 @@ export class TutorController {
   @HttpCode(200)
   ask(@Body(new ZodPipe(TutorAsk)) body: TutorAsk) {
     return this.tutor.ask(body);
+  }
+
+  /**
+   * The same question, answered as server-sent events: "delta" events carry the words as they are written,
+   * then one "done" event carries what /tutor/ask returns (the saved answer, with its checked citations),
+   * or an "error" event. Problems found before the model is called are ordinary HTTP errors.
+   */
+  @Post('ask/stream')
+  @RateLimit('aiMinute', 'aiDay')
+  async askStream(@Body(new ZodPipe(TutorAsk)) body: TutorAsk, @Res() res: Response) {
+    const prep = await this.tutor.prepare(body);
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    const send = (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    try {
+      // The answer is saved even if the student leaves before it ends.
+      const result = await this.tutor.answer(prep, (text) => send('delta', { text }));
+      send('done', result);
+    } catch (e) {
+      const http = e instanceof HttpException ? e : null;
+      if (!http) this.log.error(`tutor stream failed: ${(e as Error).message}`);
+      const r = http?.getResponse();
+      const message = typeof r === 'object' && r && 'message' in r ? String((r as { message: unknown }).message) : (http?.message ?? 'The AI Tutor could not answer just now. Try again in a moment.');
+      send('error', { status: http?.getStatus() ?? 500, message, code: typeof r === 'object' && r && 'code' in r ? (r as { code: string }).code : undefined });
+    } finally {
+      res.end();
+    }
   }
 }
