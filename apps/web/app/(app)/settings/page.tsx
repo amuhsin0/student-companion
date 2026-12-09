@@ -42,6 +42,10 @@ export default function SettingsPage() {
           <DeleteAccount email={me.user.email} hasPersonalSpace={me.memberships.some((m) => m.university.kind === 'personal')} />
         </div>
       )}
+      <p className="mt-8 flex gap-4 text-xs text-muted">
+        <a href="/privacy" className="hover:text-ink hover:underline">Privacy policy</a>
+        <a href="/terms" className="hover:text-ink hover:underline">Terms of use</a>
+      </p>
     </>
   );
 }

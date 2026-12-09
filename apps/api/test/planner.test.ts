@@ -44,6 +44,12 @@ afterAll(async () => {
 });
 
 describe('My Planner API', () => {
+  it('makes the settings once when a first page load asks from several requests at once', async () => {
+    const t = await token(SEED.emails.studentA6); // has no settings yet
+    const rs = await Promise.all(Array.from({ length: 20 }, () => http.get('/planner').set('Authorization', 'Bearer ' + t).set('X-University-Id', SEED.uniA)));
+    expect(rs.map((r) => r.status)).toEqual(Array(20).fill(200));
+  });
+
   let courseId = '';
   let topicIds: string[] = [];
 

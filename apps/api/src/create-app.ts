@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { timingSafeEqual } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { webOrigins, type Config } from './config.js';
@@ -10,6 +12,17 @@ export async function createApp(config: Config): Promise<INestApplication> {
     logger: config.NODE_ENV === 'test' && !process.env.TEST_LOGS ? false : ['error', 'warn', 'log'],
   });
   app.use(helmet());
+  // Online, only the website may call the API: it adds PROXY_SECRET to what it passes through. Render's health check comes
+  // straight to /health. Without this, anyone could call the API's own address and fake X-Forwarded-For to dodge rate limits.
+  if (config.PROXY_SECRET) {
+    const expected = Buffer.from(config.PROXY_SECRET);
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.path === '/health') return next();
+      const got = Buffer.from(req.get('x-proxy-secret') ?? '');
+      if (got.length === expected.length && timingSafeEqual(got, expected)) return next();
+      res.status(403).json({ statusCode: 403, message: 'Use the website.' });
+    });
+  }
   // Behind proxies, trust their X-Forwarded-For entries so rate limits and audit entries see the visitor's address.
   if (config.NODE_ENV === 'production') app.getHttpAdapter().getInstance().set('trust proxy', config.TRUST_PROXY);
   app.enableCors({

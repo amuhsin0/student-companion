@@ -30,9 +30,18 @@ export function onMfaRequired(handler: () => Promise<boolean>) {
   };
 }
 
+/**
+ * Runs fn while no other tab of this site is refreshing. The refresh cookie can be used once: if two tabs sent the same one,
+ * the API would take the second for a stolen copy and sign out every device. Waiting lets the second tab send the new cookie
+ * the first one received.
+ */
+function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('sc-refresh', fn) : fn();
+}
+
 /** Gets a fresh access token from the refresh cookie. Null means signed out. */
 export function refreshSession(): Promise<SessionUser | null> {
-  pending ??= (async () => {
+  pending ??= oneTabAtATime(async () => {
     try {
       let r = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
       // Too many requests is not being signed out: wait as asked (up to 10 seconds) and try again, at most twice.
@@ -52,10 +61,10 @@ export function refreshSession(): Promise<SessionUser | null> {
       return body.user;
     } catch {
       return null;
-    } finally {
-      pending = null;
     }
-  })();
+  }).finally(() => {
+    pending = null;
+  });
   return pending;
 }
 

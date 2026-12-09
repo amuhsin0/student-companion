@@ -46,3 +46,6 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # A long random string (npm run gen:keys prints one); the same value goes in Vercel's PROXY_SECRET.
+      - key: PROXY_SECRET
+        sync: false

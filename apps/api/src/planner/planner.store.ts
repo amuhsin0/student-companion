@@ -65,10 +65,18 @@ export function itemDto(r: ItemRow): PlannerItem {
   };
 }
 
-/** The student's settings, made with the defaults the first time. */
+/**
+ * The student's settings, made with the defaults the first time. A new student's first page load asks for them from several
+ * requests at once, so the row is made with INSERT ... ON CONFLICT DO NOTHING (Prisma's upsert does a plain insert here, which the second request would fail).
+ */
 export async function settingsFor(tx: Tx, who: Who) {
   const found = await tx.plannerSettings.findFirst();
-  return found ?? tx.plannerSettings.create({ data: { universityId: who.universityId, userId: who.userId } });
+  if (found) return found;
+  await tx.$executeRaw`
+    INSERT INTO planner_settings (id, university_id, user_id, updated_at)
+    VALUES (uuidv7(), ${who.universityId}::uuid, ${who.userId}::uuid, now())
+    ON CONFLICT (university_id, user_id) DO NOTHING`;
+  return tx.plannerSettings.findFirstOrThrow();
 }
 
 /**

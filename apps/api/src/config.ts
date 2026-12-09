@@ -18,6 +18,11 @@ const Env = z
     API_PUBLIC_URL: z.url().default('http://localhost:4000'),
     /** In production, how many proxies stand in front of the API (each adds itself to X-Forwarded-For). 2 behind Vercel + Render. */
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+    /**
+     * Online, a long random secret shared with the website (set on Vercel and Render). The website adds it to every request it
+     * passes through; the API then refuses requests without it, except /health. Unset locally.
+     */
+    PROXY_SECRET: z.string().min(32).optional(),
     /** The web app's origin(s), comma separated. Sign-in returns there; refresh and logout only accept requests from there. */
     WEB_ORIGIN: z.string().default('http://localhost:3000'),
     AUTH_ISSUER: z.string().min(1),

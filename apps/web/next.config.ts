@@ -10,6 +10,8 @@ const apiOrigin = process.env.API_ORIGIN?.replace(/\/+$/, '');
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // proxy.ts runs on /api/*, and Next.js buffers those request bodies; uploads can be 15 MB.
+  experimental: { proxyClientMaxBodySize: '16mb' },
   async rewrites() {
     return apiOrigin ? [{ source: '/api/:path*', destination: `${apiOrigin}/:path*` }] : [];
   },

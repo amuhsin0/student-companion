@@ -93,7 +93,8 @@ The sign-in page shows **Continue with Google**, its only way in. Without `GOOGL
 - **A university student** who signs in with Google opens their existing account only when Google vouches for the address: a `gmail.com` address, or a Google Workspace account whose `hd` claim is the address's own domain. Otherwise the sign-in page asks them to use the Google account for that address (`error=use_university`).
 - **Their data stays when they sign out.** Everything is stored on the server under their account, not on the device. Signing in with the same Google account finds the same user (by Google's subject id) and everything they saved. Signing out, or **Sign out everywhere** in Settings, only ends sessions.
 - **To set it up:** in Google Cloud Console create an OAuth client of type *Web application*, add the redirect URI `<API_PUBLIC_URL>/auth/google/callback` (locally `http://localhost:4000/auth/google/callback`), and put the client ID and secret in `.env`.
-- **Not decided yet: age.** There is no minimum age check. Before launch, decide the minimum age and what consent is needed for younger students (for example parental consent under GDPR Article 8 or COPPA), and Google's own rules for under-13 accounts.
+- **Age:** the app is for students aged 13 and over. The sign-in page says that by continuing they agree to the terms and privacy policy and confirm they are 13 or older, or have a parent or guardian's agreement where their country sets a higher age (up to 16 in some EU countries). There is no age check beyond that.
+- **Two tabs:** a refresh cookie can be used once, and a second use signs out every device as a stolen copy. The web app's tabs take turns refreshing (a Web Lock in `apps/web/lib/auth.ts`), so the second tab sends the cookie the first one just received.
 
 ### Sign in during development
 
@@ -287,6 +288,10 @@ Every request is counted in fixed windows, in `apps/api/src/common/rate-limit.ts
 - `/health` is never limited. `RATE_LIMIT=off` turns limits off; the tests use it, except `rate-limit.test.ts`.
 - The numbers are first guesses. Check them against real use in the pilot, particularly the per-address ones for schools.
 
+## Public pages
+
+Without signing in: the home page `/` (what the app does, with Get started and Open the app), the privacy policy `/privacy` and the terms of use `/terms`, in `apps/web/app` with the shared frame in `apps/web/components/legal-page.tsx`. They say what is kept (Google name, email and ID; what students add; sign-in records with IP address and browser; audit entries; AI token counts), who can see it (only the student in a personal space; a university's staff see membership and enrolment, never notes, plans, progress or tutor conversations), the services involved (Google and Gemini, Vercel, Render, Neon), that tutor questions go to Gemini, the rights and where they are in Settings, and the minimum age of 13. The contact address comes from `NEXT_PUBLIC_CONTACT_EMAIL`. Sign-in and Settings link to both pages. If something the app keeps changes, change the privacy policy and its date (`UPDATED` in `legal-page.tsx`).
+
 ## Settings
 
 `apps/web/app/(app)/settings`: change your name; see which sign-ins are linked; sign out, or sign out on every device; see the universities and personal spaces you belong to; turn notification kinds on or off; download your data as a JSON file; delete the account.
@@ -303,33 +308,34 @@ The website runs on **Vercel**, the API on **Render**, the database on **Neon**.
    ADMIN_DATABASE_URL='<the Neon connection string>' npm run setup:hosted -w @sc/db
    ```
    It makes the `companion` database with its two users (the owner, without the power to skip row-level security, and `companion_api`), runs the migrations and prints `MIGRATE_DATABASE_URL` and `DATABASE_URL`. On Windows PowerShell, set the variable first: `$env:ADMIN_DATABASE_URL='...'`.
-3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY` and `SSO_SECRET_KEY`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
+3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY` and `PROXY_SECRET`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
 4. **API (Render).** New › Blueprint, pick the repository; it reads `render.yaml`. Fill in the asked-for values:
    - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api`
    - `WEB_ORIGIN`: `https://<your-site>.vercel.app`
-   - the two database addresses, the two keys, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
+   - the two database addresses, the two keys, `PROXY_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
 
    The Vercel address is known once step 5 has run once; until then, put a placeholder and change it afterwards. Migrations run each time the API starts.
-5. **Website (Vercel).** Add New › Project, pick the same repository, set **Root Directory** to `apps/web`, and add two environment variables:
+5. **Website (Vercel).** Add New › Project, pick the same repository, set **Root Directory** to `apps/web`, and add these environment variables:
    - `NEXT_PUBLIC_API_URL` = `/api`
    - `API_ORIGIN` = the Render address, such as `https://student-companion-api.onrender.com`
+   - `PROXY_SECRET` = the same value as on Render
+   - `NEXT_PUBLIC_CONTACT_EMAIL` = the address the privacy policy and terms give for questions and data requests (until it is set, they show a reminder in its place)
 
    Never set `NEXT_PUBLIC_DEV_LOGIN` there.
-6. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. While the consent screen is in Testing, only its test users can sign in; publish it to let anyone in.
+6. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. On the consent screen (Branding), give the home page `https://<your-site>.vercel.app`, the privacy policy `/privacy` and the terms `/terms` on that address; Google asks for all three before it lets anyone outside the test users sign in. Then publish it.
 
 Good to know:
 - **Render's free plan sleeps** after 15 minutes without visitors; the next visit waits up to a minute. Its `starter` plan stays awake.
-- **Rate limits** count visitors by address. `TRUST_PROXY=2` reads the address Vercel passes on. Someone calling the Render address directly can fake theirs, so the per-address limits are weaker there than through the website (per-person limits are unaffected). Closing that needs a shared secret between Vercel and Render.
+- **Rate limits** count visitors by address. `TRUST_PROXY=2` reads the address Vercel passes on. With `PROXY_SECRET` set on both, the website adds it to everything it passes through (`apps/web/proxy.ts`) and the API refuses requests without it (`403`), except `/health` for Render's checks, so nobody can call the Render address directly and fake their address.
 - **Uploads** pass through Vercel, which may refuse request bodies over about 4.5 MB even though the API accepts 15 MB. Try a large PDF after deploying.
 - Without `REDIS_URL` the limits are counted inside the one API process, which is right for a single Render instance.
 
 ## Still to do in phase 1
 
-- Decide the minimum age for Google sign-in and any consent it needs (see Sign in with Google).
 - Linking Google to an account that signed in another way.
 - Mobile sign-in (phase 4): the same flow through the system browser, returning to the app with a deep link, with tokens in the phone's secure storage.
-- Two browser tabs refreshing at the same moment can count as token reuse and sign the user out. If that shows up in the pilot, add a few seconds' grace for the token just replaced.
-- Staging infrastructure, and a shared secret so only Vercel can call the Render API (see Put it online).
+- Staging infrastructure.
+- Have a lawyer read the privacy policy and terms (`apps/web/app/privacy`, `apps/web/app/terms`) before a wide launch, especially for students under 16 in the EU.
 - An ESLint and Prettier setup.
 - Push and email delivery for notifications (see Notifications above).
 
