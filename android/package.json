@@ -1,0 +1,12 @@
+{
+  "name": "@sc/android",
+  "private": true,
+  "description": "The Android app: a Trusted Web Activity that opens the website full screen. See README › Android app.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@bubblewrap/cli": "1.28.1"
+  }
+}

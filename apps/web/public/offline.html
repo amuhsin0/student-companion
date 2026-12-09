@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1e40af" />
+    <title>You're offline · AI Student Companion</title>
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font-family: system-ui, sans-serif;
+        background: linear-gradient(135deg, #172554, #1e40af 45%, #2563eb); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
+      .card { max-width: 340px; }
+      .icon { font-size: 48px; animation: bob 3s ease-in-out infinite; }
+      h1 { font-size: 24px; margin: 16px 0 8px; }
+      p { color: rgb(255 255 255 / 0.8); line-height: 1.5; margin: 0 0 24px; }
+      button { border: 0; border-radius: 12px; padding: 12px 22px; font-size: 15px; font-weight: 600; background: #fff; color: #1e3a8a; cursor: pointer; }
+      @keyframes bob { 50% { transform: translateY(-8px); } }
+      @media (prefers-reduced-motion: reduce) { .icon { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="icon" aria-hidden="true">📚</div>
+      <h1>You're offline</h1>
+      <p>AI Student Companion needs the internet to load your plan and courses. Check your connection, then try again.</p>
+      <button onclick="location.reload()">Try again</button>
+    </div>
+  </body>
+</html>

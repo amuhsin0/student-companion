@@ -267,6 +267,35 @@ A chat that answers from the course materials a student can see. The API code is
 - **Monthly allowance per university** (`university.ai_monthly_tokens`, migration `20261209100000_tutor_extras`): University Admins set it in Settings › AI Tutor allowance (`GET`/`PUT /university/ai-budget`, needs their two-step code, audited). It counts input plus output tokens from `ai_usage` for the calendar month in UTC. Once it is used up, questions are refused (`403 ai_budget_reached`) until the 1st; the answer that crosses the line still arrives. Admins get an `ai_budget` notification at 80% and at 100%, once each a month (the notification's dedupe key). Personal spaces have no allowance; their per-person daily limit applies. The SECURITY DEFINER functions (`app_ai_budget`, `app_ai_budget_set`, `app_ai_budget_alert`) read and write through policies granted only to the owner role.
 - **Not done yet:** memory notes, and the test set of questions run against prompt changes. Tests use a fake model; the real Gemini call, streaming included, was checked by hand with a key.
 
+## Android app
+
+The Android app is a **Trusted Web Activity**: a small app that opens the website full screen through Chrome, with its own icon, splash screen and place in the app list. Everything new on the website reaches the app at once, without an app update. A plain app web view is not used because Google blocks its sign-in there. The website is also installable straight from Chrome (Install app), from `apps/web/app/manifest.ts`.
+
+Pieces:
+- **On the website:** the manifest (`/manifest.webmanifest`), icons drawn in code (`apps/web/lib/app-icon.tsx`: `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, the favicon and the Apple icon), the blue theme colour, an offline page (`public/offline.html`, shown by `public/sw.js`, which caches nothing else), and `/.well-known/assetlinks.json`.
+- **In `android/`:** `twa-manifest.json` (package `com.aistudentcompanion.app`, name, colours, version) and `build.mjs`, which fills in the website's address, generates the Android project into `android/build/` with Google's [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) and builds it. `build/`, `out/` and keys are not committed.
+
+### Build it (after the website is online)
+
+1. Once, in `android/`: `npm install`. Bubblewrap uses the Java and Android SDK that come with Android Studio, as set in `~/.bubblewrap/config.json` (`jdkPath` = Android Studio's `jbr` folder, `androidSdkPath` = `%LOCALAPPDATA%AndroidSdk`). The first run may ask you to accept the Android SDK licences.
+2. `npm run build -- --url https://<your-site>.vercel.app`
+3. Copy `android/out/companion-debug.apk` to your phone and open it to install it (allow installs from that source when asked).
+
+It opens with a thin address bar until the website vouches for the app:
+4. Get the SHA-256 fingerprint of the key that signed it. For the debug build: `keytool -list -v -keystore %USERPROFILE%.androiddebug.keystore -alias androiddebugkey -storepass android` (`keytool` is in Android Studio's `jbrin`; `android` is the standard debug-key password, not a secret).
+5. On Vercel, set `ANDROID_CERT_SHA256` to it (several, comma separated), and `ANDROID_PACKAGE` if you changed the package name, then redeploy. `/.well-known/assetlinks.json` then lists the app and the address bar goes away.
+
+### Google Play
+
+Play needs a release key of your own, kept safe and never committed (losing it means you cannot update the app):
+- Make it once in `android/`: `keytool -genkeypair -v -keystore companion-release.keystore -alias companion -keyalg RSA -keysize 2048 -validity 10000`, choosing your own passwords.
+- Set `BUBBLEWRAP_KEYSTORE_PASSWORD` and `BUBBLEWRAP_KEY_PASSWORD` in your terminal and run the build again. It makes `android/out/companion.apk` and `android/out/companion.aab`; upload the `.aab` to Play Console.
+- Add to `ANDROID_CERT_SHA256` your key's fingerprint and the one Play Console shows under App signing (Play re-signs the app).
+- For each new version, raise `appVersionCode` (and `appVersionName`) in `twa-manifest.json`.
+- Play also asks for the privacy policy address (`/privacy`) and a data-safety form matching it.
+
+Bubblewrap's own helpers (unzip, tar and image libraries) have known security warnings in `npm audit`. They run only on your computer, on the app's own icons and Bubblewrap's own downloads, and none of them is in the app.
+
 ## Rate limits
 
 Every request is counted in fixed windows, in `apps/api/src/common/rate-limit.ts`, where all the numbers are kept:
@@ -332,7 +361,7 @@ Good to know:
 ## Still to do in phase 1
 
 - Linking Google to an account that signed in another way.
-- Mobile sign-in (phase 4): the same flow through the system browser, returning to the app with a deep link, with tokens in the phone's secure storage.
+- A native mobile app (phase 4), if the Android app (a Trusted Web Activity, see Android app) is not enough: sign-in through the system browser, returning with a deep link, tokens in the phone's secure storage.
 - Staging infrastructure.
 - Have a lawyer read the privacy policy and terms (`apps/web/app/privacy`, `apps/web/app/terms`) before a wide launch, especially for students under 16 in the EU.
 - An ESLint and Prettier setup.
