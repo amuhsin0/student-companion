@@ -1,5 +1,6 @@
 import { AuthProvider } from '@/components/auth-provider';
 import { BottomBar, Sidebar, TopBar } from '@/components/nav';
+import { PageTransition } from '@/components/page-transition';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,7 +10,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="min-w-0 flex-1">
           <TopBar />
           <main className="px-4 pb-24 pt-6 md:px-10 md:pb-10 md:pt-10">
-            <div className="mx-auto max-w-5xl">{children}</div>
+            <div className="mx-auto max-w-5xl">
+              <PageTransition>{children}</PageTransition>
+            </div>
           </main>
         </div>
         <BottomBar />

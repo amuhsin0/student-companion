@@ -177,3 +177,78 @@ html, body {
   .welcome-twinkle { display: none; }
   .welcome-tick { background: #86efac; border-color: #86efac; }
 }
+
+/* ---------- In-app motion: tab changes, the navigation, cards. Stops for people who ask for less motion. ---------- */
+@keyframes app-page-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.995); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes app-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes app-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28) rotate(-6deg); }
+  65% { transform: scale(0.94) rotate(3deg); }
+  100% { transform: scale(1); }
+}
+@keyframes app-hop {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-5px); }
+  70% { transform: translateY(1px); }
+  100% { transform: translateY(0); }
+}
+@keyframes app-badge {
+  0% { transform: scale(0.4); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes app-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes app-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(124 58 237 / 0); }
+  50% { box-shadow: 0 0 0 6px rgb(124 58 237 / 0.12); }
+}
+
+/* The whole screen glides in when you change tab; then its sections follow one after another. */
+.app-page { animation: app-page-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.app-page > * > * { animation: app-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.app-page > * > :nth-child(1) { animation-delay: 40ms; }
+.app-page > * > :nth-child(2) { animation-delay: 100ms; }
+.app-page > * > :nth-child(3) { animation-delay: 160ms; }
+.app-page > * > :nth-child(4) { animation-delay: 220ms; }
+.app-page > * > :nth-child(5) { animation-delay: 280ms; }
+.app-page > * > :nth-child(6) { animation-delay: 340ms; }
+.app-page > * > :nth-child(n + 7) { animation-delay: 400ms; }
+
+/* Navigation: the sliding highlight, icons that pop when chosen and nudge on hover. */
+.app-indicator { transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1), height 0.3s ease, opacity 0.2s ease; }
+.app-pop { animation: app-pop 0.5s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.app-hop { animation: app-hop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.app-badge { animation: app-badge 0.4s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.app-nav-link svg { transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.app-nav-link:hover svg { transform: translateX(2px) scale(1.08); }
+.app-nav-link:active { transform: scale(0.97); }
+.app-tutor-glow { animation: app-glow 2.8s ease-in-out infinite; border-radius: 0.5rem; }
+
+/* Cards that are links or buttons lift a little under the pointer; empty states float gently. */
+a.rounded-2xl, button.rounded-2xl, a.rounded-xl, .app-lift {
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+a.rounded-2xl:hover, button.rounded-2xl:hover, a.rounded-xl:hover, .app-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px rgb(15 23 42 / 0.25);
+}
+.app-float { animation: app-float 4s ease-in-out infinite; }
+.btn-primary { transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.2s ease; }
+.btn-primary:hover:not(:disabled) { box-shadow: 0 6px 16px -6px rgb(37 99 235 / 0.6); }
+.btn-primary:active:not(:disabled) { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-page, .app-page > * > *, .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow { animation: none !important; }
+  .app-indicator, .app-nav-link svg, a.rounded-2xl, button.rounded-2xl, a.rounded-xl, .app-lift, .btn-primary { transition: none !important; }
+  .app-nav-link:hover svg, a.rounded-2xl:hover, button.rounded-2xl:hover, a.rounded-xl:hover, .app-lift:hover { transform: none !important; }
+}
