@@ -23,6 +23,10 @@ if (url.protocol !== 'https:') {
   console.error('The address must start with https:// (Android only trusts secure sites, and Google sign-in needs it).');
   process.exit(1);
 }
+if (url.host === 'your-site.vercel.app') {
+  console.error('That is the example address. Put the website online first (README › Put it online), then use the address Vercel gives you.');
+  process.exit(1);
+}
 const origin = url.origin;
 
 // The settings, with this site's address filled in, go into build/, where the Android project is generated.
