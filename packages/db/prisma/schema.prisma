@@ -1,0 +1,759 @@
+// Every table that holds a university's data has university_id, and row-level
+// security in the migrations keeps each university's rows away from the others.
+// Column names are snake_case so the policies read as plain SQL.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UniversityStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Role {
+  UNIVERSITY_ADMIN
+  DEPARTMENT_ADMIN
+  LECTURER
+  STUDENT
+}
+
+model University {
+  id                  String                   @id @default(uuid(7)) @db.Uuid
+  name                String
+  slug                String                   @unique
+  region              String
+  status              UniversityStatus         @default(ACTIVE)
+  /// university, or personal: one person's own space, which they own.
+  kind                String                   @default("university")
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  departments         Department[]
+  memberships         Membership[]
+  auditEvents         AuditEvent[]
+  plannerSettings     PlannerSettings[]
+  studyCourses        StudyCourse[]
+  studyTopics         StudyTopic[]
+  assessments         Assessment[]
+  fixedEvents         FixedEvent[]
+  plannerItems        PlannerItem[]
+  studyNotes          StudyNote[]
+  flashcards          Flashcard[]
+  quizzes             Quiz[]
+  quizQuestions       QuizQuestion[]
+  quizAttempts        QuizAttempt[]
+  mistakes            Mistake[]
+  courses             Course[]
+  courseTopics        CourseTopic[]
+  courseAssessments   CourseAssessment[]
+  courseSessions      CourseSession[]
+  enrollments         Enrollment[]
+  courseTopicProgress CourseTopicProgress[]
+  notifications       Notification[]
+  notificationPrefs   NotificationPreference[]
+  documents           Document[]
+  documentFiles       DocumentFile[]
+  documentChunks      DocumentChunk[]
+  tutorThreads        TutorThread[]
+  tutorMessages       TutorMessage[]
+  aiUsage             AiUsage[]
+
+  @@map("university")
+}
+
+model Department {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  universityId String       @map("university_id") @db.Uuid
+  name         String
+  code         String
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University   @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  memberships  Membership[]
+  courses      Course[]
+
+  @@unique([universityId, code])
+  @@index([universityId])
+  @@map("department")
+}
+
+/// A person. One user can belong to several universities through memberships.
+model User {
+  id                  String                   @id @default(uuid(7)) @db.Uuid
+  /// The "sub" claim from the identity provider.
+  authSubject         String?                  @unique @map("auth_subject")
+  /// The "sub" claim of a linked Google account (sign-in with Google).
+  googleSubject       String?                  @unique @map("google_subject")
+  totp                UserTotp?
+  email               String                   @unique
+  displayName         String?                  @map("display_name")
+  isPlatformOwner     Boolean                  @default(false) @map("is_platform_owner")
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  memberships         Membership[]
+  sessions            Session[]
+  plannerSettings     PlannerSettings[]
+  studyCourses        StudyCourse[]
+  fixedEvents         FixedEvent[]
+  plannerItems        PlannerItem[]
+  studyNotes          StudyNote[]
+  flashcards          Flashcard[]
+  quizzes             Quiz[]
+  mistakes            Mistake[]
+  enrollments         Enrollment[]
+  courseTopicProgress CourseTopicProgress[]
+  notifications       Notification[]
+  notificationPrefs   NotificationPreference[]
+  tutorThreads        TutorThread[]
+
+  @@map("users")
+}
+
+model Membership {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  universityId String      @map("university_id") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  role         Role
+  departmentId String?     @map("department_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@index([universityId])
+  @@index([userId])
+  @@map("membership")
+}
+
+/// Append-only: the API's database role may insert and read, never update or delete.
+model AuditEvent {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  actorId      String?    @map("actor_id") @db.Uuid
+  action       String
+  targetType   String     @map("target_type")
+  targetId     String?    @map("target_id")
+  before       Json?
+  after        Json?
+  ip           String?
+  userAgent    String?    @map("user_agent")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+
+  @@index([universityId, createdAt(sort: Desc)])
+  @@map("audit_event")
+}
+
+/// A signed-in device. The refresh token is stored only as a SHA-256 hash and is
+/// replaced on every use; reusing an old one ends the whole family of sessions.
+model Session {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  mfa              Boolean   @default(false)
+  ip               String?
+  userAgent        String?   @map("user_agent")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt           DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("session")
+}
+
+// ----------------------------------------------------------------------------
+// My Planner: the student's own study plan. Every row belongs to one student in
+// one university; row-level security shows it only to that student, not to staff.
+// Kinds, types and statuses are text checked in SQL (some values contain hyphens).
+// ----------------------------------------------------------------------------
+
+/// One per student per university. planned_at is when the plan was last rebuilt;
+/// last_report holds that run's unplaced sessions and at-risk assessments.
+model PlannerSettings {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  universityId   String     @map("university_id") @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  /// IANA zone, e.g. Asia/Riyadh. "Today" and "now" are worked out in this zone.
+  timezone       String     @default("UTC")
+  startTime      String     @default("16:00") @map("start_time")
+  endTime        String     @default("23:00") @map("end_time")
+  dailyMinutes   Int        @default(180) @map("daily_minutes")
+  sessionMinutes Int        @default(50) @map("session_minutes")
+  breakMinutes   Int        @default(10) @map("break_minutes")
+  daysOff        Int[]      @default([]) @map("days_off")
+  horizonDays    Int        @default(14) @map("horizon_days")
+  /// Evenings kept free (0 = Sunday); nothing is planned after evening_start on these days.
+  freeEvenings   Int[]      @default([]) @map("free_evenings")
+  eveningStart   String     @default("18:00") @map("evening_start")
+  plannedAt      DateTime?  @map("planned_at") @db.Timestamptz(3)
+  /// What the student's enrolled official courses looked like when the plan was built.
+  officialSeen   String?    @map("official_seen")
+  lastReport     Json?      @map("last_report")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university     University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([universityId, userId])
+  @@map("planner_settings")
+}
+
+/// A course as the student plans it. Later it can point at an official course;
+/// for now the student types it in.
+model StudyCourse {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  universityId String       @map("university_id") @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  title        String
+  /// 1 (easy) to 5 (hard).
+  difficulty   Int          @default(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University   @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topics       StudyTopic[]
+  assessments  Assessment[]
+
+  @@unique([id, userId])
+  @@index([universityId, userId])
+  @@map("study_course")
+}
+
+model StudyTopic {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  universityId String      @map("university_id") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  courseId     String      @map("course_id") @db.Uuid
+  title        String
+  /// new, studied or mastered.
+  status       String      @default("new")
+  position     Int         @default(0)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  /// (course_id, user_id) so a topic can only hang off the same student's course.
+  course       StudyCourse @relation(fields: [courseId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([universityId, userId])
+  @@index([courseId])
+  @@map("study_topic")
+}
+
+/// An exam or a piece of submitted work.
+model Assessment {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  universityId  String      @map("university_id") @db.Uuid
+  userId        String      @map("user_id") @db.Uuid
+  courseId      String      @map("course_id") @db.Uuid
+  title         String
+  /// final, midterm, quiz, lab, assignment, project or report.
+  type          String
+  date          DateTime    @db.Date
+  /// Exam start or deadline, HH:MM.
+  time          String?
+  topicIds      String[]    @default([]) @map("topic_ids") @db.Uuid
+  done          Boolean     @default(false)
+  /// Share of the course grade, 0–100.
+  weightPercent Int?        @map("weight_percent")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university    University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course        StudyCourse @relation(fields: [courseId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([universityId, userId, date])
+  @@map("assessment")
+}
+
+/// Time the planner must never use: a weekly class or a dated event. No start and end means all day.
+model FixedEvent {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  universityId  String     @map("university_id") @db.Uuid
+  userId        String     @map("user_id") @db.Uuid
+  title         String
+  /// class, university or personal.
+  kind          String
+  weekday       Int?
+  date          DateTime?  @db.Date
+  start         String?
+  end           String?
+  /// Minutes to get there and back, kept free around the event.
+  travelMinutes Int        @default(0) @map("travel_minutes")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university    University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, userId])
+  @@map("fixed_event")
+}
+
+/// One session in the plan. source = auto rows are the planner's and are rebuilt on every
+/// replan unless done or locked; source = student rows are never moved.
+/// course_id, assessment_id and topic_id are labels, not foreign keys: deleting a course
+/// replans, and the API checks ownership when a student sets one.
+model PlannerItem {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  universityId    String     @map("university_id") @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  date            DateTime   @db.Date
+  start           String
+  minutes         Int
+  title           String
+  kind            String
+  source          String
+  locked          Boolean    @default(false)
+  done            Boolean    @default(false)
+  courseId        String?    @map("course_id") @db.Uuid
+  assessmentId    String?    @map("assessment_id") @db.Uuid
+  topicId         String?    @map("topic_id") @db.Uuid
+  why             String?
+  rescheduledFrom DateTime?  @map("rescheduled_from") @db.Date
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university      University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, userId, date])
+  @@map("planner_item")
+}
+
+// ----------------------------------------------------------------------------
+// Study Library: the student's own notes, flashcards, quizzes and mistake notebook.
+// Like My Planner, every row belongs to one student in one university and row-level
+// security shows it to that student only. course_id and topic_id are labels pointing
+// at the student's planner courses, checked by the API, not foreign keys.
+// ----------------------------------------------------------------------------
+
+model StudyNote {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  courseId     String?    @map("course_id") @db.Uuid
+  title        String
+  body         String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, userId])
+  @@map("study_note")
+}
+
+/// Spaced repetition (SM-2): ease, interval and repetitions decide the next due date.
+model Flashcard {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  universityId   String     @map("university_id") @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  courseId       String?    @map("course_id") @db.Uuid
+  topicId        String?    @map("topic_id") @db.Uuid
+  front          String
+  back           String
+  ease           Float      @default(2.5)
+  intervalDays   Int        @default(0) @map("interval_days")
+  reps           Int        @default(0)
+  lapses         Int        @default(0)
+  /// The day the card is next due, in the student's time zone.
+  dueDate        DateTime   @map("due_date") @db.Date
+  lastReviewedAt DateTime?  @map("last_reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university     University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, userId, dueDate])
+  @@map("flashcard")
+}
+
+model Quiz {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  universityId String         @map("university_id") @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  courseId     String?        @map("course_id") @db.Uuid
+  /// A quiz on one topic can prove it mastered.
+  topicId      String?        @map("topic_id") @db.Uuid
+  title        String
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University     @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions    QuizQuestion[]
+  attempts     QuizAttempt[]
+
+  @@unique([id, userId])
+  @@index([universityId, userId])
+  @@map("quiz")
+}
+
+/// A multiple-choice question; answer_index points into choices.
+model QuizQuestion {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  quizId       String     @map("quiz_id") @db.Uuid
+  position     Int        @default(0)
+  prompt       String
+  choices      String[]
+  answerIndex  Int        @map("answer_index")
+  explanation  String?
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  /// (quiz_id, user_id): a question can only belong to the same student's quiz.
+  quiz         Quiz       @relation(fields: [quizId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([quizId])
+  @@map("quiz_question")
+}
+
+model QuizAttempt {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  quizId       String     @map("quiz_id") @db.Uuid
+  score        Int
+  total        Int
+  /// The chosen choice per question, in question order (-1 = skipped).
+  answers      Int[]
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  quiz         Quiz       @relation(fields: [quizId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([quizId, createdAt(sort: Desc)])
+  @@map("quiz_attempt")
+}
+
+/// The mistake notebook: wrong quiz answers land here, and the student can add their own.
+model Mistake {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  universityId   String     @map("university_id") @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  courseId       String?    @map("course_id") @db.Uuid
+  topicId        String?    @map("topic_id") @db.Uuid
+  /// quiz_question when it came from a quiz, manual when the student added it.
+  source         String     @default("manual")
+  quizQuestionId String?    @map("quiz_question_id") @db.Uuid
+  question       String
+  wrongAnswer    String?    @map("wrong_answer")
+  rightAnswer    String     @map("right_answer")
+  note           String?
+  resolved       Boolean    @default(false)
+  resolvedAt     DateTime?  @map("resolved_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university     University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, userId, resolved])
+  @@map("mistake")
+}
+
+// ----------------------------------------------------------------------------
+// My Courses: the university's official courses. Anyone in the university can read
+// them; University Admins (and Department Admins for their department) create them and
+// enrol people; the course's lecturers edit its topics, assessments and timetable.
+// A student's progress on an official topic is theirs alone (course_topic_progress).
+// ----------------------------------------------------------------------------
+
+model Course {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  universityId     String             @map("university_id") @db.Uuid
+  departmentId     String?            @map("department_id") @db.Uuid
+  code             String
+  title            String
+  term             String
+  description      String             @default("")
+  difficulty       Int                @default(3)
+  archived         Boolean            @default(false)
+  /// Bumped on every change to the course or its topics, assessments and timetable, so
+  /// enrolled students' plans know to rebuild.
+  contentUpdatedAt DateTime           @default(now()) @map("content_updated_at") @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university       University         @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  department       Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  topics           CourseTopic[]
+  assessments      CourseAssessment[]
+  sessions         CourseSession[]
+  enrollments      Enrollment[]
+  documents        Document[]
+
+  @@unique([id, universityId])
+  @@unique([universityId, code, term])
+  @@index([universityId])
+  @@map("course")
+}
+
+model CourseTopic {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  universityId String                @map("university_id") @db.Uuid
+  courseId     String                @map("course_id") @db.Uuid
+  position     Int                   @default(0)
+  title        String
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University            @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course       Course                @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  progress     CourseTopicProgress[]
+
+  @@unique([id, universityId])
+  @@index([courseId])
+  @@map("course_topic")
+}
+
+model CourseAssessment {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  universityId  String     @map("university_id") @db.Uuid
+  courseId      String     @map("course_id") @db.Uuid
+  title         String
+  type          String
+  date          DateTime   @db.Date
+  time          String?
+  weightPercent Int?       @map("weight_percent")
+  topicIds      String[]   @default([]) @map("topic_ids") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university    University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course        Course     @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+
+  @@index([courseId])
+  @@map("course_assessment")
+}
+
+/// A weekly class in the course's timetable.
+model CourseSession {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  courseId     String     @map("course_id") @db.Uuid
+  kind         String     @default("lecture")
+  weekday      Int
+  start        String
+  end          String
+  location     String?
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course       Course     @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+
+  @@index([courseId])
+  @@map("course_session")
+}
+
+model Enrollment {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  courseId     String     @map("course_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  /// STUDENT or LECTURER.
+  role         String     @default("STUDENT")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course       Course     @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@index([universityId, userId])
+  @@map("enrollment")
+}
+
+/// A student's own status on an official topic (new when there is no row).
+model CourseTopicProgress {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  universityId String      @map("university_id") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  topicId      String      @map("topic_id") @db.Uuid
+  status       String      @default("new")
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic        CourseTopic @relation(fields: [topicId, universityId], references: [id, universityId], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+  @@map("course_topic_progress")
+}
+
+// ----------------------------------------------------------------------------
+// Notifications: in-app messages for one person. Students see only their own. Course staff
+// may write one only to someone enrolled on a course they can edit (announcements, exam
+// changes, enrolment). Reminders are written under the student's own identity.
+// ----------------------------------------------------------------------------
+
+model Notification {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  /// announcement, course_change, enrolled, deadline or at_risk.
+  kind         String
+  title        String
+  body         String?
+  /// A path in the web app, such as /courses?course=<id>.
+  link         String?
+  courseId     String?    @map("course_id") @db.Uuid
+  /// Stops the same reminder being written twice (unique per person when set).
+  dedupeKey    String?    @map("dedupe_key")
+  readAt       DateTime?  @map("read_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([universityId, userId, createdAt])
+  @@map("notification")
+}
+
+model NotificationPreference {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  /// Kinds the person has turned off. They are not shown; reminders of those kinds are not written.
+  muted        String[]   @default([])
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([universityId, userId])
+  @@map("notification_preference")
+}
+
+// ----------------------------------------------------------------------------
+// Course materials: files a course's lecturers and admins upload. Everyone on the course
+// can read them; the AI Tutor searches the passages of those marked available to it.
+// ----------------------------------------------------------------------------
+
+model Document {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  universityId String          @map("university_id") @db.Uuid
+  courseId     String          @map("course_id") @db.Uuid
+  uploadedBy   String?         @map("uploaded_by") @db.Uuid
+  title        String
+  filename     String
+  mime         String
+  size         Int
+  /// processing, ready or failed.
+  status       String          @default("processing")
+  error        String?
+  pageCount    Int             @default(0) @map("page_count")
+  /// The lecturer lets the AI Tutor search and quote this document.
+  aiEnabled    Boolean         @default(true) @map("ai_enabled")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University      @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course       Course          @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  file         DocumentFile?
+  chunks       DocumentChunk[]
+
+  @@index([universityId, courseId])
+  @@map("document")
+}
+
+/// The uploaded bytes, kept apart so lists never load them.
+model DocumentFile {
+  documentId   String     @id @map("document_id") @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  bytes        Bytes
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  document     Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("document_file")
+}
+
+/// A passage of a document: what search finds and the tutor cites.
+model DocumentChunk {
+  id           String                   @id @default(uuid(7)) @db.Uuid
+  universityId String                   @map("university_id") @db.Uuid
+  documentId   String                   @map("document_id") @db.Uuid
+  courseId     String                   @map("course_id") @db.Uuid
+  page         Int
+  position     Int
+  text         String
+  /// Generated by the database from text, for full-text search.
+  tsv          Unsupported("tsvector")?
+  university   University               @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  document     Document                 @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, courseId])
+  @@index([documentId])
+  @@map("document_chunk")
+}
+
+// ----------------------------------------------------------------------------
+// AI Tutor: a person's own conversations. Nobody else reads them, lecturers included.
+// ----------------------------------------------------------------------------
+
+model TutorThread {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  universityId String         @map("university_id") @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  /// The official course it searches, or none for all of the student's courses.
+  courseId     String?        @map("course_id") @db.Uuid
+  title        String
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University     @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     TutorMessage[]
+
+  @@index([universityId, userId, updatedAt])
+  @@map("tutor_thread")
+}
+
+model TutorMessage {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  universityId String      @map("university_id") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  threadId     String      @map("thread_id") @db.Uuid
+  /// user or assistant.
+  role         String
+  content      String
+  /// explain, simple, steps or hints.
+  mode         String      @default("explain")
+  /// The passages an answer cites: [{ n, chunkId, documentId, title, page, quote }].
+  citations    Json        @default("[]")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  thread       TutorThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("tutor_message")
+}
+
+/// One row per AI request, for cost and budgets.
+model AiUsage {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  feature      String
+  model        String
+  inputTokens  Int        @default(0) @map("input_tokens")
+  outputTokens Int        @default(0) @map("output_tokens")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+
+  @@index([universityId, createdAt])
+  @@map("ai_usage")
+}
+
+/// Two-step sign-in with an authenticator app (TOTP). Admin routes need a session that passed it.
+model UserTotp {
+  userId         String    @id @map("user_id") @db.Uuid
+  /// AES-256-GCM, sealed with SSO_SECRET_KEY. Never returned after setup.
+  secretEnc      String    @map("secret_enc")
+  confirmedAt    DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  lastStep       BigInt    @default(0) @map("last_step")
+  recoveryHashes String[]  @default([]) @map("recovery_hashes")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_totp")
+}

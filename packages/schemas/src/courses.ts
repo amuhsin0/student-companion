@@ -1,0 +1,60 @@
+import { z } from 'zod';
+import { ASSESSMENT_TYPES } from './planner.js';
+
+// Requests for official courses (My Courses). Dates and times are the university's calendar.
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
+const title = z.string().trim().min(1).max(160);
+
+export const SESSION_KINDS = ['lecture', 'lab', 'tutorial', 'seminar'] as const;
+export const ENROLLMENT_ROLES = ['STUDENT', 'LECTURER'] as const;
+
+const courseFields = {
+  code: z.string().trim().min(1).max(32).transform((s) => s.toUpperCase()),
+  title,
+  term: z.string().trim().min(1).max(32),
+  description: z.string().trim().max(5000),
+  difficulty: z.number().int().min(1).max(5),
+  departmentId: z.uuid().nullish(),
+};
+export const CourseInput = z.object({ ...courseFields, description: courseFields.description.default(''), difficulty: courseFields.difficulty.default(3) });
+export type CourseInput = z.infer<typeof CourseInput>;
+export const CoursePatch = z.object({ ...courseFields, archived: z.boolean() }).partial();
+export type CoursePatch = z.infer<typeof CoursePatch>;
+export const CourseQuery = z.object({ archived: z.enum(['true', 'false']).optional() });
+export type CourseQuery = z.infer<typeof CourseQuery>;
+
+export const CourseTopicInput = z.object({ title, position: z.number().int().min(0).max(1000).optional() });
+export type CourseTopicInput = z.infer<typeof CourseTopicInput>;
+export const CourseTopicPatch = CourseTopicInput.partial();
+export type CourseTopicPatch = z.infer<typeof CourseTopicPatch>;
+
+const assessmentFields = {
+  title,
+  type: z.enum(ASSESSMENT_TYPES),
+  date: z.iso.date(),
+  time: hhmm.nullish(),
+  weightPercent: z.number().int().min(0).max(100).nullish(),
+  topicIds: z.array(z.uuid()).max(100),
+};
+export const CourseAssessmentInput = z.object({ ...assessmentFields, topicIds: assessmentFields.topicIds.default([]) });
+export type CourseAssessmentInput = z.infer<typeof CourseAssessmentInput>;
+export const CourseAssessmentPatch = z.object(assessmentFields).partial();
+export type CourseAssessmentPatch = z.infer<typeof CourseAssessmentPatch>;
+
+export const CourseSessionInput = z
+  .object({
+    kind: z.enum(SESSION_KINDS).default('lecture'),
+    weekday: z.number().int().min(0).max(6),
+    start: hhmm,
+    end: hhmm,
+    location: z.string().trim().max(120).nullish(),
+  })
+  .refine((s) => s.start < s.end, { message: 'Start must be before end', path: ['end'] });
+export type CourseSessionInput = z.infer<typeof CourseSessionInput>;
+
+export const EnrollInput = z.object({
+  emails: z.array(z.email().toLowerCase()).min(1).max(500),
+  role: z.enum(ENROLLMENT_ROLES).default('STUDENT'),
+});
+export type EnrollInput = z.infer<typeof EnrollInput>;

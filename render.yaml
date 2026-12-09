@@ -1,0 +1,48 @@
+# Render Blueprint for the API (the website runs on Vercel, the database on Neon). See README › Put it online.
+# Values marked sync: false are asked for when the Blueprint is created; they are never stored in this file.
+services:
+  - type: web
+    name: student-companion-api
+    runtime: node
+    plan: free # Sleeps after 15 minutes without visitors; the first request then takes up to a minute. "starter" stays awake.
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npx turbo run build --filter=@sc/api
+    # Migrations run as companion_owner before the API starts; the API itself signs in as companion_api.
+    startCommand: npm run db:migrate && node apps/api/dist/main.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: "10000"
+      # Vercel, then Render's own proxy, stand in front of the API.
+      - key: TRUST_PROXY
+        value: "2"
+      - key: AUTH_AUDIENCE
+        value: student-companion-api
+      # https://<your-site>.vercel.app/api for all three of the next ones but WEB_ORIGIN, which has no /api.
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: AUTH_ISSUER
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      # From npm run setup:hosted -w @sc/db.
+      - key: MIGRATE_DATABASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      # From npm run gen:keys. Make new ones for production; never reuse the local ones.
+      - key: AUTH_SIGNING_KEY
+        sync: false
+      - key: SSO_SECRET_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

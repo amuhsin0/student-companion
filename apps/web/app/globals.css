@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* Design tokens from the redesign brief. Light first, dark under [data-theme="dark"]. */
+:root {
+  --navy: #172554;
+  --blue: #2563eb;
+  --blue-soft: #dbeafe;
+  --blue-pale: #eff6ff;
+  --bg: #ffffff;
+  --bg-subtle: #f8fafc;
+  --surface: #ffffff;
+  --sidebar: #ffffff;
+  --border: #e2e8f0;
+  --text: #111827;
+  --text-muted: #64748b;
+  --success: #16a34a;
+  --warning: #d97706;
+  --error: #dc2626;
+  --ai: #7c3aed;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --blue: #60a5fa;
+  --blue-soft: #1e3a8a;
+  --blue-pale: #172033;
+  --bg: #0b1120;
+  --bg-subtle: #0b1120;
+  --surface: #172033;
+  --sidebar: #111827;
+  --border: #293548;
+  --text: #f8fafc;
+  --text-muted: #94a3b8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-navy: var(--navy);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-blue-pale: var(--blue-pale);
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-ai: var(--ai);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html, body {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Form controls shared by the app's screens. */
+@layer components {
+  .input {
+    @apply rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-blue focus:outline-none;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1 rounded-lg bg-blue px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 text-muted hover:text-ink disabled:opacity-50;
+  }
+}

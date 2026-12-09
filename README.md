@@ -1,0 +1,331 @@
+# AI Student Companion platform
+
+This is the code for phase 1 (Foundation) of the [architecture plan](https://claude.ai/artifact/AbVSG1hVherL1nUch2iQNz): universities, roles, data isolation, sign-in and the audit log, plus the web app's empty shell. The AI Tutor, planner, documents and mobile app come in later phases.
+
+| Folder | What it is |
+|---|---|
+| `apps/api` | NestJS API. Every request is checked for who you are, which university you are in, and what your role allows |
+| `apps/web` | Next.js web app: the eight-section layout from the design prototype, with empty states (no sample data) |
+| `packages/db` | Prisma schema and migrations, including the row-level security policies |
+| `packages/schemas` | Zod schemas shared by the apps and the API |
+| `infra/docker` | Local database setup |
+
+## How universities are kept apart
+
+- Every table holding a university's data has `university_id`. PostgreSQL row-level security only returns rows for the university the request is acting in.
+- The API logs in to the database as a role that owns no tables and is only a member of `app_rls`, so it can never skip those rules.
+- For each request, the API sets the user and university in the transaction (`set_config(..., true)`). The values end with the transaction, so a pooled connection never carries them into the next request.
+- No identity set means no rows. A Platform Owner can list universities but cannot read their content unless they are a member.
+- The audit log is append-only: the API's role can add and read entries, never change or delete them.
+- `apps/api/test/isolation.test.ts` checks all of this against a real PostgreSQL. It also fails if a new table with `university_id` is added without row-level security.
+
+## Run the tests
+
+```powershell
+npm install
+npm run build
+npm test
+```
+
+The tests start their own throwaway PostgreSQL 18 (through the `embedded-postgres` package) on a free port, so Docker is not needed. It is created as UTF-8 whatever the machine's locale: on Windows it would otherwise get a code page such as WIN1252, which rejects text like π or Arabic. Any database you create by hand needs `ENCODING 'UTF8'` too. Set `TEST_LOGS=1` to see the API's error log while the tests run.
+
+npm 11 runs package install scripts only for packages listed under `allowScripts` in `package.json`. Five are allowed: Prisma and its engines, SWC (used by the tests), and the Windows and Linux PostgreSQL binaries for the tests. If you upgrade one of them, npm asks again: run `npm install-scripts ls`, check the package, then `npm install-scripts approve <name>`.
+
+## Run it locally
+
+You need PostgreSQL 18 and Redis. With Docker:
+
+```powershell
+docker compose up -d
+```
+
+```powershell
+copy .env.example .env
+```
+
+```powershell
+npm run build
+```
+
+```powershell
+npm run gen:keys
+```
+
+Paste the two lines it prints (`AUTH_SIGNING_KEY` and `SSO_SECRET_KEY`) into `.env`. Keep them secret. `SSO_SECRET_KEY` seals the sign-in cookie and saved authenticator secrets; changing it means everyone has to set up two-step sign-in again.
+
+```powershell
+npm run db:migrate
+```
+
+```powershell
+npm run dev
+```
+
+The API runs on http://localhost:4000 and the web app on http://localhost:3000. The npm scripts read `.env` from the repo root.
+
+## Sign-in
+
+Everyone signs in with Google; there is no other way in (apart from the development sign-in below). The university sign-in through each university's own identity provider was removed on 9 December 2026: its routes, the `sso_connection` table and `app_sso_for_slug()` are gone (migration `20261209070000_remove_university_sso`).
+
+How a session works once Google has signed someone in:
+
+1. The API starts a session and returns the browser to the page it came from.
+2. The web app calls `POST /auth/refresh` and gets a 15-minute access token, which it keeps in memory only.
+
+The refresh token is an httpOnly cookie. The database stores only its hash, and the token is replaced on every refresh. Reusing an old one ends every session that grew from that sign-in. `/auth/refresh` and `/auth/logout` accept only the web app's origin.
+
+**Two-step sign-in for admins:** University Admin, Department Admin and Platform Owner routes need a session that passed a second step. Google does not say whether one was used, so the app has its own: a 6-digit code from an authenticator app (TOTP, RFC 6238), in `apps/api/src/auth/totp.ts` and `mfa.controller.ts`.
+
+- **Setting it up** (Settings › Two-step sign-in): scan a QR code or type the key into Google Authenticator, Microsoft Authenticator or similar, then enter the first code. That turns it on and shows ten recovery codes once, to copy or download. Anyone may turn it on; only admins need it.
+- **Using it:** an admin action without it answers `403` with `code: "mfa_required"`. The web app then asks for a code (or a recovery code) and sends the action again. The session stays confirmed until sign-out, refreshes included.
+- **Safety:** the secret is stored sealed with AES-256-GCM (`SSO_SECRET_KEY`) in `user_totp`, which only its owner can read (row-level security). Codes from the step before and after are accepted for phone clocks that drift, but each step only once. Recovery codes are stored as hashes and each works once. Entering codes is limited to 10 tries in 5 minutes per person. Turning it off or making new recovery codes needs a code.
+- **Routes:** `GET /me/mfa`, `POST /me/mfa/setup`, `/confirm`, `/verify`, `/recovery-codes`, `/disable`.
+- **Changing `SSO_SECRET_KEY`** makes every saved authenticator unreadable, so everyone would have to set it up again.
+- **Lost phone and recovery codes:** a Platform Owner turns it off in Settings › Reset someone's two-step sign-in (`POST /platform/users/two-step/reset` with the email address; needs their own code; written to the server log). Check who the person is first, by a channel other than email.
+- **Not built yet:** asking for the code at sign-in rather than at the first admin action.
+- The owner of a personal space never needs it.
+
+### Sign in with Google (school students and anyone without a university)
+
+The sign-in page shows **Continue with Google**, its only way in. Without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` it says Google sign-in is not set up yet. The round trip is the same as above (`GET /auth/google/start`, then `GET /auth/google/callback`, with PKCE, state and nonce), and it needs a verified email address.
+
+- **Someone new** gets their own **personal study space** (`university.kind = 'personal'`, named "My study space"). They are its admin: they add their own courses (and are enrolled on them, so My Planner and the AI Tutor use them), topics, exams and materials. Nobody else can be added to or enrolled in it, and member and sign-in settings routes answer `403` there. The admin two-factor rule does not apply in a personal space, because it holds only its owner's data. Platform Owners do not see personal spaces in their university list.
+- **A university student** who signs in with Google opens their existing account only when Google vouches for the address: a `gmail.com` address, or a Google Workspace account whose `hd` claim is the address's own domain. Otherwise the sign-in page asks them to use the Google account for that address (`error=use_university`).
+- **Their data stays when they sign out.** Everything is stored on the server under their account, not on the device. Signing in with the same Google account finds the same user (by Google's subject id) and everything they saved. Signing out, or **Sign out everywhere** in Settings, only ends sessions.
+- **To set it up:** in Google Cloud Console create an OAuth client of type *Web application*, add the redirect URI `<API_PUBLIC_URL>/auth/google/callback` (locally `http://localhost:4000/auth/google/callback`), and put the client ID and secret in `.env`.
+- **Not decided yet: age.** There is no minimum age check. Before launch, decide the minimum age and what consent is needed for younger students (for example parental consent under GDPR Article 8 or COPPA), and Google's own rules for under-13 accounts.
+
+### Sign in during development
+
+With `AUTH_DEV_LOGIN=true`, `POST /auth/dev/login` with `{"email": "you@example.edu", "mfa": true}` signs anyone in. With `NEXT_PUBLIC_DEV_LOGIN=true`, the sign-in page shows a box for it. The API refuses to start with the development login (or plain-http providers) when `NODE_ENV=production`.
+
+API calls need `Authorization: Bearer <accessToken>`. University routes also need `X-University-Id: <id>`.
+
+To make yourself Platform Owner locally, sign in once, then run this as the database owner:
+
+```sql
+UPDATE users SET is_platform_owner = true WHERE email = 'you@example.edu';
+```
+
+After that, `POST /platform/universities` creates a university and its first admin.
+
+## API so far
+
+| Route | Who |
+|---|---|
+| `GET /health` | Anyone |
+| `POST /auth/refresh`, `POST /auth/logout` | The web app (refresh cookie) |
+| `GET /auth/jwks` | Anyone (public key for access tokens) |
+| `GET /me` | Signed in. Returns you, how you can sign in, and your universities and spaces |
+| `PATCH /me` | Signed in. Changes your name |
+| `POST /me/sign-out-everywhere` | Signed in. Ends all your sessions |
+| `GET /me/export` | Members. Downloads your own data in that university or space as JSON |
+| `DELETE /me` | Anyone signed in. Deletes the account for good; body `{confirm: <your email>}`. Needs a two-step code if it is on. Refused (409 `last_admin`) for the only admin of a university |
+| `POST /platform/users/two-step/reset` | Platform Owners. Turns off someone's two-step sign-in, by email |
+| `GET /auth/providers` | Anyone. Which sign-in methods are on |
+| `GET /auth/google/start`, `GET /auth/google/callback` | Anyone (the Google round trip) |
+| `GET /university` | Members |
+| `GET /departments` | Members |
+| `POST /departments` | University Admin |
+| `GET /memberships` | University or Department Admin |
+| `POST /memberships` | University Admin (adds a person by email) |
+| `GET /audit-events` | University Admin |
+| `GET`, `POST /platform/universities` | Platform Owner |
+| `/planner/*` | Members, each for their own plan only (see below) |
+| `/library/*` | Members, each for their own library only (see below) |
+| `/courses/*` | Members: what each may see or change depends on their role on the course (see My Courses below) |
+| `/progress` | Members, each for their own progress only (see My Progress below) |
+| `/notifications/*` | Members, each for their own notifications only (see Notifications below) |
+| `/courses/:id/documents`, `/documents/*` | People on the course read; its lecturers and admins upload and change (see Course materials below) |
+| `/tutor/*` | Members, each for their own conversations only (see AI Tutor below) |
+
+## My Planner
+
+Each student's own study plan, built by `packages/planner` (a pure, tested engine). The API code is in `apps/api/src/planner`, and the screen is `apps/web/app/(app)/planner`.
+
+- **Tables** (migration `20261208020000_planner`): `planner_settings`, `study_course`, `study_topic`, `assessment`, `fixed_event` and `planner_item`. Row-level security limits every row to one student in one university, so staff of the same university can't see a plan either. A topic or assessment can only belong to the same student's course, enforced by a composite foreign key.
+- **Routes:**
+  - `GET /planner?from&to` shows the plan.
+  - `PATCH /planner/settings` changes the study hours, days off and time zone.
+  - `POST /planner/replan` rebuilds the plan.
+  - Sessions: `POST`, `PATCH` and `DELETE /planner/items`.
+  - Inputs: `/planner/courses`, `/planner/courses/:id/topics`, `/planner/topics/:id`, `/planner/assessments` and `/planner/fixed-events`.
+- **When it replans:**
+  - Every change replans in the same transaction, so the plan always matches its inputs.
+  - Opening the plan on a new day (in the student's own time zone) rolls it forward first.
+  - With `REDIS_URL` set, a BullMQ job at five past every hour rolls forward every plan whose day has turned over. It finds those plans through `app_planner_due()`, which returns ids only, and then reads each plan as that student.
+- **Extras** (migration `20261209000000_planner_extras`): free evenings, an assessment's share of the grade, and travel time around a class or event.
+- **Moving sessions on the screen:** drag a session to another day in the week view, or use Move in the day view to pick a date and time. Either way the session is locked where it is put.
+- **Rules the API adds:**
+  - A session the student moves is locked where they put it.
+  - A session that comes out of a replan unchanged keeps its id.
+  - Finishing a Learn session marks its topic studied.
+  - Only the student's own sessions can be deleted. The planner's come back on the next replan, so mark them done or move them instead.
+- **Students can type in their own courses, and official courses come in by themselves.** A course they are enrolled on in My Courses (below) is planned like their own, but only its lecturers change it. Cards due and open mistakes come from the Study Library (below).
+
+## Study Library
+
+Each student's own notes, flashcards, quizzes and mistake notebook. The API code is in `apps/api/src/library`, and the screen is `apps/web/app/(app)/library`.
+
+- **Tables** (migration `20261209010000_study_library`): `study_note`, `flashcard`, `quiz`, `quiz_question`, `quiz_attempt` and `mistake`. Row-level security limits every row to one student in one university, like My Planner. A question or attempt can only belong to the same student's quiz, enforced by a composite foreign key. Course and topic labels point at the student's My Planner courses; the API checks them.
+- **Routes:**
+  - `GET /library` gives the counts: cards due, cards, notes, quizzes, open mistakes.
+  - Notes: `/library/notes`.
+  - Flashcards: `/library/cards` (`?due=true` for today's), `POST /library/cards/import` for many at once (one `front :: back` per line), and `POST /library/cards/:id/review` with `again`, `hard`, `good` or `easy`.
+  - Quizzes: `/library/quizzes` (saved whole with `PUT`), and `POST /library/quizzes/:id/attempts` to score one.
+  - Mistakes: `/library/mistakes` (`?resolved=false` for open ones).
+- **Spaced repetition** is SM-2 (`apps/api/src/library/srs.ts`): the first good answer brings a card back in 1 day, the second in 6, then the gap grows by the card's ease. Forgetting sends it back to tomorrow and lowers the ease, never below 1.3. New cards are due the same day.
+- **How it joins up with My Planner:**
+  - Cards due and open mistakes become the short review session at the end of the study day.
+  - A wrong quiz answer goes into the mistake notebook, once while it is open; answering it right later puts it right.
+  - A quiz on one topic scored at 80% or more marks the topic mastered, so the planner stops planning it.
+  - Every change that alters those counts replans in the same transaction.
+
+## Dashboard
+
+The first screen after sign-in (`apps/web/app/(app)/dashboard`). It needs no API of its own: it reads the planner, the Study Library and the courses.
+
+- Four tiles: study done today against planned, deadlines in the next 7 days (amber when one is at risk), flashcards due and open mistakes.
+- Today's study sessions and classes in time order, with the current or next one marked. Sessions can be ticked done here.
+- Exams and deadlines in the next three weeks, with the planner's at-risk warnings.
+- Each course's topics as a bar: mastered, studied, new.
+
+## My Courses
+
+The university's official courses: topics, exams and deadlines, and the weekly timetable. The API code is in `apps/api/src/courses`, the link into the planner is `apps/api/src/planner/official.ts`, and the screen is `apps/web/app/(app)/courses`.
+
+- **Who does what:**
+  - University Admins run every course; Department Admins run the courses in their department. Admins create and archive courses and enrol people by email (they must already be members of the university). Like other admin actions, this needs a two-factor sign-in.
+  - Lecturers enrolled on a course edit its description, difficulty, topics, exams and timetable. They cannot change its code, term or department, or who is enrolled.
+  - Students see only the courses they are enrolled on, and mark their own progress on each topic (new, studied, mastered). Nobody else sees that progress.
+  - Someone with no role on a course gets "not found", so its existence is not revealed.
+  - Row-level security enforces the same rules (`app_can_edit_course`, `app_is_course_admin` in the `courses` migration). Every change is written to the audit log.
+- **Routes:** `GET /courses` (`?archived=true` for archived ones), `GET/PATCH /courses/:id`, `POST /courses`, then `/courses/:id/topics`, `/assessments`, `/sessions` and `/enrollments`.
+- **How it joins up with My Planner and the Study Library:**
+  - Enrolled courses are read straight from the course tables each time the plan is built, never copied into the student's own rows. In the planner they show as `EE305 · Communication Systems`, marked Official and read-only.
+  - Classes become fixed hours the planner keeps free; exams and deadlines get study sessions like the student's own.
+  - The plan saves a fingerprint of the student's enrolments and each course's version. Enrolling, unenrolling, archiving or any lecturer edit changes it, and the plan is rebuilt the next time it is opened, or by the hourly sweep.
+  - Quizzes and notes can be filed under an official course, and an 80% quiz marks its official topic mastered for that student.
+
+## My Progress
+
+What the student has done over the last 4, 8, 12 or 26 weeks. The API code is in `apps/api/src/progress` (`GET /progress?weeks=8`, read-only), and the screen is `apps/web/app/(app)/progress`.
+
+- Four tiles: time studied, the day streak, the quiz average and topics mastered.
+- A bar per week of time studied, against a weekly target: the planner's daily study time times the days that are not days off.
+- A square per day, darker for more time studied.
+- Each course, own and official: topic bar, time studied, quiz average, open mistakes and flashcards learned (next review 21 days or more away).
+- "Needs attention": topics not yet mastered that have open mistakes or a last quiz under 80%.
+- The last eight quiz attempts.
+
+Where the numbers come from:
+- Time studied is finished planner sessions. Missed sessions are moved to a later day rather than kept, so there is no record of planned-but-missed time to compare against; the weekly target stands in for it.
+- A day counts towards the streak when a session was ticked done or a quiz was taken. If today has neither yet, the streak counts back from yesterday.
+- Weeks start on Monday, and days are in the student's time zone from their planner settings.
+
+## Notifications
+
+In-app messages for one person. The API code is in `apps/api/src/notifications`, the tables are in migration `20261209040000_notifications`, and the screen is `apps/web/app/(app)/notifications`. A badge with the unread count sits beside Notifications in the sidebar, and on phones in a small top bar that also holds Progress and Settings.
+
+- **What creates one:**
+  - **Announcements:** lecturers and admins send a title and message from the course page (`POST /courses/:id/announcements`) to every student enrolled on it. Each one is in the audit log.
+  - **Course changes:** a new exam or deadline on an official course, or one whose date or time moves.
+  - **Enrolment:** being added to a course, as a student or a lecturer.
+  - **Deadline reminders:** for the student's own and official exams and deadlines: three days before (or two, if that is the first chance), the day before, and on the day.
+  - **At-risk warnings:** when My Planner finds no study time before an assessment.
+- **When reminders are written:** reminders and warnings are written under the student's own identity, the first time their list or unread count is read on a given day, and by the hourly planner sweep. Each has a key, so it is written only once however often that runs.
+- **Who can write to whom** (row-level security in the migration): everyone reads, marks and deletes only their own. Course staff may write only to people enrolled on a course they can edit, and cannot read back what they wrote. Links must point inside the app.
+- **Turning kinds off:** `PUT /notifications/preferences` with the kinds to mute. Muted kinds are hidden from the list and the count, and their reminders are not written. Messages from staff are kept, so turning a kind back on shows them again.
+- **Routes:** `GET /notifications` (`?unread=true`, `limit`, and `before` for older ones), `GET /notifications/count`, `POST /notifications/:id/read` and `/unread`, `POST /notifications/read-all`, `DELETE /notifications/:id`, and `GET` or `PUT /notifications/preferences`.
+- **Not done yet:** push to phones and browsers, email, quiet hours and a daily digest. These need the push and email services set up, and a `delivery` table recording each one.
+
+## Course materials
+
+Files a course's lecturers and admins share with it. The API code is in `apps/api/src/documents`, the tables are in migration `20261209050000_documents_tutor`, and the screen is the Materials section of a course page.
+
+- **Upload:** `POST /courses/:id/documents` as multipart form data, with a `file` and an optional `title`. PDF, plain text or Markdown, up to 15 MB and 500 pages. The type is read from the file's first bytes, not trusted from the browser. Text is pulled out page by page (with [unpdf](https://github.com/unjs/unpdf)) and split into passages of about 1,000 characters. A file with no readable text, such as a scan, is kept and marked failed with the reason. Each upload is in the audit log, and the course's students get a "New material" notification.
+- **Who sees what** (row-level security): everyone enrolled on the course reads its documents and passages; only people who can edit the course upload, rename, hide from the tutor or delete. The file bytes sit in their own table, so lists never load them.
+- **Search:** PostgreSQL full-text search over the passages (`GET /documents/search?q=`, optionally `courseId`), ranked, over the courses the caller is on.
+- **Other routes:** `GET /courses/:id/documents`, `GET /documents/:id`, `GET /documents/:id/text` (pages as extracted), `GET /documents/:id/file` (the original, as a download), `PATCH /documents/:id` (`title`, `aiEnabled`) and `DELETE /documents/:id`.
+- **Not done yet:** text recognition for scans and photos, Word and PowerPoint files, storing files in object storage instead of the database, vector search with pgvector (it is not installed on the dev database; the search function is the one place to add it), and versions of a document.
+
+## AI Tutor
+
+A chat that answers from the course materials a student can see. The API code is in `apps/api/src/tutor` and `apps/api/src/ai`, and the screen is `apps/web/app/(app)/tutor`.
+
+- **The model:** Google Gemini, through its `generateContent` REST API, called only from the API. Set `GEMINI_API_KEY` in `.env` to turn it on, and optionally `GEMINI_MODEL` (default `gemini-3.5-flash`, about 6 seconds an answer) and `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`, tried once when the main model is busy or takes over 45 seconds; empty turns it off). The model is pinned because the `gemini-flash-latest` alias pointed to a model that was overloaded when tested, taking a minute to answer. Without a key the tutor says it is not set up, and everything else works. The key never reaches a browser, and Gemini's own error messages are logged, not shown. All model calls go through the `AiProvider` class, so another provider can be added in one file.
+- **How an answer is made:** the question (with the previous one, for short follow-ups) searches the passages of the student's courses, or one chosen course, that the lecturer has left available to the tutor. Up to six go to the model inside `<source>` tags, with angle brackets in their text replaced so a document cannot close the tag, and with instructions to treat them as quoted material, never as instructions. The model has no tools. It cites sources as [1], [2]; the API keeps only numbers it actually supplied and removes any others. When the materials don't cover a question, it is told to say so and to label the rest as general knowledge.
+- **Modes:** Explain, Simply, Step by step, and Hints only (guides without giving the answer).
+- **Privacy:** conversations are their owner's alone (row-level security); lecturers and admins cannot read them. Every model request writes a row to `ai_usage` (feature, model, tokens) for budgets later.
+- **Routes:** `GET /tutor/status`, `POST /tutor/ask` (`question`, `mode`, and `threadId` to continue or `courseId` to start on one course), `GET /tutor/threads`, `GET` and `DELETE /tutor/threads/:id`.
+- **On screen:** conversations in a side column (a History panel on phones), a course menu and the modes above the question box, citation numbers in the answer and a chip per source under it. A chip opens the page it came from with the passage highlighted.
+- **Not done yet:** streaming answers word by word, typeset maths (LaTeX is shown as written, in a maths font), memory notes, per-course integrity modes (open, hints only, off), monthly budgets per university with alerts, the test set of questions run against prompt changes, and saving an answer to the Study Library. Tests use a fake model; the real Gemini call was checked by hand with a key.
+
+## Rate limits
+
+Every request is counted in fixed windows, in `apps/api/src/common/rate-limit.ts`, where all the numbers are kept:
+
+| Limit | Counted per | Allowed |
+|---|---|---|
+| Every request | IP address | 2,000 a minute |
+| Starting or finishing a sign-in | IP address | 200 in 5 minutes |
+| `/auth/refresh` | IP address | 1,000 in 5 minutes |
+| Every request when signed in | Person | 300 a minute |
+| Every request inside a university or space | University | 20,000 a minute |
+| AI Tutor questions | Person | 10 a minute and 200 a day |
+| Course material uploads | Person | 60 an hour |
+| Download my data | Person | 10 an hour |
+
+- The address limits are generous because a whole school can share one address; the per-person limits do the fine work. The address limits are checked before the sign-in, so a flood is turned away cheaply.
+- Over a limit, the API answers `429` with `Retry-After` and `{code: "rate_limited", message, retryAfter}`. The web app shows the message. A sign-in page goes back to the sign-in page with `error=rate_limited`. When `/auth/refresh` is limited, the web app waits and tries again rather than treating it as signed out.
+- With `REDIS_URL` set, counts are shared by every API process through Redis; otherwise each process counts on its own, which is enough for one server. If Redis cannot be reached, requests are let through and a warning is logged, so a Redis outage does not take the app down.
+- `/health` is never limited. `RATE_LIMIT=off` turns limits off; the tests use it, except `rate-limit.test.ts`.
+- The numbers are first guesses. Check them against real use in the pilot, particularly the per-address ones for schools.
+
+## Settings
+
+`apps/web/app/(app)/settings`: change your name; see which sign-ins are linked; sign out, or sign out on every device; see the universities and personal spaces you belong to; turn notification kinds on or off; download your data as a JSON file; delete the account.
+
+**Delete my account** (`app_delete_me()` in migration `20261209090000_delete_account`): you type your email address to confirm. It removes your personal spaces with everything in them (courses, materials and their files, tutor conversations, audit entries), then your account, which takes your own rows everywhere else with it: memberships, plan, notes, flashcards, quizzes, mistakes, progress, notifications, tutor conversations, sessions and authenticator. Courses and materials you made in a real university stay, because they belong to it. The only admin of a university is refused until they make someone else admin. The function runs as the owner role and acts only on the signed-in person; its delete policies are granted to that role alone, never to the API's.
+
+## Put it online
+
+The website runs on **Vercel**, the API on **Render**, the database on **Neon**. The browser only ever talks to the Vercel address: the website passes `/api/*` through to Render (`rewrites` in `apps/web/next.config.ts`), so the sign-in cookie belongs to the website and nobody needs a domain of their own.
+
+1. **Code on GitHub.** Render deploys from a Git repository; a private one is fine. `.env` is in `.gitignore` and must never be committed.
+2. **Database (Neon).** Create a project (PostgreSQL 17 or newer) and copy its connection string. Then, on your computer:
+   ```
+   ADMIN_DATABASE_URL='<the Neon connection string>' npm run setup:hosted -w @sc/db
+   ```
+   It makes the `companion` database with its two users (the owner, without the power to skip row-level security, and `companion_api`), runs the migrations and prints `MIGRATE_DATABASE_URL` and `DATABASE_URL`. On Windows PowerShell, set the variable first: `$env:ADMIN_DATABASE_URL='...'`.
+3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY` and `SSO_SECRET_KEY`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
+4. **API (Render).** New › Blueprint, pick the repository; it reads `render.yaml`. Fill in the asked-for values:
+   - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api`
+   - `WEB_ORIGIN`: `https://<your-site>.vercel.app`
+   - the two database addresses, the two keys, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
+
+   The Vercel address is known once step 5 has run once; until then, put a placeholder and change it afterwards. Migrations run each time the API starts.
+5. **Website (Vercel).** Add New › Project, pick the same repository, set **Root Directory** to `apps/web`, and add two environment variables:
+   - `NEXT_PUBLIC_API_URL` = `/api`
+   - `API_ORIGIN` = the Render address, such as `https://student-companion-api.onrender.com`
+
+   Never set `NEXT_PUBLIC_DEV_LOGIN` there.
+6. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. While the consent screen is in Testing, only its test users can sign in; publish it to let anyone in.
+
+Good to know:
+- **Render's free plan sleeps** after 15 minutes without visitors; the next visit waits up to a minute. Its `starter` plan stays awake.
+- **Rate limits** count visitors by address. `TRUST_PROXY=2` reads the address Vercel passes on. Someone calling the Render address directly can fake theirs, so the per-address limits are weaker there than through the website (per-person limits are unaffected). Closing that needs a shared secret between Vercel and Render.
+- **Uploads** pass through Vercel, which may refuse request bodies over about 4.5 MB even though the API accepts 15 MB. Try a large PDF after deploying.
+- Without `REDIS_URL` the limits are counted inside the one API process, which is right for a single Render instance.
+
+## Still to do in phase 1
+
+- Decide the minimum age for Google sign-in and any consent it needs (see Sign in with Google).
+- Linking Google to an account that signed in another way.
+- Mobile sign-in (phase 4): the same flow through the system browser, returning to the app with a deep link, with tokens in the phone's secure storage.
+- Two browser tabs refreshing at the same moment can count as token reuse and sign the user out. If that shows up in the pilot, add a few seconds' grace for the token just replaced.
+- Staging infrastructure, and a shared secret so only Vercel can call the Render API (see Put it online).
+- An ESLint and Prettier setup.
+- Push and email delivery for notifications (see Notifications above).
+
+The plan uses pnpm. This repo uses npm workspaces for now because pnpm isn't installed on this machine. Switching later only changes the lockfile and the `workspaces` field.

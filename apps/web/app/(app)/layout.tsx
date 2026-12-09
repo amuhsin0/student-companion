@@ -1,0 +1,19 @@
+import { AuthProvider } from '@/components/auth-provider';
+import { BottomBar, Sidebar, TopBar } from '@/components/nav';
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <div className="min-w-0 flex-1">
+          <TopBar />
+          <main className="px-4 pb-24 pt-6 md:px-10 md:pb-10 md:pt-10">
+            <div className="mx-auto max-w-5xl">{children}</div>
+          </main>
+        </div>
+        <BottomBar />
+      </div>
+    </AuthProvider>
+  );
+}

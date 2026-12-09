@@ -1,0 +1,95 @@
+import { DynamicModule, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { IpRateLimitGuard, RateLimitFilter, RateLimiter, UserRateLimitGuard } from './common/rate-limit.js';
+import { AuthController } from './auth/auth.controller.js';
+import { AuthGuard } from './auth/auth.guard.js';
+import { RolesGuard } from './auth/roles.guard.js';
+import { SessionsService } from './auth/sessions.service.js';
+import { TenantGuard } from './auth/tenant.guard.js';
+import { TokensService } from './auth/tokens.service.js';
+import { AuditService } from './common/audit.service.js';
+import { DbService } from './common/db.service.js';
+import { RequestContextMiddleware } from './common/request-context.middleware.js';
+import { CONFIG, type Config } from './config.js';
+import { AuditController } from './modules/audit.controller.js';
+import { DepartmentsController } from './modules/departments.controller.js';
+import { HealthController } from './modules/health.controller.js';
+import { MeController } from './modules/me.controller.js';
+import { MfaController } from './auth/mfa.controller.js';
+import { MembershipsController } from './modules/memberships.controller.js';
+import { PlatformController, PlatformUsersController } from './modules/platform.controller.js';
+import { CoursesController } from './courses/courses.controller.js';
+import { CoursesService } from './courses/courses.service.js';
+import { LibraryController } from './library/library.controller.js';
+import { LibraryService } from './library/library.service.js';
+import { GoogleService } from './auth/google.service.js';
+import { AiProvider, GeminiProvider } from './ai/ai.provider.js';
+import { DocumentsController } from './documents/documents.controller.js';
+import { DocumentsService } from './documents/documents.service.js';
+import { TutorController } from './tutor/tutor.controller.js';
+import { TutorService } from './tutor/tutor.service.js';
+import { NotificationsController } from './notifications/notifications.controller.js';
+import { NotificationsService } from './notifications/notifications.service.js';
+import { ProgressController } from './progress/progress.controller.js';
+import { ProgressService } from './progress/progress.service.js';
+import { PlannerController } from './planner/planner.controller.js';
+import { PlannerQueue } from './planner/planner.queue.js';
+import { PlannerService } from './planner/planner.service.js';
+import { UniversityController } from './modules/university.controller.js';
+
+@Module({})
+export class AppModule implements NestModule {
+  static forRoot(config: Config): DynamicModule {
+    return {
+      module: AppModule,
+      controllers: [
+        AuthController,
+        HealthController,
+        MeController,
+        MfaController,
+        UniversityController,
+        DepartmentsController,
+        MembershipsController,
+        AuditController,
+        PlatformController,
+        PlatformUsersController,
+        PlannerController,
+        LibraryController,
+        CoursesController,
+        ProgressController,
+        NotificationsController,
+        DocumentsController,
+        TutorController,
+      ],
+      providers: [
+        { provide: CONFIG, useValue: config },
+        DbService,
+        AuditService,
+        TokensService,
+        SessionsService,
+        GoogleService,
+        PlannerService,
+        LibraryService,
+        CoursesService,
+        ProgressService,
+        NotificationsService,
+        DocumentsService,
+        TutorService,
+        { provide: AiProvider, useClass: GeminiProvider },
+        PlannerQueue,
+        RateLimiter,
+        // Global guards run in this order: limits per address, who you are, which university, what your role allows, limits per person and university.
+        { provide: APP_GUARD, useClass: IpRateLimitGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_GUARD, useClass: TenantGuard },
+        { provide: APP_GUARD, useClass: RolesGuard },
+        { provide: APP_GUARD, useClass: UserRateLimitGuard },
+        { provide: APP_FILTER, useClass: RateLimitFilter },
+      ],
+    };
+  }
+
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}
