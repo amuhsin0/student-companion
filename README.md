@@ -98,7 +98,7 @@ The sign-in page shows **Continue with Google**, its only way in. Without `GOOGL
 
 ### Sign in during development
 
-With `AUTH_DEV_LOGIN=true`, `POST /auth/dev/login` with `{"email": "you@example.edu", "mfa": true}` signs anyone in. With `NEXT_PUBLIC_DEV_LOGIN=true`, the sign-in page shows a box for it. The API refuses to start with the development login (or plain-http providers) when `NODE_ENV=production`.
+With `AUTH_DEV_LOGIN=true`, `POST /auth/dev/login` with `{"email": "you@example.edu", "mfa": true}` signs anyone in. The sign-in page has no box for it; call it directly (the tests do). The API refuses to start with the development login (or plain-http providers) when `NODE_ENV=production`.
 
 API calls need `Authorization: Bearer <accessToken>`. University routes also need `X-University-Id: <id>`.
 
@@ -321,7 +321,6 @@ The website runs on **Vercel**, the API on **Render**, the database on **Neon**.
    - `PROXY_SECRET` = the same value as on Render
    - `NEXT_PUBLIC_CONTACT_EMAIL` = the address the privacy policy and terms give for questions and data requests (until it is set, they show a reminder in its place)
 
-   Never set `NEXT_PUBLIC_DEV_LOGIN` there.
 6. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. On the consent screen (Branding), give the home page `https://<your-site>.vercel.app`, the privacy policy `/privacy` and the terms `/terms` on that address; Google asks for all three before it lets anyone outside the test users sign in. Then publish it.
 
 Good to know:

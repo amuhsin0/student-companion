@@ -76,3 +76,104 @@ html, body {
     @apply inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 text-muted hover:text-ink disabled:opacity-50;
   }
 }
+
+/* ---------- Welcome page motion. All of it stops for people who ask their system for less motion. ---------- */
+@keyframes welcome-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes welcome-slide {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes welcome-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(40px, 30px) scale(1.12); }
+  100% { transform: translate(-30px, 50px) scale(0.95); }
+}
+@keyframes welcome-bob {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-10px) rotate(var(--tilt, 0deg)); }
+}
+@keyframes welcome-twinkle {
+  0%, 100% { opacity: 0; transform: translateY(0) scale(0.6); }
+  20% { opacity: 0.9; }
+  100% { transform: translateY(-120px) scale(1); }
+}
+@keyframes welcome-word {
+  from { opacity: 0; transform: translateY(0.4em); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+/* The "Today" card: the second task ticks itself off, the bar fills, then it starts again (9 s loop). */
+@keyframes welcome-tick {
+  0%, 30% { background: transparent; border-color: rgb(255 255 255 / 0.6); transform: scale(1); }
+  36% { transform: scale(1.3); }
+  40%, 92% { background: #86efac; border-color: #86efac; transform: scale(1); }
+  100% { background: transparent; border-color: rgb(255 255 255 / 0.6); }
+}
+@keyframes welcome-check {
+  0%, 34% { opacity: 0; transform: scale(0.3); }
+  42%, 92% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; }
+}
+@keyframes welcome-strike {
+  0%, 38% { background-size: 0% 1.5px; color: #fff; }
+  50%, 92% { background-size: 100% 1.5px; color: rgb(255 255 255 / 0.6); }
+  100% { background-size: 0% 1.5px; color: #fff; }
+}
+@keyframes welcome-bar {
+  0%, 36% { width: 33%; }
+  48%, 92% { width: 66%; }
+  100% { width: 33%; }
+}
+@keyframes welcome-shine {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(220%) skewX(-20deg); }
+}
+@keyframes welcome-wave {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(16deg); }
+  20%, 40% { transform: rotate(-8deg); }
+}
+@keyframes welcome-typing {
+  0%, 100% { opacity: 0.3; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
+.welcome-rise { animation: welcome-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.welcome-slide { animation: welcome-slide 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.welcome-drift { animation: welcome-drift var(--t, 18s) ease-in-out infinite alternate; }
+.welcome-bob { animation: welcome-bob var(--t, 6s) ease-in-out infinite; animation-delay: var(--d, 0ms); }
+.welcome-twinkle { opacity: 0; animation: welcome-twinkle var(--t, 7s) ease-in infinite; animation-delay: var(--d, 0ms); }
+.welcome-word { display: inline-block; animation: welcome-word 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.welcome-wave { display: inline-block; transform-origin: 70% 70%; animation: welcome-wave 2.4s ease-in-out 1s infinite; }
+.welcome-tick { animation: welcome-tick 9s ease-in-out infinite; }
+.welcome-check { animation: welcome-check 9s ease-in-out infinite; }
+.welcome-strike {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1.5px;
+  animation: welcome-strike 9s ease-in-out infinite;
+}
+.welcome-bar { animation: welcome-bar 9s ease-in-out infinite; }
+.welcome-typing span { animation: welcome-typing 1.2s ease-in-out infinite; }
+.welcome-typing span:nth-child(2) { animation-delay: 0.15s; }
+.welcome-typing span:nth-child(3) { animation-delay: 0.3s; }
+.welcome-shine { position: relative; overflow: hidden; }
+.welcome-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(37 99 235 / 0.12), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  pointer-events: none;
+}
+.welcome-shine:hover::after { animation: welcome-shine 0.9s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-rise, .welcome-slide, .welcome-drift, .welcome-bob, .welcome-twinkle, .welcome-word, .welcome-wave,
+  .welcome-tick, .welcome-check, .welcome-strike, .welcome-bar, .welcome-typing span, .welcome-shine:hover::after {
+    animation: none !important;
+  }
+  .welcome-twinkle { display: none; }
+  .welcome-tick { background: #86efac; border-color: #86efac; }
+}

@@ -15,15 +15,12 @@ const ERRORS: Record<string, string> = {
   google_unreachable: 'Google couldn’t be reached. Please try again in a moment.',
 };
 
-const DEV_LOGIN = process.env.NEXT_PUBLIC_DEV_LOGIN === 'true';
-
 export function SignInForm() {
   const params = useSearchParams();
   const error = params.get('error');
   const asked = params.get('returnTo') ?? '';
   // Only pages on this site, never "//other.site".
   const returnTo = asked.startsWith('/') && !asked.startsWith('//') && !asked.startsWith('/\\') ? asked : '/dashboard';
-  const [devEmail, setDevEmail] = useState('');
   // Unknown until the API answers; the button shows meanwhile.
   const [google, setGoogle] = useState<boolean | null>(null);
   useEffect(() => {
@@ -42,37 +39,11 @@ export function SignInForm() {
       ) : (
         <a
           href={`${API_URL}/auth/google/start?returnTo=${encodeURIComponent(returnTo)}`}
-          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-bg-subtle"
+          className="welcome-shine mt-8 flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-[15px] font-semibold text-ink shadow-sm transition hover:-translate-y-px hover:border-blue/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
         >
           <GoogleMark />
           Continue with Google
         </a>
-      )}
-
-      {DEV_LOGIN && (
-        <form
-          className="mt-6 border-t border-dashed border-line pt-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const r = await fetch(`${API_URL}/auth/dev/login`, {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ email: devEmail, mfa: true }),
-            });
-            if (r.ok) window.location.assign(returnTo);
-          }}
-        >
-          <label htmlFor="dev" className="block text-xs font-medium text-warning">Development sign-in (never in production)</label>
-          <input
-            id="dev"
-            type="email"
-            value={devEmail}
-            onChange={(e) => setDevEmail(e.target.value)}
-            placeholder="you@example.edu"
-            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink"
-          />
-        </form>
       )}
     </>
   );
