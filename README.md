@@ -238,7 +238,8 @@ In-app messages for one person. The API code is in `apps/api/src/notifications`,
 - **Who can write to whom** (row-level security in the migration): everyone reads, marks and deletes only their own. Course staff may write only to people enrolled on a course they can edit, and cannot read back what they wrote. Links must point inside the app.
 - **Turning kinds off:** `PUT /notifications/preferences` with the kinds to mute. Muted kinds are hidden from the list and the count, and their reminders are not written. Messages from staff are kept, so turning a kind back on shows them again.
 - **Routes:** `GET /notifications` (`?unread=true`, `limit`, and `before` for older ones), `GET /notifications/count`, `POST /notifications/:id/read` and `/unread`, `POST /notifications/read-all`, `DELETE /notifications/:id`, and `GET` or `PUT /notifications/preferences`.
-- **Not done yet:** push to phones and browsers, email, quiet hours and a daily digest. These need the push and email services set up, and a `delivery` table recording each one.
+- **Push to phones and browsers:** Settings › Phone notifications turns it on for one device (the Android app, Chrome, Edge, Firefox, Safari; on iPhone only once added to the Home Screen). The API code is in `apps/api/src/push` and the table and functions in migration `20261214000000_push`. Every ten seconds the API takes the new notifications (`app_push_claim`, safe with several API processes), skips read and muted ones and anything over a day old, and sends each to every device of its recipient. Devices the push service says are gone are forgotten. A device belongs to whoever signed in on it last, and signing out removes it. The API only sends to the browsers' own push services, so a made-up address cannot make it call anything else. On when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set (`npm run gen:keys`). Routes: `GET /push/key`, `POST` and `DELETE /push/subscriptions`.
+- **Not done yet:** email, quiet hours and a daily digest. Email needs a sending service (such as Resend or Postmark) and a verified domain.
 
 ## Course materials
 
@@ -337,7 +338,7 @@ The website runs on **Vercel**, the API on **Render**, the database on **Neon**.
    ADMIN_DATABASE_URL='<the Neon connection string>' npm run setup:hosted -w @sc/db
    ```
    It makes the `companion` database with its two users (the owner, without the power to skip row-level security, and `companion_api`), runs the migrations and prints `MIGRATE_DATABASE_URL` and `DATABASE_URL`. On Windows PowerShell, set the variable first: `$env:ADMIN_DATABASE_URL='...'`.
-3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY` and `PROXY_SECRET`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
+3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET` and the push pair `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
 4. **API (Render).** New › Blueprint, pick the repository; it reads `render.yaml`. Fill in the asked-for values:
    - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api`
    - `WEB_ORIGIN`: `https://<your-site>.vercel.app`
@@ -360,11 +361,10 @@ Good to know:
 
 ## Still to do in phase 1
 
-- Linking Google to an account that signed in another way.
 - A native mobile app (phase 4), if the Android app (a Trusted Web Activity, see Android app) is not enough: sign-in through the system browser, returning with a deep link, tokens in the phone's secure storage.
 - Staging infrastructure.
 - Have a lawyer read the privacy policy and terms (`apps/web/app/privacy`, `apps/web/app/terms`) before a wide launch, especially for students under 16 in the EU.
 - An ESLint and Prettier setup.
-- Push and email delivery for notifications (see Notifications above).
+- Email delivery for notifications (see Notifications above).
 
 The plan uses pnpm. This repo uses npm workspaces for now because pnpm isn't installed on this machine. Switching later only changes the lockfile and the `workspaces` field.

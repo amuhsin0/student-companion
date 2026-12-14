@@ -53,7 +53,7 @@ export class ProgressService {
         }),
         tx.quizAttempt.findMany({
           select: { id: true, score: true, total: true, createdAt: true, quiz: { select: { id: true, title: true, courseId: true, topicId: true } } },
-          orderBy: { createdAt: 'asc' },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         }),
         tx.mistake.findMany({ select: { courseId: true, topicId: true, resolved: true, resolvedAt: true } }),
         tx.flashcard.findMany({ select: { courseId: true, intervalDays: true } }),

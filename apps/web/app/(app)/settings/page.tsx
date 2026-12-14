@@ -8,6 +8,7 @@ import { KIND_INFO, notificationsApi, type NotificationKind, type NotificationPr
 import { messageOf } from '@/lib/planner';
 import { AiBudgetCard } from './ai-budget';
 import { DeleteAccount, ResetTwoStep } from './danger';
+import { PushCard } from './push';
 import { TwoStep } from './two-step';
 
 interface Me {
@@ -36,6 +37,7 @@ export default function SettingsPage() {
           <TwoStep isAdmin={me.memberships.some((m) => m.university.kind === 'university' && m.role.endsWith('ADMIN'))} />
           <Spaces me={me} />
           {me.memberships[0] && <Notifications uni={me.memberships[0].university.id} isAdmin={me.memberships[0].university.kind === 'university' && me.memberships[0].role === 'UNIVERSITY_ADMIN'} />}
+          <PushCard />
           {me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
           <Data me={me} />
           {me.user.isPlatformOwner && <ResetTwoStep />}

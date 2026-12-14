@@ -16,6 +16,7 @@ export default function Privacy() {
         <li><b>From your Google account</b>, when you sign in: your name, email address and Google account ID. We never see your Google password.</li>
         <li><b>What you add</b>: courses, topics, exams and deadlines, your study plan and free hours, notes, flashcards, quizzes, mistakes, topic progress, files you upload, and your AI Tutor conversations.</li>
         <li><b>Sign-in records</b>: for each device you sign in on, when you signed in, its IP address and browser name, so you can sign out everywhere and we can spot misuse.</li>
+        <li><b>Phone notifications</b>: if you turn them on, the address your browser’s push service (Google, Apple, Mozilla or Microsoft) gave that device, so we can send it reminders and messages. Notifications pass through that service. Turning them off or signing out deletes it.</li>
         <li><b>Admin actions</b>: when an admin or lecturer changes a course or membership, an audit log records who did it, when, and from which IP address.</li>
         <li><b>AI use</b>: how many AI tokens each question used, to keep costs within limits. Your IP address is also counted briefly to limit abuse.</li>
       </ul>

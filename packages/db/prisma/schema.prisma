@@ -112,6 +112,7 @@ model User {
   courseTopicProgress CourseTopicProgress[]
   notifications       Notification[]
   notificationPrefs   NotificationPreference[]
+  pushSubscriptions   PushSubscription[]
   tutorThreads        TutorThread[]
 
   @@map("users")
@@ -607,6 +608,8 @@ model Notification {
   dedupeKey    String?    @map("dedupe_key")
   readAt       DateTime?  @map("read_at") @db.Timestamptz(3)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// True until the API's push sender has picked it up (see migration 20261214000000_push).
+  pushDue      Boolean    @default(true) @map("push_due")
   university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -627,6 +630,21 @@ model NotificationPreference {
 
   @@unique([universityId, userId])
   @@map("notification_preference")
+}
+
+/// A browser or installed app a person turned push notifications on in. Belongs to the person, not a university.
+/// Written only through app_push_subscribe(), which moves a device to whoever signed in on it last.
+model PushSubscription {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscription")
 }
 
 // ----------------------------------------------------------------------------

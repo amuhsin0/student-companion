@@ -100,6 +100,8 @@ export async function apiResponse(path: string, init: RequestInit & { university
 }
 
 export async function signOut() {
+  // Stop pushes to this device for the person signing out (while they are still signed in to ask).
+  if (accessToken) await import('./push').then((m) => m.forgetThisDevice()).catch(() => {});
   await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
   accessToken = null;
 }

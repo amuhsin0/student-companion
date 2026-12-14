@@ -65,6 +65,27 @@ if ((await a.query("SELECT 1 FROM pg_database WHERE datname = 'companion'")).row
 await a.end();
 
 const migrateUrl = urlFor('companion_owner', ownerPass, { direct: true });
+
+// The migrations use uuidv7(), built into PostgreSQL 18. On older servers, add the same function.
+{
+  const c = await connect(migrateUrl);
+  const version = Number((await c.query('SHOW server_version_num')).rows[0].server_version_num);
+  const has = (await c.query("SELECT 1 FROM pg_proc WHERE proname = 'uuidv7' AND pronargs = 0")).rowCount > 0;
+  if (version < 170000) {
+    console.error(`This database runs PostgreSQL ${Math.floor(version / 10000)}. The app needs 17 or newer (18 is best).`);
+    process.exit(1);
+  }
+  if (!has) {
+    await c.query(`CREATE FUNCTION public.uuidv7() RETURNS uuid LANGUAGE sql VOLATILE AS $$
+      SELECT encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+        PLACING substring(int8send((extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
+        52, 1), 53, 1), 'hex')::uuid $$`);
+    await c.query('GRANT EXECUTE ON FUNCTION public.uuidv7() TO PUBLIC');
+    console.log(`PostgreSQL ${Math.floor(version / 10000)}: added uuidv7().`);
+  }
+  await c.end();
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const migrate = spawnSync('npx prisma migrate deploy', {
   cwd: resolve(here, '..'),

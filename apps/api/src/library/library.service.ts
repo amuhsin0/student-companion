@@ -164,7 +164,7 @@ export class LibraryService {
     return this.db.tx(async (tx) => {
       const rows = await tx.quiz.findMany({
         orderBy: { createdAt: 'desc' },
-        include: { _count: { select: { questions: true } }, attempts: { orderBy: { createdAt: 'desc' }, take: 1 } },
+        include: { _count: { select: { questions: true } }, attempts: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 } },
       });
       return rows.map((q) => ({
         id: q.id, title: q.title, courseId: q.courseId, topicId: q.topicId, questions: q._count.questions,
@@ -217,7 +217,7 @@ export class LibraryService {
       });
       const score = results.filter((r) => r.correct).length;
       const total = results.length;
-      await tx.quizAttempt.create({ data: { ...who(), quizId: id, score, total, answers: body.answers } });
+      await tx.quizAttempt.create({ data: { ...who(), quizId: id, score, total, answers: body.answers, createdAt: this.clock() } });
 
       const open = await tx.mistake.findMany({ where: { resolved: false, quizQuestionId: { in: quiz.questions.map((q) => q.id) } }, select: { id: true, quizQuestionId: true } });
       const openFor = new Set(open.map((m) => m.quizQuestionId));

@@ -50,11 +50,19 @@ const Env = z
     GEMINI_MODEL: z.string().default('gemini-3.5-flash'),
     /** Tried once when the main model is busy or slow. Empty turns the retry off. */
     GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.5-flash-lite'),
+    /** Push notifications to phones and browsers (Web Push). Make the pair with npm run gen:keys. Without both, push is off. */
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    /** Who push services may contact about this app: a mailto: or https: address. Defaults to the first WEB_ORIGIN. */
+    PUSH_CONTACT: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     const prod = env.NODE_ENV === 'production';
     if (prod && env.AUTH_DEV_LOGIN) ctx.addIssue({ code: 'custom', path: ['AUTH_DEV_LOGIN'], message: 'must be off in production' });
     if (prod && env.SSO_ALLOW_HTTP) ctx.addIssue({ code: 'custom', path: ['SSO_ALLOW_HTTP'], message: 'must be off in production' });
+    if (!!env.VAPID_PUBLIC_KEY !== !!env.VAPID_PRIVATE_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['VAPID_PRIVATE_KEY'], message: 'set both VAPID keys, or neither' });
+    }
     if (Buffer.from(env.SSO_SECRET_KEY, 'base64').length !== 32) {
       ctx.addIssue({ code: 'custom', path: ['SSO_SECRET_KEY'], message: 'must be 32 bytes, base64 encoded' });
     }

@@ -49,3 +49,8 @@ services:
       # A long random string (npm run gen:keys prints one); the same value goes in Vercel's PROXY_SECRET.
       - key: PROXY_SECRET
         sync: false
+      # Push notifications to phones: the pair npm run gen:keys prints. Leave both empty to keep push off.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
