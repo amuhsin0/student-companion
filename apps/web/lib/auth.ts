@@ -70,7 +70,10 @@ export function refreshSession(): Promise<SessionUser | null> {
 
 /** Calls the API as the signed-in user, in a university when universityId is given. */
 export async function api<T>(path: string, init: RequestInit & { universityId?: string } = {}): Promise<T> {
-  return (await apiResponse(path, init)).json() as Promise<T>;
+  const r = await apiResponse(path, init);
+  // "Done, nothing to send back" (204) has no body to read.
+  const text = r.status === 204 ? '' : await r.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 /** As api(), but returns the response itself (for downloads). A FormData body is sent as multipart. */

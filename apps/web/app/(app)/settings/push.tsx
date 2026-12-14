@@ -29,7 +29,8 @@ export function PushCard() {
     try {
       setState(await f());
     } catch (e) {
-      setError(messageOf(e));
+      // Errors from the browser itself (for example its push service refusing) carry their own reason.
+      setError(e instanceof DOMException ? `Your browser could not turn on notifications (${e.name}: ${e.message}).` : messageOf(e));
     } finally {
       setBusy(false);
     }
