@@ -19,7 +19,13 @@ export async function createApp(config: Config): Promise<INestApplication> {
     app.use((req: Request, res: Response, next: NextFunction) => {
       if (req.path === '/health') return next();
       const got = Buffer.from(req.get('x-proxy-secret') ?? '');
-      if (got.length === expected.length && timingSafeEqual(got, expected)) return next();
+      if (got.length === expected.length && timingSafeEqual(got, expected)) {
+        // The website names the visitor's address (it reads it from its own host, which a visitor cannot fake), so rate
+        // limits and audit entries see the visitor however many hops lie between the website and the API.
+        const visitor = req.get('x-client-ip')?.trim();
+        if (visitor && /^[0-9a-fA-F:.]{2,45}$/.test(visitor)) Object.defineProperty(req, 'ip', { value: visitor, configurable: true });
+        return next();
+      }
       res.status(403).json({ statusCode: 403, message: 'Use the website.' });
     });
   }

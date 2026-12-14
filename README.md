@@ -330,34 +330,35 @@ Without signing in: the home page `/` (what the app does, with Get started and O
 
 ## Put it online
 
-The website runs on **Vercel**, the API on **Render**, the database on **Neon**. The browser only ever talks to the Vercel address: the website passes `/api/*` through to Render (`rewrites` in `apps/web/next.config.ts`), so the sign-in cookie belongs to the website and nobody needs a domain of their own.
+Everything runs on **Vercel** (two projects: the website and the API) with the database on **Neon**. Both are free without a payment card. The browser only ever talks to the website's address: it passes `/api/*` through to the API project (`rewrites` in `apps/web/next.config.ts`), so the sign-in cookie belongs to the website and nobody needs a domain of their own.
 
-1. **Code on GitHub.** Render deploys from a Git repository; a private one is fine. `.env` is in `.gitignore` and must never be committed.
+1. **Code on GitHub.** Vercel deploys from a Git repository; a private one is fine. `.env` is in `.gitignore` and must never be committed.
 2. **Database (Neon).** Create a project (PostgreSQL 17 or newer) and copy its connection string. Then, on your computer:
    ```
    ADMIN_DATABASE_URL='<the Neon connection string>' npm run setup:hosted -w @sc/db
    ```
-   It makes the `companion` database with its two users (the owner, without the power to skip row-level security, and `companion_api`), runs the migrations and prints `MIGRATE_DATABASE_URL` and `DATABASE_URL`. On Windows PowerShell, set the variable first: `$env:ADMIN_DATABASE_URL='...'`.
-3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET` and the push pair `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
-4. **API (Render).** New › Blueprint, pick the repository; it reads `render.yaml`. Fill in the asked-for values:
-   - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api`
+   It makes the `companion` database with its two users (the owner, without the power to skip row-level security, and `companion_api`), runs the migrations and prints `MIGRATE_DATABASE_URL` and `DATABASE_URL`. On Windows PowerShell, copy the string and run `$env:ADMIN_DATABASE_URL = (Get-Clipboard).Trim()` first. On PostgreSQL 17 it adds `uuidv7()`, which 18 has built in.
+3. **Keys.** Run `npm run gen:keys` for a new `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET`, the push pair `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and `CRON_SECRET`. Production gets its own; never reuse the local ones. Paste `AUTH_SIGNING_KEY` without the single quotes around it.
+4. **API (Vercel).** Add New › Project, pick the repository, set **Root Directory** to `apps/api` and leave the framework as **Other**; `apps/api/vercel.json` holds the build. The whole API runs as one Vercel Function (`apps/api/api/index.mjs` → `src/serverless.ts`), and each build runs the migrations. Environment variables:
+   - `NODE_ENV` = `production`, `AUTH_AUDIENCE` = `student-companion-api`, `TRUST_PROXY` = `1`
+   - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api` (the **website's** address)
    - `WEB_ORIGIN`: `https://<your-site>.vercel.app`
-   - the two database addresses, the two keys, `PROXY_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
+   - the two database addresses, `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
 
-   The Vercel address is known once step 5 has run once; until then, put a placeholder and change it afterwards. Migrations run each time the API starts.
-5. **Website (Vercel).** Add New › Project, pick the same repository, set **Root Directory** to `apps/web`, and add these environment variables:
+   The website's address is known once step 5 has run; until then put a placeholder, then change it and redeploy.
+5. **Website (Vercel).** Add New › Project again, the same repository, **Root Directory** `apps/web`. Environment variables:
    - `NEXT_PUBLIC_API_URL` = `/api`
-   - `API_ORIGIN` = the Render address, such as `https://student-companion-api.onrender.com`
-   - `PROXY_SECRET` = the same value as on Render
+   - `API_ORIGIN` = the API project's address, such as `https://student-companion-api.vercel.app`
+   - `PROXY_SECRET` = the same value as the API's
    - `NEXT_PUBLIC_CONTACT_EMAIL` = the address the privacy policy and terms give for questions and data requests (until it is set, they show a reminder in its place)
-
-6. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. On the consent screen (Branding), give the home page `https://<your-site>.vercel.app`, the privacy policy `/privacy` and the terms `/terms` on that address; Google asks for all three before it lets anyone outside the test users sign in. Then publish it.
+6. **Background tick.** Vercel has no always-on server, so `.github/workflows/tick.yml` calls `POST /api/cron/tick` every 15 minutes: it rolls plans forward, writes reminders that have come due and sends push notifications. In GitHub › the repository › Settings › Secrets and variables › Actions, add `SITE_URL` (`https://<your-site>.vercel.app`) and `CRON_SECRET` (the API's). New notifications are also pushed right after the request that wrote them.
+7. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. On the consent screen (Branding), give the home page `https://<your-site>.vercel.app`, the privacy policy `/privacy` and the terms `/terms` on that address; Google asks for all three before it lets anyone outside the test users sign in. Then publish it.
 
 Good to know:
-- **Render's free plan sleeps** after 15 minutes without visitors; the next visit waits up to a minute. Its `starter` plan stays awake.
-- **Rate limits** count visitors by address. `TRUST_PROXY=2` reads the address Vercel passes on. With `PROXY_SECRET` set on both, the website adds it to everything it passes through (`apps/web/proxy.ts`) and the API refuses requests without it (`403`), except `/health` for Render's checks, so nobody can call the Render address directly and fake their address.
-- **Uploads** pass through Vercel, which may refuse request bodies over about 4.5 MB even though the API accepts 15 MB. Try a large PDF after deploying.
-- Without `REDIS_URL` the limits are counted inside the one API process, which is right for a single Render instance.
+- **Rate limits** count visitors by address. The website names the visitor's address in `x-client-ip` (read from Vercel's own headers) beside `PROXY_SECRET` (`apps/web/proxy.ts`); the API refuses requests without the secret (`403`), except `/health`, and only takes the address from requests that carry it. Without `REDIS_URL` the limits are counted in each function instance, which is looser; add a Redis (Upstash has a free plan) for exact limits.
+- **The first request after a quiet spell** starts the function, which takes a few seconds.
+- **Uploads** pass through Vercel, which refuses request bodies over about 4.5 MB even though the API accepts 15 MB.
+- **Render instead:** `render.yaml` still describes the API as an always-on Render service (New › Blueprint; Render asks for a payment card even on its free plan). There, set `TRUST_PROXY=2` and the API's own timers do the background work.
 
 ## Still to do in phase 1
 

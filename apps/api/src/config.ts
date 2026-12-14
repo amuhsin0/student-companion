@@ -55,6 +55,8 @@ const Env = z
     VAPID_PRIVATE_KEY: z.string().optional(),
     /** Who push services may contact about this app: a mailto: or https: address. Defaults to the first WEB_ORIGIN. */
     PUSH_CONTACT: z.string().optional(),
+    /** On Vercel: the secret .github/workflows/tick.yml sends to POST /cron/tick every 15 minutes. Unset turns the route off. */
+    CRON_SECRET: z.string().min(32).optional(),
   })
   .superRefine((env, ctx) => {
     const prod = env.NODE_ENV === 'production';

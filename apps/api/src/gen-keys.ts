@@ -13,3 +13,4 @@ console.log(`PROXY_SECRET=${randomBytes(32).toString('base64url')}`);
 const vapid = webpush.generateVAPIDKeys();
 console.log(`VAPID_PUBLIC_KEY=${vapid.publicKey}`);
 console.log(`VAPID_PRIVATE_KEY=${vapid.privateKey}`);
+console.log(`CRON_SECRET=${randomBytes(32).toString('base64url')}`);

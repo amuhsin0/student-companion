@@ -37,6 +37,7 @@ import { PlannerQueue } from './planner/planner.queue.js';
 import { PlannerService } from './planner/planner.service.js';
 import { UniversityController } from './modules/university.controller.js';
 import { PushController } from './push/push.controller.js';
+import { CronController } from './modules/cron.controller.js';
 import { PushService } from './push/push.service.js';
 
 @Module({})
@@ -63,6 +64,7 @@ export class AppModule implements NestModule {
         DocumentsController,
         TutorController,
         PushController,
+        CronController,
       ],
       providers: [
         { provide: CONFIG, useValue: config },

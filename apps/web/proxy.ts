@@ -10,6 +10,10 @@ export function proxy(request: NextRequest) {
   if (!secret) return NextResponse.next();
   const headers = new Headers(request.headers);
   headers.set('x-proxy-secret', secret);
+  // The visitor's address as Vercel saw it (Vercel sets these itself and ignores what a browser sends), for the API's rate limits.
+  const visitor = request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  if (visitor) headers.set('x-client-ip', visitor);
+  else headers.delete('x-client-ip');
   return NextResponse.next({ request: { headers } });
 }
 

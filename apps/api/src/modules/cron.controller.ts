@@ -1,0 +1,34 @@
+import { Controller, ForbiddenException, Headers, HttpCode, Inject, NotFoundException, Post } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
+import { Public } from '../auth/decorators.js';
+import { CONFIG, type Config } from '../config.js';
+import { PlannerService } from '../planner/planner.service.js';
+import { PushService } from '../push/push.service.js';
+
+/**
+ * The background work a long-running server does on a timer, for hosts without one (Vercel): rolls plans forward,
+ * writes reminders that have come due, and pushes new notifications. Called every 15 minutes by
+ * .github/workflows/tick.yml with CRON_SECRET. Off (404) when CRON_SECRET is not set.
+ */
+@Controller('cron')
+export class CronController {
+  constructor(
+    @Inject(CONFIG) private readonly config: Config,
+    private readonly planner: PlannerService,
+    private readonly push: PushService,
+  ) {}
+
+  @Public()
+  @Post('tick')
+  @HttpCode(200)
+  async tick(@Headers('authorization') auth?: string) {
+    const secret = this.config.CRON_SECRET;
+    if (!secret) throw new NotFoundException();
+    const got = Buffer.from(auth ?? '');
+    const expected = Buffer.from(`Bearer ${secret}`);
+    if (got.length !== expected.length || !timingSafeEqual(got, expected)) throw new ForbiddenException();
+    const planner = await this.planner.sweep();
+    const pushed = await this.push.tick();
+    return { ...planner, pushed };
+  }
+}
