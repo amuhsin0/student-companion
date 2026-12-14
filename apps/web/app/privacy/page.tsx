@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <LegalPage title="Privacy policy">
       <p>
-        AI Student Companion helps you plan your studies, keep notes and flashcards, and ask an AI tutor about your course materials. This page explains what
+        ZANORA helps you plan your studies, keep notes and flashcards, and ask an AI tutor about your course materials. This page explains what
         we keep about you, why, who else handles it, and what you can do about it. “We” means the people who run this service. Questions or requests: <Contact />.
       </p>
 
@@ -62,7 +62,7 @@ export default function Privacy() {
 
       <h2>Age</h2>
       <p>
-        You must be {MIN_AGE} or older to use AI Student Companion. If the law where you live sets a higher age for agreeing to this on your own (up to 16 in
+        You must be {MIN_AGE} or older to use ZANORA. If the law where you live sets a higher age for agreeing to this on your own (up to 16 in
         some European countries), a parent or guardian must agree for you. If we learn that someone under {MIN_AGE} has an account, we delete it.
       </p>
 

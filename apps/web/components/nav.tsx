@@ -55,7 +55,7 @@ export function Sidebar() {
     <nav aria-label="Main" className="hidden md:flex w-64 shrink-0 flex-col gap-1 border-r border-line bg-sidebar p-4">
       <div className="mb-6 flex items-center gap-2 px-2 text-lg font-semibold text-ink">
         <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue text-white"><BookOpen size={18} aria-hidden /></span>
-        Student Companion
+        ZANORA
       </div>
       <div ref={box} className="relative flex flex-col gap-1">
         {/* The highlight glides to the chosen tab, with a small bar on its left. */}
@@ -138,7 +138,7 @@ export function TopBar() {
     <header className="sticky top-0 z-10 flex items-center gap-1 border-b border-line bg-surface/95 px-4 py-2 backdrop-blur md:hidden">
       <span className="flex flex-1 items-center gap-2 text-sm font-semibold text-ink">
         <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue text-white"><BookOpen size={15} aria-hidden /></span>
-        Student Companion
+        ZANORA
       </span>
       {items.map((item) => {
         const Icon = ICONS[item.slug];

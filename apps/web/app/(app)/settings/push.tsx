@@ -7,7 +7,7 @@ import { pushState, turnPushOff, turnPushOn, type PushState } from '@/lib/push';
 
 const ABOUT: Record<PushState, string> = {
   loading: '',
-  unsupported: 'This browser can’t show notifications. On an iPhone or iPad, add Companion to your Home Screen first (Share › Add to Home Screen), then open it from there.',
+  unsupported: 'This browser can’t show notifications. On an iPhone or iPad, add ZANORA to your Home Screen first (Share › Add to Home Screen), then open it from there.',
   'not-set-up': 'Notifications on your phone aren’t switched on for this site yet.',
   blocked: 'Notifications are blocked for this site. Allow them in your browser’s or phone’s settings for this site, then come back here.',
   on: 'On for this device. Reminders, announcements and course changes pop up even when the app is closed.',

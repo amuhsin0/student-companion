@@ -15,7 +15,7 @@ export function PublicFrame({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-bg-subtle">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <Link href="/" className="font-semibold text-ink">AI Student Companion</Link>
+          <Link href="/" className="font-semibold text-ink">ZANORA</Link>
           <Link href="/sign-in" className="text-sm font-medium text-blue hover:underline">Sign in</Link>
         </div>
       </header>

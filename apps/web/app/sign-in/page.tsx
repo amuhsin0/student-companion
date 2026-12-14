@@ -52,7 +52,7 @@ export default function SignIn() {
           <span className="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25">
             <BookOpen size={18} aria-hidden />
           </span>
-          AI Student Companion
+          ZANORA
         </Link>
 
         <div className="relative mt-10 max-w-lg lg:mt-0">

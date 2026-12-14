@@ -7,10 +7,10 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' });
 
 export const metadata: Metadata = {
-  title: { default: 'AI Student Companion', template: '%s · AI Student Companion' },
+  title: { default: 'ZANORA', template: '%s · ZANORA' },
   description: 'Plan, study and get help with your courses.',
-  applicationName: 'AI Student Companion',
-  appleWebApp: { capable: true, title: 'Companion', statusBarStyle: 'default' },
+  applicationName: 'ZANORA',
+  appleWebApp: { capable: true, title: 'ZANORA', statusBarStyle: 'default' },
 };
 
 /** The phone's status bar matches the app's blue. */

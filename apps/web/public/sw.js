@@ -1,6 +1,6 @@
 // Shows a friendly page when the phone is offline, instead of the browser's error, and shows push notifications. Nothing else is cached:
 // the app's data always comes fresh from the server.
-const CACHE = 'companion-offline-v2';
+const CACHE = 'companion-offline-v3';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {
@@ -28,7 +28,7 @@ self.addEventListener('push', (event) => {
   }
   const link = typeof data.link === 'string' && data.link.startsWith('/') && !data.link.startsWith('//') ? data.link : '/notifications';
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Student Companion', {
+    self.registration.showNotification(data.title || 'ZANORA', {
       body: data.body || '',
       icon: '/icon-192.png',
       badge: '/icon-192.png',

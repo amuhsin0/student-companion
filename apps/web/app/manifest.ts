@@ -4,8 +4,8 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'AI Student Companion',
-    short_name: 'Companion',
+    name: 'ZANORA',
+    short_name: 'ZANORA',
     description: 'Plan your studies, keep your notes and flashcards, and ask an AI tutor about your course materials.',
     start_url: '/dashboard',
     scope: '/',

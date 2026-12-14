@@ -15,7 +15,7 @@ export default function Home() {
     <PublicFrame>
       <section className="py-6 text-center">
         <h1 className="text-3xl font-semibold text-ink sm:text-4xl">Study smarter, one week at a time</h1>
-        <p className="mx-auto mt-3 max-w-xl text-muted">AI Student Companion plans your studying, keeps your notes and flashcards, and answers your questions from your own course materials.</p>
+        <p className="mx-auto mt-3 max-w-xl text-muted">ZANORA plans your studying, keeps your notes and flashcards, and answers your questions from your own course materials.</p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/sign-in" className="btn-primary px-5 py-2.5">Get started with Google</Link>
           <Link href="/dashboard" className="btn-ghost px-5 py-2.5">Open the app</Link>

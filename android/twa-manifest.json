@@ -1,8 +1,8 @@
 {
   "packageId": "com.aistudentcompanion.app",
   "host": "your-site.vercel.app",
-  "name": "AI Student Companion",
-  "launcherName": "Companion",
+  "name": "ZANORA",
+  "launcherName": "ZANORA",
   "display": "standalone",
   "orientation": "portrait",
   "themeColor": "#1E40AF",

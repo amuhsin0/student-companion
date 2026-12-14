@@ -75,7 +75,7 @@ describe('two-step sign-in for admins', () => {
     const setup = await as(token).post('/me/mfa/setup');
     expect(setup.status).toBe(200);
     expect(setup.body.qrSvg).toMatch(/^<svg/);
-    expect(setup.body.otpauthUrl).toMatch(/^otpauth:\/\/totp\/Student%20Companion%3Acodes\.admin%40a\.example\.edu\?secret=/);
+    expect(setup.body.otpauthUrl).toMatch(/^otpauth:\/\/totp\/ZANORA%3Acodes\.admin%40a\.example\.edu\?secret=/);
     secret = setup.body.secret.replace(/ /g, '');
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
 

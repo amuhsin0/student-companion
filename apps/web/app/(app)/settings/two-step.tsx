@@ -70,7 +70,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
               <button onClick={() => navigator.clipboard?.writeText(codes.join('\n'))} className="btn-ghost px-3 py-1.5 text-sm"><Copy size={14} aria-hidden />Copy</button>
               <button
                 onClick={() => {
-                  const url = URL.createObjectURL(new Blob([`Student Companion recovery codes\nEach works once.\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
+                  const url = URL.createObjectURL(new Blob([`ZANORA recovery codes\nEach works once.\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
                   Object.assign(document.createElement('a'), { href: url, download: 'student-companion-recovery-codes.txt' }).click();
                   setTimeout(() => URL.revokeObjectURL(url), 10_000);
                 }}
@@ -109,7 +109,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
             </ol>
             <div className="flex flex-wrap items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qrSvg)}`} alt="QR code to add Student Companion to an authenticator app" width={160} height={160} className="rounded-lg border border-line bg-white p-1" />
+              <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qrSvg)}`} alt="QR code to add ZANORA to an authenticator app" width={160} height={160} className="rounded-lg border border-line bg-white p-1" />
               <div className="min-w-0 text-sm">
                 <p className="text-muted">Key</p>
                 <p className="break-all font-mono text-ink">{setup.secret}</p>

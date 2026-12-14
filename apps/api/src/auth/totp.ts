@@ -76,7 +76,7 @@ export function newRecoveryCodes() {
 /** Recovery codes are compared without case, spaces or dashes. */
 export const normalizeRecovery = (code: string) => code.toLowerCase().replace(/[^a-z2-7]/g, '');
 
-export function otpauthUrl(secret: string, account: string, issuer = 'Student Companion') {
+export function otpauthUrl(secret: string, account: string, issuer = 'ZANORA') {
   const label = encodeURIComponent(`${issuer}:${account}`);
   const q = new URLSearchParams({ secret, issuer, algorithm: 'SHA1', digits: '6', period: String(STEP_SECONDS) });
   return `otpauth://totp/${label}?${q}`;

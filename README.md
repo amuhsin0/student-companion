@@ -1,4 +1,4 @@
-# AI Student Companion platform
+# ZANORA platform
 
 This is the code for phase 1 (Foundation) of the [architecture plan](https://claude.ai/artifact/AbVSG1hVherL1nUch2iQNz): universities, roles, data isolation, sign-in and the audit log, and, ahead of the plan, the student features: My Planner, Study Library, My Courses, Dashboard, My Progress, Notifications, course materials, the AI Tutor and Settings. The mobile app comes in a later phase.
 

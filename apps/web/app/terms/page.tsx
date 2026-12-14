@@ -7,7 +7,7 @@ export default function Terms() {
   return (
     <LegalPage title="Terms of use">
       <p>
-        These terms apply when you use AI Student Companion. By signing in, you agree to them and to the{' '}
+        These terms apply when you use ZANORA. By signing in, you agree to them and to the{' '}
         <Link href="/privacy" className="text-blue underline">privacy policy</Link>. Questions: <Contact />.
       </p>
 
@@ -39,7 +39,7 @@ export default function Terms() {
 
       <h2>The service</h2>
       <p>
-        We work to keep AI Student Companion running and your data safe, but we provide it as it is, without guarantees that it will always be available or
+        We work to keep ZANORA running and your data safe, but we provide it as it is, without guarantees that it will always be available or
         free of errors. We may change features, set limits (such as on AI use), or stop the service; if we stop it, we will tell you in advance where we can so
         you can download your data. Nothing in these terms limits rights you have by law that cannot be limited.
       </p>
