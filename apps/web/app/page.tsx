@@ -14,6 +14,7 @@ export default function Home() {
   return (
     <PublicFrame>
       <section className="py-6 text-center">
+        <img src="/logo.png" alt="ZANORA" width={560} height={480} className="mx-auto mb-8 h-auto w-56 rounded-3xl bg-white p-4 sm:w-64" />
         <h1 className="text-3xl font-semibold text-ink sm:text-4xl">Study smarter, one week at a time</h1>
         <p className="mx-auto mt-3 max-w-xl text-muted">ZANORA plans your studying, keeps your notes and flashcards, and answers your questions from your own course materials.</p>
         <div className="mt-6 flex justify-center gap-3">

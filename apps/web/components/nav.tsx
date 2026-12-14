@@ -54,7 +54,7 @@ export function Sidebar() {
   return (
     <nav aria-label="Main" className="hidden md:flex w-64 shrink-0 flex-col gap-1 border-r border-line bg-sidebar p-4">
       <div className="mb-6 flex items-center gap-2 px-2 text-lg font-semibold text-ink">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue text-white"><BookOpen size={18} aria-hidden /></span>
+        <img src="/emblem.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg ring-1 ring-line" />
         ZANORA
       </div>
       <div ref={box} className="relative flex flex-col gap-1">
@@ -137,7 +137,7 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-10 flex items-center gap-1 border-b border-line bg-surface/95 px-4 py-2 backdrop-blur md:hidden">
       <span className="flex flex-1 items-center gap-2 text-sm font-semibold text-ink">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue text-white"><BookOpen size={15} aria-hidden /></span>
+        <img src="/emblem.png" alt="" width={28} height={28} className="h-7 w-7 rounded-lg ring-1 ring-line" />
         ZANORA
       </span>
       {items.map((item) => {

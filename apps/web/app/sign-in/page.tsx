@@ -49,9 +49,7 @@ export default function SignIn() {
         </div>
 
         <Link href="/" className="welcome-rise relative inline-flex items-center gap-2.5 font-semibold">
-          <span className="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25">
-            <BookOpen size={18} aria-hidden />
-          </span>
+          <img src="/emblem.png" alt="" width={36} height={36} className="size-9 rounded-xl ring-1 ring-white/25" />
           ZANORA
         </Link>
 
