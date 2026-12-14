@@ -138,6 +138,12 @@ describe('Notifications API', () => {
     expect((await student('get', '/notifications/preferences')).body).toEqual({ kinds: ['announcement', 'course_change', 'enrolled', 'deadline', 'at_risk', 'ai_budget'], muted: [] });
     expect((await student('put', '/notifications/preferences', { muted: ['announcement', 'deadline'] })).body.muted).toEqual(['announcement', 'deadline']);
     expect((await student('put', '/notifications/preferences', { muted: ['spam'] })).status).toBe(400);
+    // Every kind the API offers can be turned off (the database has its own list, which must keep up).
+    const { kinds } = (await student('get', '/notifications/preferences')).body as { kinds: string[] };
+    const all = await student('put', '/notifications/preferences', { muted: kinds });
+    expect(all.status).toBe(200);
+    expect(all.body.muted).toEqual(kinds);
+    await student('put', '/notifications/preferences', { muted: ['announcement', 'deadline'] });
 
     await lecturer('post', `/courses/${courseId}/announcements`, { title: 'Muted', body: 'Not shown while muted.' });
     const c = (await student('post', '/planner/courses', { title: 'Quiet' })).body.id;

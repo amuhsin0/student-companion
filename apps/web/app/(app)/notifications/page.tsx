@@ -119,7 +119,7 @@ function Inbox({ uni }: { uni: string }) {
   const unread = items?.filter((n) => !n.read).length ?? 0;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-3">
       <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Show">

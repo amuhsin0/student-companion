@@ -115,7 +115,7 @@ function Today({ uni }: { uni: string }) {
         <Tile icon={<NotebookPen size={16} />} label="Mistakes to fix" value={lib ? String(lib.openMistakes) : '—'} href="/library" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-5">
         <section className="overflow-hidden rounded-2xl border border-line bg-surface lg:col-span-3">
           <Header title={`Today · ${dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long' })}`} href="/planner" link="Open My Planner" />
           {rows.length === 0 ? (

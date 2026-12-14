@@ -212,7 +212,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
   const l = { courseId: labels.courseId || null, topicId: labels.topicId || null };
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
+    <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[22rem_1fr]">
       <Panel>
         <div className="flex border-b border-line text-sm">
           {(['one', 'many'] as const).map((m) => (
@@ -479,7 +479,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   }, [ctx.lib, resolved, tick]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
+    <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[22rem_1fr]">
       <Panel>
         <form
           className="space-y-3 p-4"
@@ -558,7 +558,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const shown = list.filter((n) => !query || (n.title + ' ' + n.excerpt).toLowerCase().includes(query.toLowerCase()));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+    <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[20rem_1fr]">
       <Panel>
         <div className="space-y-2 border-b border-line p-3">
           <button onClick={() => edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />New note</button>

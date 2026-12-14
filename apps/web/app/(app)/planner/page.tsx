@@ -158,7 +158,7 @@ function Planner({ client }: { client: PlannerApi }) {
         </div>
       )}
 
-      <div className={view === 'day' ? 'grid gap-6 lg:grid-cols-[1fr_20rem]' : ''}>
+      <div className={view === 'day' ? 'grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_20rem]' : ''}>
         <section aria-label={view === 'day' ? dayLabel(anchor, { weekday: 'long', day: 'numeric', month: 'long' }) : 'This week'}>
           {courses.length === 0 && (
             <div className="mb-4 rounded-xl border border-dashed border-line bg-surface p-6 text-sm text-muted">

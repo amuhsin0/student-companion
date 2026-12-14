@@ -223,7 +223,7 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
       {c.archived && <p className="mb-4 rounded-lg bg-warning/10 px-4 py-3 text-sm text-ink">Archived: students no longer get this course in My Planner.</p>}
       {c.canEdit ? <Description c={c} client={client} run={run} busy={busy} /> : c.description && <p className="mb-6 max-w-3xl whitespace-pre-wrap text-sm text-ink">{c.description}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
         <Section title="Topics" hint={c.myRole === 'student' ? 'Tap a topic to mark how far you are: new, studied, mastered. My Planner plans by it.' : 'In teaching order. Students mark their own progress on each.'}>
           <div className="flex flex-wrap gap-1.5 p-4">
             {c.topics.map((t) =>

@@ -86,7 +86,7 @@ function Report({ uni }: { uni: string }) {
           <Link href="/library" className="text-blue hover:underline">Study Library</Link>, and your progress builds up here.
         </section>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-5">
+        <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-5">
           <div className="min-w-0 space-y-6 lg:col-span-3">
             <WeeklyChart p={p} />
             <Activity p={p} />

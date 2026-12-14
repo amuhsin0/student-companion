@@ -31,7 +31,7 @@ export default function SettingsPage() {
       {me === undefined && <p className="text-sm text-muted" role="status">Loading…</p>}
       {me === null && <p className="text-sm text-muted">Your settings could not be loaded. Try again in a moment.</p>}
       {me && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
           <Profile me={me} onSaved={load} />
           <SignIn me={me} />
           <TwoStep isAdmin={me.memberships.some((m) => m.university.kind === 'university' && m.role.endsWith('ADMIN'))} />
