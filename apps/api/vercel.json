@@ -5,7 +5,17 @@
   "buildCommand": "cd ../.. && npx turbo run build --filter=@sc/api && npm run db:migrate",
   "outputDirectory": "public",
   "functions": {
-    "api/index.mjs": { "maxDuration": 300 }
+    "api/index.mjs": {
+      "maxDuration": 300
+    }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api"
+    }
+  ],
+  "regions": [
+    "fra1"
+  ]
 }
