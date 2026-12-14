@@ -15,6 +15,26 @@
         "NEXT_PUBLIC_*",
         "API_ORIGIN",
         "ANDROID_CERT_SHA256"
+      ],
+      "passThroughEnv": [
+        "NODE_ENV",
+        "PROXY_SECRET",
+        "API_PUBLIC_URL",
+        "AUTH_AUDIENCE",
+        "AUTH_ISSUER",
+        "AUTH_SIGNING_KEY",
+        "CRON_SECRET",
+        "DATABASE_URL",
+        "MIGRATE_DATABASE_URL",
+        "GEMINI_API_KEY",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "SSO_SECRET_KEY",
+        "TRUST_PROXY",
+        "VAPID_PRIVATE_KEY",
+        "VAPID_PUBLIC_KEY",
+        "PUSH_CONTACT",
+        "WEB_ORIGIN"
       ]
     },
     "typecheck": {

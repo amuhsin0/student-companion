@@ -1,35 +1,36 @@
 {
-    "name":  "student-companion-platform",
-    "private":  true,
-    "packageManager":  "npm@11.19.0",
-    "workspaces":  [
-                       "packages/*",
-                       "apps/*"
-                   ],
-    "scripts":  {
-                    "build":  "turbo run build",
-                    "typecheck":  "turbo run typecheck",
-                    "test":  "turbo run test",
-                    "dev":  "turbo run dev --parallel",
-                    "db:migrate":  "npm run migrate -w @sc/db",
-                    "db:generate":  "npm run generate -w @sc/db",
-                    "gen:keys":  "npm run gen:keys -w @sc/api"
-                },
-    "devDependencies":  {
-                            "turbo":  "^2.11.14",
-                            "typescript":  "~6.0.3"
-                        },
-    "engines":  {
-                    "node":  "\u003e=22"
-                },
-    "allowScripts":  {
-                         "prisma@7.10.1":  true,
-                         "@prisma/engines@7.10.1":  true,
-                         "@embedded-postgres/windows-x64@18.7.0-beta.19":  true,
-                         "@swc/core@1.16.30":  true,
-                         "@embedded-postgres/linux-x64@18.7.0-beta.19":  true
-                     },
-    "overrides":  {
-                      "effect":  "^3.22.6"
-                  }
+  "name": "student-companion-platform",
+  "private": true,
+  "packageManager": "npm@11.19.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "dev": "turbo run dev --parallel",
+    "db:migrate": "npm run migrate -w @sc/db",
+    "db:generate": "npm run generate -w @sc/db",
+    "gen:keys": "npm run gen:keys -w @sc/api"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "@embedded-postgres/windows-x64@18.7.0-beta.19": true,
+    "@swc/core@1.16.30": true,
+    "@embedded-postgres/linux-x64@18.7.0-beta.19": true,
+    "msgpackr-extract@3.0.7": false
+  },
+  "overrides": {
+    "effect": "^3.22.6"
+  }
 }

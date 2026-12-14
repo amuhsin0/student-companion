@@ -351,6 +351,8 @@ Everything runs on **Vercel** (two projects: the website and the API) with the d
    - `API_ORIGIN` = the API project's address, such as `https://student-companion-api.vercel.app`
    - `PROXY_SECRET` = the same value as the API's
    - `NEXT_PUBLIC_CONTACT_EMAIL` = the address the privacy policy and terms give for questions and data requests (until it is set, they show a reminder in its place)
+
+   Store the two `NEXT_PUBLIC_` ones as plain values, not "Sensitive": they are built into the page anyway, and Vercel refuses to update them as secrets. They and `API_ORIGIN` are read while the site is **built**, so redeploy after changing them. `turbo.json` lists the variables each build may see (Turborepo hides any it does not list); add a new one there too.
 6. **Background tick.** Vercel has no always-on server, so `.github/workflows/tick.yml` calls `POST /api/cron/tick` every 15 minutes: it rolls plans forward, writes reminders that have come due and sends push notifications. In GitHub › the repository › Settings › Secrets and variables › Actions, add `SITE_URL` (`https://<your-site>.vercel.app`) and `CRON_SECRET` (the API's). New notifications are also pushed right after the request that wrote them.
 7. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. On the consent screen (Branding), give the home page `https://<your-site>.vercel.app`, the privacy policy `/privacy` and the terms `/terms` on that address; Google asks for all three before it lets anyone outside the test users sign in. Then publish it.
 
