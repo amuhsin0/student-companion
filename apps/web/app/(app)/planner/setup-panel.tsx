@@ -1,7 +1,8 @@
 'use client';
 
-import { Plus, X } from 'lucide-react';
+import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
+import { IconTile } from '@/components/ui';
 import { dayLabel, WEEKDAYS, type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
 
 type Tab = 'courses' | 'deadlines' | 'timetable' | 'hours';
@@ -9,7 +10,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'courses', label: 'Courses' },
   { id: 'deadlines', label: 'Deadlines' },
   { id: 'timetable', label: 'Classes' },
-  { id: 'hours', label: 'Study hours' },
+  { id: 'hours', label: 'Hours' },
 ];
 const TYPES = ['final', 'midterm', 'quiz', 'lab', 'assignment', 'project', 'report'];
 const STATUS_NEXT = { new: 'studied', studied: 'mastered', mastered: 'new' } as const;
@@ -29,21 +30,28 @@ interface Props {
 export function SetupPanel(props: Props) {
   const [tab, setTab] = useState<Tab>(props.courses.length ? 'deadlines' : 'courses');
   return (
-    <aside className="h-fit rounded-2xl border border-line bg-surface" aria-label="What the plan is built from">
-      <div role="tablist" className="flex border-b border-line px-2 text-sm">
+    <aside className="h-fit card overflow-hidden" aria-label="What the plan is built from">
+      <div className="flex items-center gap-3 px-4 pb-2 pt-4">
+        <IconTile icon={SlidersHorizontal} tone="slate" size="sm" />
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Plan settings</h2>
+          <p className="text-xs text-muted">Each change rebuilds your plan.</p>
+        </div>
+      </div>
+      <div role="tablist" className="flex overflow-x-auto border-b border-line px-2 text-sm">
         {TABS.map((t) => (
           <button
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-2.5 py-3 font-medium ${tab === t.id ? 'border-blue text-blue' : 'border-transparent text-muted hover:text-ink'}`}
+            className={`-mb-px shrink-0 border-b-2 px-2.5 py-2.5 font-semibold transition-colors ${tab === t.id ? 'border-blue text-blue' : 'border-transparent text-muted hover:text-ink'}`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      <div className="p-4 text-sm">
+      <div key={tab} className="fade-in p-4 text-sm">
         {tab === 'courses' && <Courses {...props} />}
         {tab === 'deadlines' && <Deadlines {...props} />}
         {tab === 'timetable' && <Timetable {...props} />}
@@ -84,7 +92,7 @@ function Courses({ client, courses, busy, act }: Props) {
 function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; busy: boolean; act: Props['act'] }) {
   const [topic, setTopic] = useState('');
   return (
-    <div className="rounded-xl border border-line p-3">
+    <div className="rounded-xl border border-line p-3 transition-colors hover:border-blue/30">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-ink">{c.title}</p>
@@ -99,7 +107,7 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
             disabled={busy}
             title={`${t.status}: tap to change`}
             onClick={() => act(() => client.updateTopic(t.id, STATUS_NEXT[t.status]))}
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[t.status]}`}
+            className={`rounded-full px-2 py-0.5 text-xs font-medium transition-transform active:scale-95 ${STATUS_STYLE[t.status]}`}
           >
             {t.title}
           </button>
@@ -173,7 +181,7 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
                     key={t.id}
                     aria-pressed={on}
                     onClick={() => setTopicIds(on ? topicIds.filter((x) => x !== t.id) : [...topicIds, t.id])}
-                    className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted'}`}
+                    className={`rounded-full border px-2 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}
                   >
                     {t.title}
                   </button>
@@ -186,7 +194,7 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
       </form>
       <ul className="space-y-2">
         {upcoming.map((a) => (
-          <li key={a.id} className="flex items-start justify-between gap-2 rounded-lg border border-line px-3 py-2">
+          <li key={a.id} className="flex items-start justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <div>
               <p className="font-medium text-ink">{a.title}</p>
               <p className="text-xs text-muted"><span className="capitalize">{a.type}</span>{a.weightPercent != null ? ` (${a.weightPercent}%)` : ''} · {dayLabel(a.date)}{a.time ? ` · ${a.time}` : ''} · {courses.find((c) => c.id === a.courseId)?.title}</p>
@@ -235,7 +243,7 @@ function Timetable({ client, fixed, busy, act }: Props) {
       </form>
       <ul className="space-y-2">
         {weekly.map((f) => (
-          <li key={f.id} className="flex items-center justify-between rounded-lg border border-line px-3 py-2">
+          <li key={f.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <span><b className="font-medium text-ink">{WEEKDAYS[f.weekday!]}</b> <span className="font-mono text-xs text-muted">{f.start}–{f.end}</span> {f.title}{f.travelMinutes ? <span className="text-xs text-muted"> · +{f.travelMinutes} min travel</span> : null}</span>
             {f.official ? <OfficialBadge /> : <button aria-label={`Delete ${f.title}`} onClick={() => act(() => client.removeFixedEvent(f.id))} className="text-muted hover:text-error"><X size={15} /></button>}
           </li>
@@ -273,7 +281,7 @@ function Hours({ client, plan, busy, act }: Props) {
             const on = f.daysOff.includes(d);
             return (
               <button type="button" key={d} aria-pressed={on} onClick={() => set('daysOff', on ? f.daysOff.filter((x) => x !== d) : [...f.daysOff, d])}
-                className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted'}`}>
+                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
                 {WEEKDAYS[d]}
               </button>
             );
@@ -287,7 +295,7 @@ function Hours({ client, plan, busy, act }: Props) {
             const on = f.freeEvenings.includes(d);
             return (
               <button type="button" key={d} aria-pressed={on} onClick={() => set('freeEvenings', on ? f.freeEvenings.filter((x) => x !== d) : [...f.freeEvenings, d])}
-                className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted'}`}>
+                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
                 {WEEKDAYS[d]}
               </button>
             );

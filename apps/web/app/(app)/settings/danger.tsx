@@ -1,6 +1,7 @@
 'use client';
 
 import { KeyRound, Trash2 } from 'lucide-react';
+import { IconTile } from '@/components/ui';
 import { useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { api, apiResponse } from '@/lib/auth';
@@ -16,9 +17,9 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-error/30 bg-surface lg:col-span-2">
+    <section className="overflow-hidden rounded-2xl border border-error/30 bg-surface shadow-[var(--shadow-sm)] lg:col-span-2">
       <div className="flex items-start gap-3 border-b border-error/20 px-4 py-3">
-        <Trash2 size={17} className="mt-0.5 text-error" aria-hidden />
+        <IconTile icon={Trash2} tone="rose" size="sm" />
         <div>
           <h2 className="font-semibold text-ink">Delete my account</h2>
           <p className="mt-0.5 text-xs text-muted">Deletes your account and your data for good. It can’t be undone, so download your data first if you want a copy.</p>
@@ -55,7 +56,7 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
             </div>
             {error && <p className="text-sm text-error" role="alert">{error}</p>}
             <div className="flex gap-2">
-              <button disabled={!matches || busy} className="rounded-lg bg-error px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40">
+              <button disabled={!matches || busy} className="rounded-xl bg-error-fill px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
                 {busy ? 'Deleting…' : 'Delete my account for good'}
               </button>
               <button type="button" onClick={() => { setOpen(false); setTyped(''); setError(null); }} className="btn-ghost px-3 py-1.5 text-sm">Cancel</button>
@@ -73,9 +74,9 @@ export function ResetTwoStep() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+    <section className="overflow-hidden card">
       <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <KeyRound size={17} className="mt-0.5 text-blue" aria-hidden />
+        <IconTile icon={KeyRound} tone="amber" size="sm" />
         <div>
           <h2 className="font-semibold text-ink">Reset someone’s two-step sign-in</h2>
           <p className="mt-0.5 text-xs text-muted">Platform Owners only. For a person who lost their phone and their recovery codes. Make sure it really is them first.</p>

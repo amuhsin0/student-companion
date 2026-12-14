@@ -5,7 +5,7 @@ import { PageTransition } from '@/components/page-transition';
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <div className="flex min-h-dvh">
+      <div className="app-shell flex min-h-dvh">
         <Sidebar />
         <div className="min-w-0 flex-1">
           <TopBar />

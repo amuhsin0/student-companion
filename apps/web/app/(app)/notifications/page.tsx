@@ -1,23 +1,27 @@
 'use client';
 
-import { AlertTriangle, Bot, CalendarClock, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, Trash2, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Bell, Bot, CalendarClock, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, Skeleton, type Tone } from '@/components/ui';
+import { celebrate } from '@/lib/celebrate';
+import { currentUniversity } from '@/lib/me';
 import { messageOf } from '@/lib/planner';
 import {
-  announceUnreadChange, currentUniversity, KIND_INFO, notificationsApi,
+  announceUnreadChange, KIND_INFO, notificationsApi,
   type AppNotification, type NotificationKind, type NotificationPrefs,
 } from '@/lib/notifications';
 
 const PAGE = 30;
-const ICON: Record<NotificationKind, { icon: LucideIcon; tone: string }> = {
-  announcement: { icon: Megaphone, tone: 'text-blue' },
-  course_change: { icon: PenLine, tone: 'text-blue' },
-  enrolled: { icon: GraduationCap, tone: 'text-success' },
-  deadline: { icon: CalendarClock, tone: 'text-warning' },
-  at_risk: { icon: AlertTriangle, tone: 'text-error' },
-  ai_budget: { icon: Bot, tone: 'text-warning' },
+const ICON: Record<NotificationKind, { icon: LucideIcon; tone: Tone }> = {
+  announcement: { icon: Megaphone, tone: 'blue' },
+  course_change: { icon: PenLine, tone: 'indigo' },
+  enrolled: { icon: GraduationCap, tone: 'emerald' },
+  deadline: { icon: CalendarClock, tone: 'amber' },
+  at_risk: { icon: AlertTriangle, tone: 'rose' },
+  ai_budget: { icon: Bot, tone: 'violet' },
 };
+const SUBTITLE = 'Announcements, course changes and reminders.';
 
 const dayKey = (d: Date) => d.toLocaleDateString('en-CA');
 function group(iso: string) {
@@ -42,12 +46,11 @@ export default function NotificationsPage() {
   useEffect(() => { currentUniversity().then(setUni); }, []);
   return (
     <>
-      <h1 className="text-2xl font-semibold text-ink">Notifications</h1>
-      <p className="mb-6 mt-1 text-sm text-muted">Announcements, course changes and reminders.</p>
+      <PageHeader icon={Bell} tone="rose" title="Notifications" subtitle={SUBTITLE} />
       {uni === undefined ? (
-        <p className="text-sm text-muted" role="status">Loading…</p>
+        <LoadingBlock label="Loading notifications…" rows={4} />
       ) : uni === null ? (
-        <p className="text-sm text-muted">You are not a member of a university yet, so there is nothing to show.</p>
+        <EmptyState title="Nothing here yet" body="You are not a member of a university yet, so there is nothing to show." />
       ) : (
         <Inbox uni={uni} />
       )}
@@ -93,7 +96,11 @@ function Inbox({ uni }: { uni: string }) {
     if (n.link) router.push(n.link);
   };
   const remove = (n: AppNotification) => act(async () => { await client.remove(n.id); setItems((xs) => xs?.filter((x) => x.id !== n.id) ?? null); });
-  const readAll = () => act(async () => { await client.readAll(); await load(); });
+  const readAll = (el: HTMLElement) => act(async () => {
+    await client.readAll();
+    celebrate(el, { count: 14, power: 0.6 });
+    await load();
+  });
   const loadMore = async () => {
     const last = items?.at(-1);
     if (!last) return;
@@ -120,38 +127,41 @@ function Inbox({ uni }: { uni: string }) {
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-3">
-      <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface lg:col-span-2">
+      <section className="min-w-0 overflow-hidden card lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Show">
-            {[false, true].map((u) => (
-              <button key={String(u)} type="button" aria-pressed={unreadOnly === u} onClick={() => setUnreadOnly(u)}
-                className={`rounded-md px-3 py-1 text-xs font-medium ${unreadOnly === u ? 'bg-blue text-white' : 'text-muted hover:text-ink'}`}>
-                {u ? 'Unread' : 'All'}
-              </button>
-            ))}
-          </div>
-          <button type="button" onClick={readAll} disabled={!unread} className="inline-flex items-center gap-1.5 text-xs font-medium text-blue hover:underline disabled:text-muted disabled:no-underline">
+          <Segmented
+            size="sm"
+            label="Show"
+            value={unreadOnly ? 'unread' : 'all'}
+            onChange={(v) => { setItems(null); setUnreadOnly(v === 'unread'); }}
+            options={[{ id: 'all', label: 'All' }, { id: 'unread', label: 'Unread', count: unreadOnly ? undefined : unread, alert: true }]}
+          />
+          <button type="button" onClick={(e) => readAll(e.currentTarget)} disabled={!unread} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-blue transition-colors hover:bg-blue-pale disabled:bg-transparent disabled:text-muted">
             <CheckCheck size={14} aria-hidden />Mark all as read
           </button>
         </div>
-        {error && <p className="border-b border-line bg-error/10 px-5 py-3 text-sm text-ink" role="alert">{error}</p>}
+        {error && <div className="border-b border-line p-3"><ErrorNote text={error} onRetry={() => void load()} /></div>}
         {items === null ? (
-          <p className="px-5 py-8 text-sm text-muted" role="status">Loading…</p>
+          <div role="status" className="space-y-3 p-5">
+            <span className="sr-only">Loading notifications…</span>
+            {[0, 1, 2].map((i) => <div key={i} className="flex gap-3"><Skeleton className="size-9 shrink-0 rounded-xl" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></div></div>)}
+          </div>
         ) : !items.length ? (
-          <p className="px-5 py-10 text-center text-sm text-muted">{unreadOnly ? 'No unread notifications.' : 'You are all caught up. New announcements, course changes and reminders will appear here.'}</p>
+          <EmptyState compact title={unreadOnly ? 'No unread notifications' : 'You are all caught up'} body={unreadOnly ? 'Everything here has been read.' : 'New announcements, course changes and reminders will appear here.'} />
         ) : (
           groups.map((g) => (
             <div key={g.label}>
-              <h2 className="bg-bg-subtle px-5 py-1.5 text-xs font-semibold text-muted">{g.label}</h2>
+              <h2 className="border-b border-line bg-bg-subtle/70 px-5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">{g.label}</h2>
               <ul className="divide-y divide-line">
-                {g.rows.map((n) => {
-                  const { icon: Icon, tone } = ICON[n.kind];
+                {g.rows.map((n, i) => {
+                  const { icon, tone } = ICON[n.kind];
                   return (
-                    <li key={n.id} className={`group flex items-start gap-3 px-4 py-3 sm:px-5 ${n.read ? '' : 'bg-blue-pale/40'}`}>
-                      <Icon size={18} className={`mt-0.5 shrink-0 ${tone}`} aria-hidden />
+                    <li key={n.id} className={`msg-in group relative flex items-start gap-3 px-4 py-3.5 transition-colors sm:px-5 ${n.read ? 'hover:bg-bg-subtle/60' : 'bg-blue-pale/40 hover:bg-blue-pale/60'}`} style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
+                      {!n.read && <span aria-hidden className="tone-navy absolute inset-y-2 left-0 w-1 rounded-r-full" />}
+                      <IconTile icon={icon} tone={tone} size="sm" className={n.read ? 'opacity-70 saturate-50' : ''} />
                       <button type="button" onClick={() => open(n)} className="min-w-0 flex-1 text-left">
                         <p className={`text-sm text-ink ${n.read ? '' : 'font-semibold'}`}>
-                          {!n.read && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-blue align-middle" aria-hidden />}
+                          {!n.read && <span className="pulse-dot mr-1.5 inline-block size-2 rounded-full bg-blue align-middle" aria-hidden />}
                           {n.title}
                           {!n.read && <span className="sr-only"> (unread)</span>}
                         </p>
@@ -159,11 +169,11 @@ function Inbox({ uni }: { uni: string }) {
                         <p className="mt-1 text-xs text-muted">{KIND_INFO[n.kind].label} · {ago(n.createdAt)}</p>
                       </button>
                       <div className="flex shrink-0 items-center gap-1">
-                        <button type="button" onClick={() => setRead(n, !n.read)} aria-label={`${n.read ? 'Mark unread' : 'Mark read'}: ${n.title}`} className="inline-flex items-center gap-1 rounded-md p-1.5 text-xs text-muted hover:bg-bg-subtle hover:text-ink sm:px-2 sm:py-1">
+                        <button type="button" onClick={() => setRead(n, !n.read)} aria-label={`${n.read ? 'Mark unread' : 'Mark read'}: ${n.title}`} className="inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-ink sm:px-2 sm:py-1">
                           {n.read ? <Mail size={14} aria-hidden /> : <MailOpen size={14} aria-hidden />}
                           <span className="hidden sm:inline">{n.read ? 'Mark unread' : 'Mark read'}</span>
                         </button>
-                        <button type="button" aria-label={`Delete: ${n.title}`} onClick={() => remove(n)} className="rounded-md p-1.5 text-muted hover:bg-bg-subtle hover:text-error">
+                        <button type="button" aria-label={`Delete: ${n.title}`} onClick={() => remove(n)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error">
                           <Trash2 size={14} aria-hidden />
                         </button>
                       </div>
@@ -176,7 +186,7 @@ function Inbox({ uni }: { uni: string }) {
         )}
         {more && (
           <div className="border-t border-line px-5 py-3 text-center">
-            <button type="button" onClick={loadMore} className="text-sm text-blue hover:underline">Show older</button>
+            <button type="button" onClick={loadMore} className="btn-ghost">Show older</button>
           </div>
         )}
       </section>
@@ -204,19 +214,23 @@ function Preferences({ client, onChange }: { client: ReturnType<typeof notificat
   };
 
   return (
-    <section className="h-fit min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className="border-b border-line px-5 py-3">
-        <h2 className="font-semibold text-ink">What to show</h2>
-        <p className="mt-0.5 text-xs text-muted">Turned-off kinds are hidden here and from the count.</p>
+    <section className="h-fit min-w-0 overflow-hidden card">
+      <div className="flex items-start gap-3 border-b border-line px-5 py-3">
+        <IconTile icon={SlidersHorizontal} tone="slate" size="sm" />
+        <div>
+          <h2 className="font-semibold text-ink">What to show</h2>
+          <p className="mt-0.5 text-xs text-muted">Turned-off kinds are hidden here and from the count.</p>
+        </div>
       </div>
-      {error && <p className="px-5 py-3 text-sm text-error" role="alert">{error}</p>}
+      {error && <div className="p-3"><ErrorNote text={error} /></div>}
+      {!p && !error && <div role="status" className="space-y-3 p-5"><span className="sr-only">Loading…</span><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /></div>}
       <ul className="divide-y divide-line">
         {(p?.kinds ?? []).map((k) => {
           const on = !p!.muted.includes(k);
-          const { icon: Icon, tone } = ICON[k];
+          const { icon, tone } = ICON[k];
           return (
             <li key={k} className="flex items-start gap-3 px-5 py-3">
-              <Icon size={16} className={`mt-0.5 shrink-0 ${tone}`} aria-hidden />
+              <IconTile icon={icon} tone={tone} size="sm" className={on ? '' : 'opacity-50 saturate-0'} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-ink" id={`pref-${k}`}>{KIND_INFO[k].label}</p>
                 <p className="text-xs text-muted">{KIND_INFO[k].about}</p>
@@ -227,9 +241,9 @@ function Preferences({ client, onChange }: { client: ReturnType<typeof notificat
                 aria-checked={on}
                 aria-label={KIND_INFO[k].label}
                 onClick={() => toggle(k)}
-                className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-blue' : 'bg-line'}`}
+                className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-blue-fill' : 'bg-line'}`}
               >
-                <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-4.5' : 'left-0.5'}`} />
+                <span className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow-md transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.4,0.64,1)] ${on ? 'translate-x-5' : 'translate-x-0'}`} />
               </button>
             </li>
           );

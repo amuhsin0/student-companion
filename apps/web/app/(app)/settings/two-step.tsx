@@ -1,6 +1,7 @@
 'use client';
 
 import { Copy, Download, ShieldCheck, Smartphone } from 'lucide-react';
+import { IconTile } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { mfaApi, type MfaSetup, type MfaStatus } from '@/lib/mfa';
 import { messageOf } from '@/lib/planner';
@@ -47,9 +48,9 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
   );
 
   return (
-    <section id="two-step" className="scroll-mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+    <section id="two-step" className="scroll-mt-6 overflow-hidden card">
       <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <ShieldCheck size={17} className="mt-0.5 text-blue" aria-hidden />
+        <IconTile icon={ShieldCheck} tone="emerald" size="sm" />
         <div>
           <h2 className="font-semibold text-ink">Two-step sign-in</h2>
           <p className="mt-0.5 text-xs text-muted">

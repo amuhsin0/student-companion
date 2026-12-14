@@ -3,7 +3,9 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { refreshSession, signOut, type SessionUser } from '@/lib/auth';
+import { forgetMe } from '@/lib/me';
 import { MfaPrompt } from './mfa-prompt';
+import { Splash } from './splash';
 
 const AuthContext = createContext<{ user: SessionUser; signOut: () => Promise<void> } | null>(null);
 
@@ -34,11 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!user) {
-    return (
-      <div className="grid min-h-dvh place-items-center text-sm text-muted" role="status">
-        Loading…
-      </div>
-    );
+    return <Splash />;
   }
   return (
     <AuthContext.Provider
@@ -46,6 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         signOut: async () => {
           await signOut();
+          forgetMe();
           router.replace('/sign-in');
         },
       }}

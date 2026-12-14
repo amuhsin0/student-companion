@@ -1,6 +1,7 @@
 'use client';
 
 import { BellRing } from 'lucide-react';
+import { IconTile } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { messageOf } from '@/lib/planner';
 import { pushState, turnPushOff, turnPushOn, type PushState } from '@/lib/push';
@@ -37,9 +38,9 @@ export function PushCard() {
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+    <section className="overflow-hidden card">
       <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <BellRing size={17} className="mt-0.5 text-blue" aria-hidden />
+        <IconTile icon={BellRing} tone="blue" size="sm" />
         <div>
           <h2 className="font-semibold text-ink">Phone notifications</h2>
           <p className="mt-0.5 text-xs text-muted">For this phone or computer only. Turn it on on each device you use.</p>

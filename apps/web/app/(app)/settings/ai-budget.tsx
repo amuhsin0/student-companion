@@ -1,6 +1,7 @@
 'use client';
 
 import { Bot } from 'lucide-react';
+import { IconTile } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/auth';
 import { messageOf } from '@/lib/planner';
@@ -38,9 +39,9 @@ export function AiBudgetCard({ uni, name }: { uni: string; name: string }) {
   const pct = b?.monthlyTokens ? Math.min(100, Math.round((b.usedThisMonth / b.monthlyTokens) * 100)) : null;
 
   return (
-    <section id="ai-budget" className="overflow-hidden rounded-2xl border border-line bg-surface">
+    <section id="ai-budget" className="overflow-hidden card">
       <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <Bot size={17} className="mt-0.5 text-blue" aria-hidden />
+        <IconTile icon={Bot} tone="violet" size="sm" />
         <div>
           <h2 className="font-semibold text-ink">AI Tutor allowance · {name}</h2>
           <p className="mt-0.5 text-xs text-muted">How much the whole university may use the AI Tutor each month, in model tokens (roughly ¾ of a word each). When it runs out, students can’t ask until the 1st. Admins are told at 80% and 100%.</p>

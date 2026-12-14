@@ -1,8 +1,12 @@
 'use client';
 
-import { BookOpen, Check, CircleHelp, Layers, NotebookPen, Plus, RotateCcw, Trash2, TriangleAlert, Undo2, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '@/lib/auth';
+import {
+  BookOpen, Check, CircleHelp, Layers, NotebookPen, PencilLine, Play, Plus, RotateCcw, Search, Trash2, TriangleAlert, X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, cssVars, type Tone } from '@/components/ui';
+import { celebrate } from '@/lib/celebrate';
+import { currentUniversity } from '@/lib/me';
 import {
   libraryApi,
   type AttemptResult, type Card, type Grade, type LibraryApi, type LibrarySummary, type Mistake, type Note,
@@ -18,17 +22,20 @@ const TABS: { id: Tab; label: string; icon: typeof BookOpen }[] = [
   { id: 'mistakes', label: 'Mistakes', icon: TriangleAlert },
   { id: 'notes', label: 'Notes', icon: NotebookPen },
 ];
+const SUBTITLE = 'Your notes, flashcards, quizzes and mistakes. Cards due and open mistakes become review sessions in My Planner.';
+
+/** Shortens text for a question in a dialog. */
+const short = (s: string, n = 60) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function LibraryPage() {
   const [uni, setUni] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    api<{ memberships: { university: { id: string } }[] }>('/me')
-      .then((me) => setUni(me.memberships[0]?.university.id ?? null))
-      .catch(() => setUni(null));
+    currentUniversity().then(setUni);
   }, []);
 
-  if (uni === undefined) return <p className="text-sm text-muted" role="status">Loading your library…</p>;
-  if (uni === null) return <p className="text-sm text-muted">You are not a member of a university yet, so there is no library to show.</p>;
+  if (uni === undefined) return <><PageHeader icon={BookOpen} tone="indigo" title="Study Library" subtitle={SUBTITLE} /><LoadingBlock label="Loading your library…" rows={4} /></>;
+  if (uni === null) return <><PageHeader icon={BookOpen} tone="indigo" title="Study Library" subtitle={SUBTITLE} /><EmptyState title="No library yet" body="You are not a member of a university yet, so there is no library to show." /></>;
   return <Library uni={uni} />;
 }
 
@@ -39,6 +46,8 @@ interface Ctx {
   courseName: (id: string | null) => string | undefined;
   run: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
   busy: boolean;
+  /** Set while leaving would lose work (a half-done quiz, an unsaved note): the question to ask first. */
+  setGuard: (question: string | null) => void;
 }
 
 function Library({ uni }: { uni: string }) {
@@ -50,6 +59,10 @@ function Library({ uni }: { uni: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const guard = useRef<string | null>(null);
+  const setGuard = useCallback((q: string | null) => {
+    guard.current = q;
+  }, []);
 
   useEffect(() => {
     lib.summary().then(setSummary).catch((e) => setError(messageOf(e)));
@@ -57,6 +70,16 @@ function Library({ uni }: { uni: string }) {
   useEffect(() => {
     planner.courses().then(setCourses).catch(() => setCourses([]));
   }, [planner]);
+  // Closing or reloading the page asks first while there is work to lose.
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (!guard.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, []);
 
   const run = useCallback(async <T,>(fn: () => Promise<T>) => {
     setBusy(true);
@@ -73,63 +96,53 @@ function Library({ uni }: { uni: string }) {
     }
   }, []);
   const courseName = useCallback((id: string | null) => courses.find((c) => c.id === id)?.title, [courses]);
-  const ctx: Ctx = { lib, courses, courseName, run, busy };
+  const ctx: Ctx = { lib, courses, courseName, run, busy, setGuard };
 
   const count: Partial<Record<Tab, number>> = summary
     ? { review: summary.cardsDue, cards: summary.cards, quizzes: summary.quizzes, mistakes: summary.openMistakes, notes: summary.notes }
     : {};
+  const go = (t: Tab) => {
+    if (t === tab) return;
+    if (guard.current && !window.confirm(guard.current)) return;
+    guard.current = null;
+    setError(null);
+    setTab(t);
+  };
 
   return (
     <>
+      <PageHeader icon={BookOpen} tone="indigo" title="Study Library" subtitle={SUBTITLE} />
+
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Study Library</h1>
-        <p className="mt-1 text-sm text-muted">
-          Your notes, flashcards, quizzes and mistakes. Cards due and open mistakes become review sessions in My Planner.
-        </p>
+        <Segmented
+          label="Library sections"
+          tabs
+          value={tab}
+          onChange={go}
+          options={TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, count: count[t.id], alert: t.id === 'review' || t.id === 'mistakes' }))}
+        />
       </div>
 
-      <div role="tablist" aria-label="Library sections" className="mb-6 flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm ${tab === t.id ? 'border-blue bg-blue text-white' : 'border-line bg-surface text-ink hover:border-blue'}`}
-          >
-            <t.icon size={15} aria-hidden />
-            {t.label}
-            {count[t.id] ? (
-              <span className={`rounded-full px-1.5 text-xs ${tab === t.id ? 'bg-white/25' : t.id === 'review' || t.id === 'mistakes' ? 'bg-warning/15 text-warning' : 'bg-bg-subtle text-muted'}`}>
-                {count[t.id]}
-              </span>
-            ) : null}
-          </button>
-        ))}
+      {error && <div className="mb-4"><ErrorNote text={error} /></div>}
+
+      <div key={tab} role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label} className="fade-in">
+        {tab === 'review' && <Review ctx={ctx} tick={tick} onAdd={() => go('cards')} />}
+        {tab === 'cards' && <Cards ctx={ctx} tick={tick} />}
+        {tab === 'quizzes' && <Quizzes ctx={ctx} tick={tick} />}
+        {tab === 'mistakes' && <Mistakes ctx={ctx} tick={tick} />}
+        {tab === 'notes' && <Notes ctx={ctx} tick={tick} />}
       </div>
-
-      {error && (
-        <p className="mb-4 flex items-center gap-2 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-ink" role="alert">
-          <Undo2 size={15} className="text-error" aria-hidden /> {error}
-        </p>
-      )}
-
-      {tab === 'review' && <Review ctx={ctx} tick={tick} onAdd={() => setTab('cards')} />}
-      {tab === 'cards' && <Cards ctx={ctx} tick={tick} />}
-      {tab === 'quizzes' && <Quizzes ctx={ctx} tick={tick} />}
-      {tab === 'mistakes' && <Mistakes ctx={ctx} tick={tick} />}
-      {tab === 'notes' && <Notes ctx={ctx} tick={tick} />}
     </>
   );
 }
 
 // ---- Review: flashcards due today -----------------------------------------------------------
 
-const GRADE_BUTTONS: { grade: Grade; label: string; hint: string; cls: string }[] = [
-  { grade: 'again', label: 'Again', hint: 'Forgot: see it tomorrow', cls: 'border-error/40 text-error hover:bg-error/10' },
-  { grade: 'hard', label: 'Hard', hint: 'Remembered with effort', cls: 'border-warning/40 text-warning hover:bg-warning/10' },
-  { grade: 'good', label: 'Good', hint: 'Remembered', cls: 'border-blue/40 text-blue hover:bg-blue-pale' },
-  { grade: 'easy', label: 'Easy', hint: 'Knew it at once', cls: 'border-success/40 text-success hover:bg-success/10' },
+const GRADES: { grade: Grade; label: string; hint: string; cls: string }[] = [
+  { grade: 'again', label: 'Again', hint: 'Forgot: see it tomorrow', cls: 'border-error/30 bg-error/5 text-error hover:bg-error/10' },
+  { grade: 'hard', label: 'Hard', hint: 'Remembered with effort', cls: 'border-warning/30 bg-warning/5 text-warning hover:bg-warning/10' },
+  { grade: 'good', label: 'Good', hint: 'Remembered', cls: 'border-blue/30 bg-blue/5 text-blue hover:bg-blue/10' },
+  { grade: 'easy', label: 'Easy', hint: 'Knew it at once', cls: 'border-success/30 bg-success/5 text-success hover:bg-success/10' },
 ];
 
 function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => void }) {
@@ -137,29 +150,17 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(0);
   const [last, setLast] = useState<Card | null>(null);
+  const good = useRef<HTMLButtonElement>(null);
+  const cheered = useRef(false);
 
   useEffect(() => {
     // Load once per visit; reviews then work through the queue without reloading it.
     if (queue === null) ctx.lib.cards(true).then(setQueue).catch(() => setQueue([]));
   }, [ctx.lib, queue, tick]);
 
-  if (queue === null) return <p className="text-sm text-muted" role="status">Loading cards…</p>;
-  const card = queue[0];
-
-  if (!card) {
-    return (
-      <Panel>
-        <div className="px-6 py-12 text-center">
-          <Check size={28} className="mx-auto mb-3 text-success" aria-hidden />
-          <p className="font-medium text-ink">{done ? `All done: ${done} card${done > 1 ? 's' : ''} reviewed.` : 'No cards due today.'}</p>
-          <p className="mt-1 text-sm text-muted">{last ? `The last one comes back on ${dayLabel(last.dueDate)}.` : 'Add cards and they are due the same day.'}</p>
-          <button onClick={onAdd} className="btn-ghost mx-auto mt-4 inline-flex">Add flashcards</button>
-        </div>
-      </Panel>
-    );
-  }
-
+  const card = queue?.[0];
   const grade = async (g: Grade) => {
+    if (!card || ctx.busy) return;
     const next = await ctx.run(() => ctx.lib.review(card.id, g));
     if (!next) return;
     setLast(next);
@@ -167,30 +168,139 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
     setShown(false);
     setQueue((q) => (q ? q.slice(1) : q));
   };
+  const gradeRef = useRef(grade);
+  useEffect(() => {
+    gradeRef.current = grade;
+  });
 
+  // Keys: Space turns the card over, then 1 to 4 answer.
+  useEffect(() => {
+    if (!card) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const at = e.target as HTMLElement | null;
+      if (at?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (shown && ['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault();
+        void gradeRef.current(GRADES[Number(e.key) - 1].grade);
+      } else if (!shown && e.key === ' ' && !at?.closest('button, a')) {
+        e.preventDefault();
+        setShown(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [card, shown]);
+
+  useEffect(() => {
+    if (shown) good.current?.focus({ preventScroll: true });
+  }, [shown]);
+
+  useEffect(() => {
+    if (queue && queue.length === 0 && done > 0 && !cheered.current) {
+      cheered.current = true;
+      celebrate(undefined, { count: 44, power: 1.15 });
+    }
+  }, [queue, done]);
+
+  if (queue === null) return <div className="mx-auto max-w-2xl"><LoadingBlock label="Loading cards…" rows={3} /></div>;
+
+  if (!card) {
+    return done ? (
+      <div className="card pop-in mx-auto max-w-2xl overflow-hidden text-center">
+        <div className="brand-panel relative px-6 py-12">
+          <Star className="sparkle absolute left-10 top-8 size-4 text-gold" style={cssVars({ '--t': '2.8s' })} />
+          <Star className="sparkle absolute bottom-10 right-12 size-5 text-white/70" style={cssVars({ '--t': '3.4s', '--d': '-1.2s' })} />
+          <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+            <svg viewBox="0 0 16 16" className="size-8" aria-hidden>
+              <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="check-draw" />
+            </svg>
+          </span>
+          <p className="mt-4 text-xl font-bold">All done: {done} card{done > 1 ? 's' : ''} reviewed.</p>
+          {last && <p className="mt-1 text-sm text-white/75">The last one comes back on {dayLabel(last.dueDate)}.</p>}
+        </div>
+        <div className="p-4">
+          <button onClick={onAdd} className="btn-ghost"><Plus size={15} aria-hidden /> Add flashcards</button>
+        </div>
+      </div>
+    ) : (
+      <div className="mx-auto max-w-2xl">
+        <EmptyState
+          title="No cards due today"
+          body={last ? `The last one comes back on ${dayLabel(last.dueDate)}.` : 'Add cards and they are due the same day, so you can review them straight away.'}
+          action={<button onClick={onAdd} className="btn-primary"><Plus size={15} aria-hidden /> Add flashcards</button>}
+        />
+      </div>
+    );
+  }
+
+  const total = done + queue.length;
+  const label = ctx.courseName(card.courseId) ?? 'Flashcard';
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="mb-3 text-sm text-muted">{queue.length} left today{done ? ` · ${done} done` : ''}</p>
-      <Panel>
-        <div className="px-6 py-8">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{ctx.courseName(card.courseId) ?? 'Flashcard'}</p>
-          <p dir="auto" className="whitespace-pre-wrap text-lg font-medium text-ink">{card.front}</p>
-          {shown && <p dir="auto" className="mt-6 whitespace-pre-wrap border-t border-line pt-6 text-ink">{card.back}</p>}
+      <div className="mb-3 flex items-center gap-3 text-sm">
+        <span className="font-semibold text-ink">{queue.length} left today</span>
+        {done > 0 && <span className="text-muted">· {done} done</span>}
+        <div className="ml-auto h-2 w-32 overflow-hidden rounded-full bg-bg-subtle ring-1 ring-line" role="progressbar" aria-label="Cards reviewed" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <div className="h-full rounded-full bg-gradient-to-r from-[#a78bfa] to-[#6366f1] transition-[width] duration-500" style={{ width: `${(done / total) * 100}%` }} />
         </div>
-        <div className="border-t border-line px-6 py-4">
-          {!shown ? (
-            <button onClick={() => setShown(true)} className="btn-primary w-full" autoFocus>Show answer</button>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {GRADE_BUTTONS.map((b) => (
-                <button key={b.grade} disabled={ctx.busy} onClick={() => grade(b.grade)} title={b.hint} className={`rounded-lg border bg-surface px-3 py-2 text-sm font-medium ${b.cls}`}>
-                  {b.label}
-                </button>
-              ))}
-            </div>
-          )}
+      </div>
+
+      <div key={card.id} className="msg-in">
+        <div className={`flip ${shown ? 'is-flipped' : ''}`}>
+          <div className="flip-inner">
+            <Face hidden={shown} label={label}>
+              <p dir="auto" className="whitespace-pre-wrap text-xl font-semibold leading-snug text-ink sm:text-2xl">{card.front}</p>
+            </Face>
+            <Face back hidden={!shown} label={label}>
+              <p dir="auto" className="whitespace-pre-wrap text-sm text-muted">{card.front}</p>
+              <p dir="auto" className="mt-4 whitespace-pre-wrap text-lg font-medium leading-relaxed text-ink">{card.back}</p>
+            </Face>
+          </div>
         </div>
-      </Panel>
+      </div>
+
+      <div className="mt-4">
+        {!shown ? (
+          <button onClick={() => setShown(true)} className="btn-primary w-full py-3" autoFocus>
+            <RotateCcw size={16} aria-hidden /> Show answer
+          </button>
+        ) : (
+          <div className="fade-in grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="How well did you remember it?">
+            {GRADES.map((b, i) => (
+              <button
+                key={b.grade}
+                ref={b.grade === 'good' ? good : undefined}
+                disabled={ctx.busy}
+                onClick={() => grade(b.grade)}
+                className={`rounded-xl border-2 px-3 py-2.5 text-left transition-all active:scale-95 disabled:opacity-60 ${b.cls}`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{b.label}</span>
+                  <kbd aria-hidden className="hidden rounded-md border border-line bg-surface px-1.5 font-sans text-[10px] font-semibold text-muted sm:inline">{i + 1}</kbd>
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-snug opacity-80">{b.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 hidden text-center text-xs text-muted sm:block">Tip: press Space to turn the card over, then 1 to 4 to answer.</p>
+      </div>
+    </div>
+  );
+}
+
+/** One side of a flashcard. The side facing away is hidden from screen readers too. */
+function Face({ back = false, hidden, label, children }: { back?: boolean; hidden: boolean; label: string; children: React.ReactNode }) {
+  return (
+    <div aria-hidden={hidden} className={`card relative flex min-h-64 flex-col overflow-hidden p-6 sm:p-8 ${back ? 'flip-back' : ''}`}>
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${back ? 'tone-emerald' : 'tone-violet'}`} />
+      <span aria-hidden className={`pointer-events-none absolute -right-10 -top-10 size-40 rounded-full blur-2xl ${back ? 'bg-success/10' : 'bg-ai/10'}`} />
+      <div className="relative mb-4 flex items-center justify-between gap-2">
+        <span className="truncate text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>
+        <span className={`chip ${back ? 'bg-success/10 text-success' : 'bg-ai/10 text-ai'}`}>{back ? 'Answer' : 'Question'}</span>
+      </div>
+      <div className="relative flex flex-1 flex-col justify-center">{children}</div>
     </div>
   );
 }
@@ -198,33 +308,37 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
 // ---- Flashcards -----------------------------------------------------------------------------
 
 function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
-  const [cards, setCards] = useState<Card[]>([]);
+  const [cards, setCards] = useState<Card[] | null>(null);
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [labels, setLabels] = useState<{ courseId: string; topicId: string }>({ courseId: '', topicId: '' });
   const [bulk, setBulk] = useState('');
   const [mode, setMode] = useState<'one' | 'many'>('one');
   const [note, setNote] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     ctx.lib.cards().then(setCards).catch(() => setCards([]));
   }, [ctx.lib, tick]);
 
   const l = { courseId: labels.courseId || null, topicId: labels.topicId || null };
+  const q = query.trim().toLowerCase();
+  const shown = (cards ?? []).filter((c) => !q || (c.front + ' ' + c.back).toLowerCase().includes(q));
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[22rem_1fr]">
-      <Panel>
-        <div className="flex border-b border-line text-sm">
-          {(['one', 'many'] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={`flex-1 px-4 py-2.5 ${mode === m ? 'border-b-2 border-blue font-medium text-blue' : 'text-muted'}`}>
-              {m === 'one' ? 'One card' : 'Many at once'}
-            </button>
-          ))}
+      <Panel className="h-fit">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <IconTile icon={Plus} tone="violet" size="sm" />
+            <h2 className="font-semibold text-ink">Add flashcards</h2>
+          </div>
+          <Segmented size="sm" label="How many cards" value={mode} onChange={setMode} options={[{ id: 'one', label: 'One' }, { id: 'many', label: 'Many' }]} />
         </div>
         <form
           className="space-y-3 p-4"
           onSubmit={async (e) => {
             e.preventDefault();
+            setNote(null);
             if (mode === 'one') {
               if (await ctx.run(() => ctx.lib.addCard({ front, back, ...l }))) { setFront(''); setBack(''); setNote('Card added. It is due today.'); }
             } else {
@@ -248,30 +362,42 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
           <button disabled={ctx.busy || (mode === 'one' ? !front.trim() || !back.trim() : !bulk.trim())} className="btn-primary w-full">
             <Plus size={15} aria-hidden />{mode === 'one' ? 'Add card' : 'Add cards'}
           </button>
-          {note && <p className="text-xs text-success" role="status">{note}</p>}
+          {note && <p className="fade-in flex items-center gap-1.5 text-xs font-medium text-success" role="status"><Check size={14} aria-hidden /> {note}</p>}
         </form>
       </Panel>
 
       <Panel>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
           <h2 className="font-semibold text-ink">All cards</h2>
-          <span className="text-sm text-muted">{cards.length}</span>
+          <span className="chip bg-bg-subtle text-muted">{cards?.length ?? 0}</span>
+          {cards && cards.length > 5 && <SearchBox label="Search cards" value={query} onChange={setQuery} className="w-full sm:ml-auto sm:w-56" />}
         </div>
-        {cards.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-muted">No flashcards yet.</p>
+        {cards === null ? (
+          <LoadingLine label="Loading cards…" className="p-5" />
+        ) : shown.length === 0 ? (
+          <EmptyState
+            compact
+            title={cards.length ? 'No card matches' : 'No flashcards yet'}
+            body={cards.length ? 'Try other words.' : 'Write your first card. It is due today, so you can review it straight away.'}
+          />
         ) : (
           <ul className="divide-y divide-line">
-            {cards.map((c) => (
-              <li key={c.id} className="flex items-start gap-4 px-5 py-3">
+            {shown.map((c, i) => (
+              <li key={c.id} className="msg-in flex items-start gap-3 px-5 py-3 transition-colors hover:bg-bg-subtle/60" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
+                <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-ai/10 text-ai"><Layers size={15} /></span>
                 <div className="min-w-0 flex-1">
-                  <p dir="auto" className="text-sm font-medium text-ink">{c.front}</p>
+                  <p dir="auto" className="text-sm font-semibold text-ink">{c.front}</p>
                   <p dir="auto" className="mt-0.5 text-sm text-muted">{c.back}</p>
                   <p className="mt-1 text-xs text-muted">
                     {[ctx.courseName(c.courseId), c.due ? 'Due today' : `Next ${dayLabel(c.dueDate)}`, c.reps ? `${c.reps} in a row` : 'New', c.lapses ? `forgotten ${c.lapses}×` : ''].filter(Boolean).join(' · ')}
                   </p>
                 </div>
-                {c.due && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning">Due</span>}
-                <button aria-label={`Delete card "${c.front}"`} onClick={() => ctx.run(() => ctx.lib.removeCard(c.id))} className="text-muted hover:text-error">
+                {c.due && <span className="chip bg-gold-soft text-gold-ink">Due</span>}
+                <button
+                  aria-label={`Delete card "${c.front}"`}
+                  onClick={() => window.confirm(`Delete the card "${short(c.front)}"? This cannot be undone.`) && ctx.run(() => ctx.lib.removeCard(c.id))}
+                  className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
+                >
                   <Trash2 size={14} />
                 </button>
               </li>
@@ -286,7 +412,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 // ---- Quizzes --------------------------------------------------------------------------------
 
 function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
-  const [list, setList] = useState<QuizListItem[]>([]);
+  const [list, setList] = useState<QuizListItem[] | null>(null);
   const [mode, setMode] = useState<{ kind: 'list' } | { kind: 'new' } | { kind: 'take'; quiz: Quiz }>({ kind: 'list' });
 
   useEffect(() => {
@@ -297,32 +423,65 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   if (mode.kind === 'take') return <TakeQuiz ctx={ctx} quiz={mode.quiz} onClose={() => setMode({ kind: 'list' })} />;
 
   const topicName = (id: string | null) => ctx.courses.flatMap((c) => c.topics).find((t) => t.id === id)?.title;
+  const newQuiz = <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={15} aria-hidden />New quiz</button>;
   return (
     <Panel>
-      <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <h2 className="font-semibold text-ink">Your quizzes</h2>
-        <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={15} aria-hidden />New quiz</button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <div className="flex items-center gap-2.5">
+          <IconTile icon={CircleHelp} tone="blue" size="sm" />
+          <h2 className="font-semibold text-ink">Your quizzes</h2>
+        </div>
+        {list && list.length > 0 && newQuiz}
       </div>
-      {list.length === 0 ? (
-        <p className="px-5 py-10 text-center text-sm text-muted">No quizzes yet. Write one to test yourself; wrong answers go to your mistake notebook.</p>
+      {list === null ? (
+        <LoadingLine label="Loading quizzes…" className="p-5" />
+      ) : list.length === 0 ? (
+        <EmptyState compact title="No quizzes yet" body="Write one to test yourself. Wrong answers go to your mistake notebook." action={newQuiz} />
       ) : (
-        <ul className="divide-y divide-line">
-          {list.map((q) => (
-            <li key={q.id} className="flex items-center gap-4 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-ink">{q.title}</p>
-                <p className="mt-0.5 text-xs text-muted">
-                  {[ctx.courseName(q.courseId), topicName(q.topicId), `${q.questions} question${q.questions > 1 ? 's' : ''}`, q.last ? `last score ${q.last.score}/${q.last.total}` : 'not taken yet'].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-              <button disabled={ctx.busy} onClick={async () => { const quiz = await ctx.run(() => ctx.lib.quiz(q.id)); if (quiz) setMode({ kind: 'take', quiz }); }} className="btn-ghost">
-                Take
-              </button>
-              <button aria-label={`Delete quiz "${q.title}"`} onClick={() => ctx.run(() => ctx.lib.removeQuiz(q.id))} className="text-muted hover:text-error">
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
+        <ul className="grid gap-3 p-4 sm:grid-cols-2">
+          {list.map((q, i) => {
+            const pct = q.last && q.last.total ? Math.round((q.last.score / q.last.total) * 100) : null;
+            const tone: Tone = pct === null ? 'slate' : pct >= 80 ? 'emerald' : pct >= 50 ? 'amber' : 'rose';
+            return (
+              <li key={q.id} className="msg-in app-lift flex flex-col rounded-2xl border border-line bg-surface p-4 hover:border-blue/30 hover:shadow-md" style={{ animationDelay: `${i * 40}ms` }}>
+                <div className="flex items-start gap-3">
+                  <IconTile icon={CircleHelp} tone={tone} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-ink">{q.title}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {[ctx.courseName(q.courseId), topicName(q.topicId), `${q.questions} question${q.questions > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <button
+                    aria-label={`Delete quiz "${q.title}"`}
+                    onClick={() => window.confirm(`Delete the quiz "${short(q.title)}" and its past scores? This cannot be undone.`) && ctx.run(() => ctx.lib.removeQuiz(q.id))}
+                    className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <div className="mt-4 flex items-end gap-3">
+                  {q.last && pct !== null ? (
+                    <div className="flex-1">
+                      <div className="flex justify-between text-xs"><span className="text-muted">Last score</span><span className="font-semibold text-ink">{q.last.score}/{q.last.total}</span></div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-bg-subtle">
+                        <div className={`bar-reveal h-full rounded-full tone-${tone}`} style={{ width: `${Math.max(pct, 4)}%` }} />
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="flex-1 text-xs text-muted">Not taken yet</span>
+                  )}
+                  <button
+                    disabled={ctx.busy}
+                    onClick={async () => { const quiz = await ctx.run(() => ctx.lib.quiz(q.id)); if (quiz) setMode({ kind: 'take', quiz }); }}
+                    className="btn-ghost"
+                  >
+                    <Play size={14} aria-hidden /> {q.last ? 'Retake' : 'Take'}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>
@@ -337,6 +496,17 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
   const [qs, setQs] = useState<QuizQuestion[]>([blankQuestion()]);
   const set = (i: number, q: Partial<QuizQuestion>) => setQs((all) => all.map((x, j) => (j === i ? { ...x, ...q } : x)));
   const ready = title.trim() && qs.every((q) => q.prompt.trim() && q.choices.every((c) => c.trim()));
+  const started = !!(title.trim() || qs.some((q) => q.prompt.trim() || q.choices.some((c) => c.trim())));
+
+  useEffect(() => {
+    ctx.setGuard(started ? 'Leave this quiz without saving it?' : null);
+    return () => ctx.setGuard(null);
+  }, [started, ctx.setGuard]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cancel = () => {
+    if (started && !window.confirm('Leave this quiz without saving it?')) return;
+    onDone();
+  };
 
   return (
     <form
@@ -351,14 +521,18 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
             questions: qs.map((q) => ({ prompt: q.prompt.trim(), choices: q.choices.map((c) => c.trim()), answerIndex: q.answerIndex, explanation: q.explanation?.trim() || null })),
           }),
         );
-        if (ok) onDone();
+        if (ok) {
+          ctx.setGuard(null);
+          onDone();
+        }
       }}
     >
       <Panel>
         <div className="space-y-3 p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-ink">New quiz</h2>
-            <button type="button" onClick={onDone} aria-label="Cancel" className="text-muted hover:text-ink"><X size={18} /></button>
+          <div className="flex items-center gap-3">
+            <IconTile icon={PencilLine} tone="blue" size="sm" />
+            <h2 className="flex-1 font-semibold text-ink">New quiz</h2>
+            <button type="button" onClick={cancel} aria-label="Cancel" className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={18} /></button>
           </div>
           <input aria-label="Quiz title" placeholder="Title, e.g. Fourier series check" value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
@@ -367,12 +541,14 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
       </Panel>
 
       {qs.map((q, i) => (
-        <Panel key={i}>
+        <Panel key={i} className="msg-in">
           <div className="space-y-2 p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted">Question {i + 1}</span>
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                <span className="tone-navy grid size-6 place-items-center rounded-lg text-[11px] text-white">{i + 1}</span> Question {i + 1}
+              </span>
               {qs.length > 1 && (
-                <button type="button" aria-label={`Remove question ${i + 1}`} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="text-muted hover:text-error"><Trash2 size={14} /></button>
+                <button type="button" aria-label={`Remove question ${i + 1}`} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>
               )}
             </div>
             <textarea aria-label={`Question ${i + 1}`} placeholder="The question" value={q.prompt} onChange={(e) => set(i, { prompt: e.target.value })} rows={2} className="input w-full" />
@@ -380,15 +556,15 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
               <legend className="mb-1 text-xs text-muted">Choices: tick the right one</legend>
               {q.choices.map((c, k) => (
                 <div key={k} className="flex items-center gap-2">
-                  <input type="radio" name={`answer-${i}`} aria-label={`Choice ${k + 1} is right`} checked={q.answerIndex === k} onChange={() => set(i, { answerIndex: k })} />
-                  <input aria-label={`Choice ${k + 1}`} placeholder={`Choice ${k + 1}`} value={c} onChange={(e) => set(i, { choices: q.choices.map((x, j) => (j === k ? e.target.value : x)) })} className="input flex-1 py-1" />
+                  <input type="radio" name={`answer-${i}`} aria-label={`Choice ${k + 1} is right`} checked={q.answerIndex === k} onChange={() => set(i, { answerIndex: k })} className="size-4 shrink-0 accent-[var(--blue-fill)]" />
+                  <input aria-label={`Choice ${k + 1}`} placeholder={`Choice ${k + 1}`} value={c} onChange={(e) => set(i, { choices: q.choices.map((x, j) => (j === k ? e.target.value : x)) })} className={`input flex-1 py-1 ${q.answerIndex === k ? 'border-success/50' : ''}`} />
                   {q.choices.length > 2 && (
-                    <button type="button" aria-label={`Remove choice ${k + 1}`} onClick={() => set(i, { choices: q.choices.filter((_, j) => j !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })} className="text-muted hover:text-error"><X size={14} /></button>
+                    <button type="button" aria-label={`Remove choice ${k + 1}`} onClick={() => set(i, { choices: q.choices.filter((_, j) => j !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })} className="rounded-lg p-1 text-muted transition-colors hover:text-error"><X size={14} /></button>
                   )}
                 </div>
               ))}
               {q.choices.length < 8 && (
-                <button type="button" onClick={() => set(i, { choices: [...q.choices, ''] })} className="text-xs text-blue hover:underline">+ Add a choice</button>
+                <button type="button" onClick={() => set(i, { choices: [...q.choices, ''] })} className="text-xs font-medium text-blue hover:underline">+ Add a choice</button>
               )}
             </fieldset>
             <input aria-label={`Explanation for question ${i + 1}`} placeholder="Why it is right (optional, shown after answering)" value={q.explanation ?? ''} onChange={(e) => set(i, { explanation: e.target.value })} className="input w-full" />
@@ -397,8 +573,8 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
       ))}
 
       <div className="flex flex-wrap gap-2">
-        {qs.length < 50 && <button type="button" onClick={() => setQs((all) => [...all, blankQuestion()])} className="btn-ghost px-3 py-1.5 text-sm"><Plus size={15} aria-hidden />Add question</button>}
-        <button disabled={ctx.busy || !ready} className="btn-primary">Save quiz</button>
+        {qs.length < 50 && <button type="button" onClick={() => setQs((all) => [...all, blankQuestion()])} className="btn-ghost"><Plus size={15} aria-hidden />Add question</button>}
+        <button disabled={ctx.busy || !ready} className="btn-primary"><Check size={15} aria-hidden /> Save quiz</button>
       </div>
     </form>
   );
@@ -407,61 +583,128 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
 function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () => void }) {
   const [answers, setAnswers] = useState<number[]>(() => quiz.questions.map(() => -1));
   const [result, setResult] = useState<AttemptResult | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const answered = answers.filter((a) => a >= 0).length;
+  const inProgress = answered > 0 && !result;
+
+  useEffect(() => {
+    ctx.setGuard(inProgress ? 'Leave this quiz? Your answers so far will be lost.' : null);
+    return () => ctx.setGuard(null);
+  }, [inProgress, ctx.setGuard]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const check = async () => {
+    const r = await ctx.run(() => ctx.lib.attempt(quiz.id, answers));
+    if (!r) return;
+    setResult(r);
+    top.current?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+    if (r.score === r.total) celebrate(undefined, { count: 48, power: 1.2 });
+    else if (r.mastered) celebrate(undefined, { count: 24 });
+  };
+  const leave = () => {
+    if (inProgress && !window.confirm('Leave this quiz? Your answers so far will be lost.')) return;
+    ctx.setGuard(null);
+    onClose();
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-ink">{quiz.title}</h2>
-        <button onClick={onClose} className="btn-ghost">Back to quizzes</button>
+      <div ref={top} className="flex scroll-mt-24 flex-wrap items-center gap-3">
+        <IconTile icon={CircleHelp} tone="blue" size="sm" />
+        <h2 className="min-w-0 flex-1 text-lg font-bold text-ink">{quiz.title}</h2>
+        <button onClick={leave} className="btn-ghost">Back to quizzes</button>
       </div>
 
-      {result && (
-        <div className={`rounded-xl border px-5 py-4 ${result.score === result.total ? 'border-success/40 bg-success/10' : 'border-line bg-surface'}`} role="status">
-          <p className="font-semibold text-ink">You scored {result.score} of {result.total}.</p>
-          <p className="mt-1 text-sm text-muted">
-            {[
-              result.mastered ? 'Topic marked mastered in My Planner.' : '',
-              result.newMistakes ? `${result.newMistakes} wrong answer${result.newMistakes > 1 ? 's' : ''} added to your mistake notebook.` : '',
-              result.putRight ? `${result.putRight} earlier mistake${result.putRight > 1 ? 's' : ''} put right.` : '',
-            ].filter(Boolean).join(' ') || 'Nothing new for your mistake notebook.'}
-          </p>
-          <button onClick={() => { setResult(null); setAnswers(quiz.questions.map(() => -1)); }} className="btn-ghost mt-3">Try again</button>
+      {result ? (
+        <QuizResult result={result} onRetry={() => { setResult(null); setAnswers(quiz.questions.map(() => -1)); }} />
+      ) : (
+        <div className="flex items-center gap-3 text-xs text-muted">
+          <span>{answered} of {quiz.questions.length} answered</span>
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-subtle ring-1 ring-line">
+            <div className="tone-blue h-full rounded-full transition-[width] duration-300" style={{ width: `${(answered / Math.max(1, quiz.questions.length)) * 100}%` }} />
+          </div>
         </div>
       )}
 
       {quiz.questions.map((q, i) => {
         const r = result?.results[i];
         return (
-          <Panel key={q.id ?? i}>
-            <fieldset className="p-5">
-              <legend className="mb-3 font-medium text-ink"><span className="mr-2 text-muted">{i + 1}.</span>{q.prompt}</legend>
-              <div className="space-y-2">
-                {q.choices.map((c, k) => {
-                  const picked = answers[i] === k;
-                  const tone = r ? (k === r.answerIndex ? 'border-success bg-success/10' : picked ? 'border-error bg-error/10' : 'border-line') : picked ? 'border-blue bg-blue-pale' : 'border-line hover:border-blue';
-                  return (
-                    <label key={k} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${tone}`}>
-                      <input type="radio" name={`q-${i}`} checked={picked} disabled={!!result} onChange={() => setAnswers((a) => a.map((x, j) => (j === i ? k : x)))} />
-                      {c}
-                    </label>
-                  );
-                })}
-              </div>
-              {r && !r.correct && r.explanation && <p className="mt-3 text-sm text-muted">{r.explanation}</p>}
-            </fieldset>
+          <Panel key={q.id ?? i} className="msg-in" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
+            <div className="p-5">
+              <fieldset>
+                <legend className="mb-3 w-full">
+                  <span className="flex items-start gap-3 font-semibold text-ink">
+                    <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${r ? (r.correct ? 'bg-success-fill text-white' : 'bg-error-fill text-white') : answers[i] >= 0 ? 'tone-navy text-white' : 'bg-bg-subtle text-muted'}`}>
+                      {r ? (r.correct ? <Check size={14} /> : <X size={14} />) : i + 1}
+                    </span>
+                    <span dir="auto" className="pt-0.5">{q.prompt}</span>
+                    {r && <span className="sr-only">{r.correct ? '(you got it right)' : '(you got it wrong)'}</span>}
+                  </span>
+                </legend>
+                <div className="space-y-2">
+                  {q.choices.map((c, k) => {
+                    const picked = answers[i] === k;
+                    const right = !!r && k === r.answerIndex;
+                    const wrong = !!r && picked && !right;
+                    const tone = right
+                      ? 'border-success bg-success/10'
+                      : wrong
+                        ? 'shake border-error bg-error/10'
+                        : r
+                          ? 'border-line opacity-70'
+                          : picked
+                            ? 'border-blue bg-blue-pale shadow-[0_0_0_3px_rgb(37_99_235/0.12)]'
+                            : 'border-line hover:border-blue/50 hover:bg-bg-subtle';
+                    return (
+                      <label key={k} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm text-ink transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${r ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'} ${tone}`}>
+                        <input type="radio" name={`q-${i}`} checked={picked} disabled={!!result} onChange={() => setAnswers((a) => a.map((x, j) => (j === i ? k : x)))} className="sr-only" />
+                        <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-lg text-xs font-bold transition-colors ${right ? 'bg-success-fill text-white' : wrong ? 'bg-error-fill text-white' : picked ? 'tone-navy text-white' : 'bg-bg-subtle text-muted'}`}>
+                          {right ? <Check size={13} /> : wrong ? <X size={13} /> : String.fromCharCode(65 + k)}
+                        </span>
+                        <span dir="auto" className="flex-1">{c}</span>
+                        {right && <span className="sr-only">(right answer)</span>}
+                        {wrong && <span className="sr-only">(your answer, wrong)</span>}
+                      </label>
+                    );
+                  })}
+                </div>
+                {r && !r.correct && r.explanation && (
+                  <p className="fade-in mt-3 rounded-xl bg-bg-subtle px-3 py-2 text-sm text-muted"><b className="text-ink">Why: </b>{r.explanation}</p>
+                )}
+              </fieldset>
+            </div>
           </Panel>
         );
       })}
 
       {!result && (
-        <button
-          disabled={ctx.busy}
-          onClick={async () => { const r = await ctx.run(() => ctx.lib.attempt(quiz.id, answers)); if (r) setResult(r); }}
-          className="btn-primary w-full"
-        >
-          Check answers{answers.includes(-1) ? ` (${answers.filter((a) => a < 0).length} unanswered)` : ''}
+        <button disabled={ctx.busy} onClick={check} className="btn-primary w-full py-3">
+          <Check size={16} aria-hidden /> Check answers{answers.includes(-1) ? ` (${answers.filter((a) => a < 0).length} unanswered)` : ''}
         </button>
       )}
+    </div>
+  );
+}
+
+function QuizResult({ result, onRetry }: { result: AttemptResult; onRetry: () => void }) {
+  const share = result.total ? result.score / result.total : 0;
+  const pct = Math.round(share * 100);
+  const strong = pct >= 80;
+  const head = result.score === result.total ? 'Full marks!' : strong ? 'Great work.' : pct >= 50 ? 'Good effort.' : 'Keep going.';
+  const more = [
+    result.mastered ? 'Topic marked mastered in My Planner.' : '',
+    result.newMistakes ? `${result.newMistakes} wrong answer${result.newMistakes > 1 ? 's' : ''} added to your mistake notebook.` : '',
+    result.putRight ? `${result.putRight} earlier mistake${result.putRight > 1 ? 's' : ''} put right.` : '',
+  ].filter(Boolean).join(' ') || 'Nothing new for your mistake notebook.';
+  return (
+    <div role="status" className="card pop-in flex flex-wrap items-center gap-5 p-5">
+      <ProgressRing value={share} size={96} stroke={9} track="var(--bg-subtle)" from={strong ? '#4ade80' : '#93c5fd'} to={strong ? '#16a34a' : '#2563eb'} label={`${pct}% correct`}>
+        <span className="text-lg font-bold text-ink">{result.score}/{result.total}</span>
+      </ProgressRing>
+      <div className="min-w-0 flex-1">
+        <p className="text-lg font-bold text-ink">{head} You scored {result.score} of {result.total}.</p>
+        <p className="mt-1 text-sm text-muted">{more}</p>
+        <button onClick={onRetry} className="btn-ghost mt-3"><RotateCcw size={14} aria-hidden /> Try again</button>
+      </div>
     </div>
   );
 }
@@ -470,7 +713,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
 
 function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const [resolved, setResolved] = useState(false);
-  const [list, setList] = useState<Mistake[]>([]);
+  const [list, setList] = useState<Mistake[] | null>(null);
   const [form, setForm] = useState({ question: '', wrongAnswer: '', rightAnswer: '', note: '' });
   const [labels, setLabels] = useState({ courseId: '', topicId: '' });
 
@@ -480,7 +723,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[22rem_1fr]">
-      <Panel>
+      <Panel className="h-fit">
         <form
           className="space-y-3 p-4"
           onSubmit={async (e) => {
@@ -491,45 +734,79 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
             if (ok) setForm({ question: '', wrongAnswer: '', rightAnswer: '', note: '' });
           }}
         >
-          <h2 className="font-semibold text-ink">Log a mistake</h2>
+          <div className="flex items-center gap-2.5">
+            <IconTile icon={TriangleAlert} tone="rose" size="sm" />
+            <h2 className="font-semibold text-ink">Log a mistake</h2>
+          </div>
           <textarea aria-label="Question" placeholder="The question you got wrong" value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} rows={2} className="input w-full" />
           <input aria-label="Your answer" placeholder="What you answered (optional)" value={form.wrongAnswer} onChange={(e) => setForm({ ...form, wrongAnswer: e.target.value })} className="input w-full" />
           <input aria-label="Right answer" placeholder="The right answer" value={form.rightAnswer} onChange={(e) => setForm({ ...form, rightAnswer: e.target.value })} className="input w-full" />
           <input aria-label="Note" placeholder="Why, in your words (optional)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="input w-full" />
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
-          <button disabled={ctx.busy || !form.question.trim() || !form.rightAnswer.trim()} className="btn-primary w-full">Add to notebook</button>
+          <button disabled={ctx.busy || !form.question.trim() || !form.rightAnswer.trim()} className="btn-primary w-full"><Plus size={15} aria-hidden /> Add to notebook</button>
           <p className="text-xs text-muted">Wrong quiz answers are added for you.</p>
         </form>
       </Panel>
 
       <Panel>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h2 className="font-semibold text-ink">Mistake notebook</h2>
-          <div className="flex gap-1 text-sm" role="group" aria-label="Show">
-            {[false, true].map((r) => (
-              <button key={String(r)} onClick={() => setResolved(r)} aria-pressed={resolved === r} className={`rounded-full px-3 py-1 ${resolved === r ? 'bg-blue-pale text-blue' : 'text-muted'}`}>
-                {r ? 'Put right' : 'Open'}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            size="sm"
+            label="Show"
+            value={resolved ? 'right' : 'open'}
+            onChange={(v) => { setList(null); setResolved(v === 'right'); }}
+            options={[{ id: 'open', label: 'Open' }, { id: 'right', label: 'Put right' }]}
+          />
         </div>
-        {list.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-muted">{resolved ? 'Nothing put right yet.' : 'No open mistakes. Nice.'}</p>
+        {list === null ? (
+          <LoadingLine label="Loading mistakes…" className="p-5" />
+        ) : list.length === 0 ? (
+          <EmptyState
+            compact
+            title={resolved ? 'Nothing put right yet' : 'No open mistakes. Nice.'}
+            body={resolved ? 'Mistakes you mark as “Got it now” are kept here.' : 'Log one when an answer catches you out, and it comes back in your review sessions.'}
+          />
         ) : (
           <ul className="divide-y divide-line">
-            {list.map((m) => (
-              <li key={m.id} className="flex items-start gap-4 px-5 py-4">
+            {list.map((m, i) => (
+              <li key={m.id} className="msg-in flex flex-wrap items-start gap-3 px-5 py-4 sm:flex-nowrap" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
                 <div className="min-w-0 flex-1">
-                  <p dir="auto" className="text-sm font-medium text-ink">{m.question}</p>
-                  {m.wrongAnswer && <p className="mt-1 text-sm text-error"><span className="text-muted">You said: </span>{m.wrongAnswer}</p>}
-                  <p className="mt-0.5 text-sm text-success"><span className="text-muted">Right: </span>{m.rightAnswer}</p>
-                  {m.note && <p className="mt-1 text-sm text-muted">{m.note}</p>}
-                  <p className="mt-1 text-xs text-muted">{[ctx.courseName(m.courseId), m.source === 'quiz_question' ? 'From a quiz' : 'Added by you', dayLabel(m.createdAt.slice(0, 10))].filter(Boolean).join(' · ')}</p>
+                  <p dir="auto" className="text-sm font-semibold text-ink">{m.question}</p>
+                  <div className="mt-2 grid gap-1.5 text-sm">
+                    {m.wrongAnswer && (
+                      <p className="flex items-start gap-2 rounded-lg bg-error/5 px-2.5 py-1.5">
+                        <X size={14} className="mt-0.5 shrink-0 text-error" aria-hidden />
+                        <span><span className="text-muted">You said: </span><span dir="auto" className="text-ink">{m.wrongAnswer}</span></span>
+                      </p>
+                    )}
+                    <p className="flex items-start gap-2 rounded-lg bg-success/5 px-2.5 py-1.5">
+                      <Check size={14} className="mt-0.5 shrink-0 text-success" aria-hidden />
+                      <span><span className="text-muted">Right: </span><span dir="auto" className="font-medium text-ink">{m.rightAnswer}</span></span>
+                    </p>
+                  </div>
+                  {m.note && <p dir="auto" className="mt-2 text-sm italic text-muted">“{m.note}”</p>}
+                  <p className="mt-2 text-xs text-muted">{[ctx.courseName(m.courseId), m.source === 'quiz_question' ? 'From a quiz' : 'Added by you', dayLabel(m.createdAt.slice(0, 10))].filter(Boolean).join(' · ')}</p>
                 </div>
-                <button disabled={ctx.busy} onClick={() => ctx.run(() => ctx.lib.updateMistake(m.id, { resolved: !m.resolved }))} className="btn-ghost shrink-0">
-                  {m.resolved ? 'Reopen' : 'Got it now'}
-                </button>
-                <button aria-label="Delete mistake" onClick={() => ctx.run(() => ctx.lib.removeMistake(m.id))} className="text-muted hover:text-error"><Trash2 size={14} /></button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    disabled={ctx.busy}
+                    onClick={(e) => {
+                      if (!m.resolved) celebrate(e.currentTarget, { count: 16, power: 0.7 });
+                      void ctx.run(() => ctx.lib.updateMistake(m.id, { resolved: !m.resolved }));
+                    }}
+                    className={m.resolved ? 'btn-ghost' : 'btn-primary'}
+                  >
+                    {m.resolved ? <><RotateCcw size={14} aria-hidden /> Reopen</> : <><Check size={14} aria-hidden /> Got it now</>}
+                  </button>
+                  <button
+                    aria-label="Delete mistake"
+                    onClick={() => window.confirm('Delete this mistake from your notebook? This cannot be undone.') && ctx.run(() => ctx.lib.removeMistake(m.id))}
+                    className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -541,8 +818,10 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
 // ---- Notes ----------------------------------------------------------------------------------
 
+const DISCARD = 'You have unsaved changes in this note. Discard them?';
+
 function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
-  const [list, setList] = useState<NoteListItem[]>([]);
+  const [list, setList] = useState<NoteListItem[] | null>(null);
   const [open, setOpen] = useState<Note | 'new' | null>(null);
   const [draft, setDraft] = useState({ title: '', body: '', courseId: '' });
   const [query, setQuery] = useState('');
@@ -551,64 +830,117 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
     ctx.lib.notes().then(setList).catch(() => setList([]));
   }, [ctx.lib, tick]);
 
+  const dirty = open === null
+    ? false
+    : open === 'new'
+      ? !!(draft.title.trim() || draft.body.trim())
+      : draft.title !== open.title || draft.body !== open.body || draft.courseId !== (open.courseId ?? '');
+
+  useEffect(() => {
+    ctx.setGuard(dirty ? DISCARD : null);
+    return () => ctx.setGuard(null);
+  }, [dirty, ctx.setGuard]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const edit = (n: Note | 'new') => {
     setOpen(n);
     setDraft(n === 'new' ? { title: '', body: '', courseId: '' } : { title: n.title, body: n.body, courseId: n.courseId ?? '' });
   };
-  const shown = list.filter((n) => !query || (n.title + ' ' + n.excerpt).toLowerCase().includes(query.toLowerCase()));
+  const mayLeave = () => !dirty || window.confirm(DISCARD);
+  const q = query.trim().toLowerCase();
+  const shown = (list ?? []).filter((n) => !q || (n.title + ' ' + n.excerpt).toLowerCase().includes(q));
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[20rem_1fr]">
-      <Panel>
+      <Panel className="h-fit">
         <div className="space-y-2 border-b border-line p-3">
-          <button onClick={() => edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />New note</button>
-          <input aria-label="Search notes" placeholder="Search notes" value={query} onChange={(e) => setQuery(e.target.value)} className="input w-full" />
+          <button onClick={() => mayLeave() && edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />New note</button>
+          <SearchBox label="Search notes" value={query} onChange={setQuery} />
         </div>
-        {shown.length === 0 ? (
+        {list === null ? (
+          <LoadingLine label="Loading notes…" className="p-4" />
+        ) : shown.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted">{list.length ? 'No note matches.' : 'No notes yet.'}</p>
         ) : (
-          <ul className="divide-y divide-line">
-            {shown.map((n) => (
-              <li key={n.id}>
-                <button
-                  onClick={async () => { const full = await ctx.run(() => ctx.lib.note(n.id)); if (full) edit(full); }}
-                  className={`w-full px-4 py-3 text-left hover:bg-bg-subtle ${open !== 'new' && open?.id === n.id ? 'bg-blue-pale' : ''}`}
-                >
-                  <p className="truncate text-sm font-medium text-ink">{n.title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-muted">{n.excerpt || 'Empty note'}</p>
-                  <p className="mt-1 text-[11px] text-muted">{[ctx.courseName(n.courseId), dayLabel(n.updatedAt.slice(0, 10))].filter(Boolean).join(' · ')}</p>
-                </button>
-              </li>
-            ))}
+          <ul className="max-h-[34rem] space-y-1 overflow-y-auto p-2">
+            {shown.map((n) => {
+              const on = open !== null && open !== 'new' && open.id === n.id;
+              return (
+                <li key={n.id}>
+                  <button
+                    aria-current={on ? 'true' : undefined}
+                    onClick={async () => {
+                      if (on || !mayLeave()) return;
+                      const full = await ctx.run(() => ctx.lib.note(n.id));
+                      if (full) edit(full);
+                    }}
+                    className={`relative w-full rounded-xl px-3 py-2.5 text-left transition-colors ${on ? 'bg-blue-pale' : 'hover:bg-bg-subtle'}`}
+                  >
+                    {on && <span aria-hidden className="tone-navy absolute inset-y-2 left-0 w-1 rounded-full" />}
+                    <p className="truncate text-sm font-semibold text-ink">{n.title}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted">{n.excerpt || 'Empty note'}</p>
+                    <p className="mt-1 text-[11px] text-muted">{[ctx.courseName(n.courseId), dayLabel(n.updatedAt.slice(0, 10))].filter(Boolean).join(' · ')}</p>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Panel>
 
       <Panel>
         {open === null ? (
-          <p className="px-6 py-16 text-center text-sm text-muted">Pick a note, or start a new one.</p>
+          <EmptyState
+            compact
+            title="Pick a note, or start a new one"
+            body="Write up lectures in your own words. Link a note to a course to find it faster."
+            action={<button onClick={() => edit('new')} className="btn-primary"><Plus size={15} aria-hidden /> New note</button>}
+          />
         ) : (
           <form
-            className="flex h-full flex-col gap-3 p-5"
+            key={open === 'new' ? 'new' : open.id}
+            className="fade-in flex h-full flex-col gap-3 p-5"
+            onKeyDown={(e) => {
+              // Ctrl+S (or Cmd+S) saves, as in other editors.
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                e.currentTarget.requestSubmit();
+              }
+            }}
             onSubmit={async (e) => {
               e.preventDefault();
+              if (!draft.title.trim()) return;
               const body = { title: draft.title.trim(), body: draft.body, courseId: draft.courseId || null };
               const saved = await ctx.run(() => (open === 'new' ? ctx.lib.addNote(body) : ctx.lib.updateNote(open.id, body)));
-              if (saved) setOpen(saved);
+              if (saved) edit(saved);
             }}
           >
-            <input aria-label="Note title" placeholder="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="input w-full text-base font-medium" />
+            <input aria-label="Note title" placeholder="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="input w-full text-base font-semibold" />
             <select aria-label="Course" value={draft.courseId} onChange={(e) => setDraft({ ...draft, courseId: e.target.value })} className="input w-full">
               <option value="">No course</option>
               {ctx.courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
             <textarea aria-label="Note" dir="auto" placeholder="Write your notes…" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={16} className="input min-h-72 w-full flex-1 leading-relaxed" />
-            <div className="flex items-center gap-2">
-              <button disabled={ctx.busy || !draft.title.trim()} className="btn-primary">Save</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button disabled={ctx.busy || !draft.title.trim()} className="btn-primary"><Check size={15} aria-hidden /> Save</button>
               {open !== 'new' && (
-                <button type="button" onClick={async () => { if (await ctx.run(() => ctx.lib.removeNote(open.id))) setOpen(null); }} className="btn-ghost text-error">Delete</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!window.confirm(`Delete the note "${short(open.title)}"? This cannot be undone.`)) return;
+                    if (await ctx.run(() => ctx.lib.removeNote(open.id))) setOpen(null);
+                  }}
+                  className="btn-ghost text-error"
+                >
+                  <Trash2 size={14} aria-hidden /> Delete
+                </button>
               )}
-              {open !== 'new' && <span className="ml-auto text-xs text-muted">Saved {new Date(open.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>}
+              <span className="ml-auto text-xs text-muted" role="status">
+                {dirty ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-gold-ink"><span aria-hidden className="pulse-dot size-1.5 rounded-full bg-gold" /> Unsaved changes</span>
+                ) : open !== 'new' ? (
+                  `Saved ${new Date(open.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`
+                ) : null}
+              </span>
             </div>
           </form>
         )}
@@ -619,8 +951,17 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
 // ---- Bits -----------------------------------------------------------------------------------
 
-function Panel({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-hidden rounded-2xl border border-line bg-surface">{children}</div>;
+function Panel({ children, className = '', style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
+  return <div className={`card overflow-hidden ${className}`} style={style}>{children}</div>;
+}
+
+function SearchBox({ label, value, onChange, className = '' }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
+  return (
+    <div className={`relative ${className}`}>
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+      <input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="input w-full pl-9" />
+    </div>
+  );
 }
 
 function LabelPicker({ courses, value, onChange }: { courses: Course[]; value: { courseId: string; topicId: string }; onChange: (v: { courseId: string; topicId: string }) => void }) {

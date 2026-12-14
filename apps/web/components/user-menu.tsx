@@ -3,18 +3,21 @@
 import { LogOut } from 'lucide-react';
 import { useAuth } from './auth-provider';
 
+/** Who is signed in, at the foot of the sidebar, with a way to sign out. */
 export function UserMenu() {
   const { user, signOut } = useAuth();
+  const name = user.displayName ?? user.email;
   return (
-    <div className="mt-auto flex items-center gap-3 border-t border-line px-2 pt-4">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-soft text-xs font-semibold text-navy">
-        {(user.displayName ?? user.email).slice(0, 1).toUpperCase()}
+    <div className="flex items-center gap-3 card p-2.5 shadow-sm">
+      <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-fill to-[#38bdf8] text-sm font-bold text-white ring-2 ring-surface">
+        {name.slice(0, 1).toUpperCase()}
+        <span aria-hidden className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-ink">{user.displayName ?? user.email}</p>
+        <p className="truncate text-sm font-semibold text-ink">{name}</p>
         <p className="truncate text-xs text-muted">{user.email}</p>
       </div>
-      <button onClick={() => void signOut()} className="rounded-lg p-2 text-muted hover:bg-bg-subtle hover:text-ink" aria-label="Sign out">
+      <button onClick={() => void signOut()} className="rounded-lg p-2 text-muted transition-colors hover:bg-error/10 hover:text-error" aria-label="Sign out" title="Sign out">
         <LogOut size={16} aria-hidden />
       </button>
     </div>

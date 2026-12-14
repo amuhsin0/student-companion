@@ -3,6 +3,7 @@
 // Calls to the API's /notifications routes, and the unread count shown beside the bell.
 import { useEffect, useState } from 'react';
 import { api } from './auth';
+import { currentUniversity } from './me';
 
 export type NotificationKind = 'announcement' | 'course_change' | 'enrolled' | 'deadline' | 'at_risk' | 'ai_budget';
 export interface AppNotification {
@@ -45,38 +46,66 @@ export function notificationsApi(universityId: string) {
 export const UNREAD_EVENT = 'sc:notifications-changed';
 export const announceUnreadChange = () => window.dispatchEvent(new Event(UNREAD_EVENT));
 
-let uniPromise: Promise<string | null> | null = null;
-/** The current university's id (the first membership), fetched once per page load. */
-export function currentUniversity() {
-  uniPromise ??= api<{ memberships: { university: { id: string } }[] }>('/me')
-    .then((m) => m.memberships[0]?.university.id ?? null)
-    .catch(() => {
-      uniPromise = null;
-      return null;
-    });
-  return uniPromise;
+export { currentUniversity };
+
+/**
+ * The unread count beside the bell: loaded on open, every minute, when the tab comes back into view and after changes.
+ * One shared poller serves every bell on screen (the sidebar and the phone's top bar), so the count is fetched once.
+ */
+let unread = 0;
+const listeners = new Set<(n: number) => void>();
+let inFlight: Promise<void> | null = null;
+let again = false;
+let stopPolling: (() => void) | null = null;
+
+function loadUnread(): Promise<void> {
+  if (inFlight) {
+    again = true;
+    return inFlight;
+  }
+  inFlight = (async () => {
+    const uni = await currentUniversity();
+    if (!uni) return;
+    const r = await notificationsApi(uni).count().catch(() => null);
+    if (r) {
+      unread = r.unread;
+      listeners.forEach((f) => f(unread));
+    }
+  })().finally(() => {
+    inFlight = null;
+    if (again) {
+      again = false;
+      void loadUnread();
+    }
+  });
+  return inFlight;
 }
 
-/** The unread count: on load, every minute, when the tab comes back into view, and after changes. */
+function startPolling() {
+  if (stopPolling) return;
+  void loadUnread();
+  const timer = window.setInterval(loadUnread, 60_000);
+  const onVisible = () => document.visibilityState === 'visible' && void loadUnread();
+  const onChange = () => void loadUnread();
+  window.addEventListener(UNREAD_EVENT, onChange);
+  document.addEventListener('visibilitychange', onVisible);
+  stopPolling = () => {
+    window.clearInterval(timer);
+    window.removeEventListener(UNREAD_EVENT, onChange);
+    document.removeEventListener('visibilitychange', onVisible);
+    stopPolling = null;
+  };
+}
+
 export function useUnread() {
-  const [n, setN] = useState(0);
+  const [n, setN] = useState(unread);
   useEffect(() => {
-    let live = true;
-    const load = async () => {
-      const uni = await currentUniversity();
-      if (!uni || !live) return;
-      notificationsApi(uni).count().then((r) => live && setN(r.unread)).catch(() => {});
-    };
-    void load();
-    const timer = window.setInterval(load, 60_000);
-    const onVisible = () => document.visibilityState === 'visible' && load();
-    window.addEventListener(UNREAD_EVENT, load);
-    document.addEventListener('visibilitychange', onVisible);
+    listeners.add(setN);
+    setN(unread);
+    startPolling();
     return () => {
-      live = false;
-      window.clearInterval(timer);
-      window.removeEventListener(UNREAD_EVENT, load);
-      document.removeEventListener('visibilitychange', onVisible);
+      listeners.delete(setN);
+      if (!listeners.size) stopPolling?.();
     };
   }, []);
   return n;
