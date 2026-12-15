@@ -7,7 +7,8 @@
 // With companion-release.keystore and BUBBLEWRAP_KEYSTORE_PASSWORD + BUBBLEWRAP_KEY_PASSWORD set, it makes the signed
 // APK and the .aab for Google Play. See README › Android app.
 import { execSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,21 +45,68 @@ Object.assign(twa, {
 writeFileSync(join(work, 'twa-manifest.json'), JSON.stringify(twa, null, 2));
 
 const run = (cmd, env = {}) => execSync(cmd, { cwd: work, stdio: 'inherit', env: { ...process.env, ...env } });
+
+// Bubblewrap's Android project uses Gradle 8.11, which runs only on Java 17 to 23, and Android Studio now comes with
+// Java 25. So find a Java in that range: JAVA_HOME, Bubblewrap's jdkPath, Android Studio's own, or one that Gradle or
+// Android Studio downloaded (~/.gradle/jdks, ~/.jdks). On macOS a JDK keeps its files in Contents/Home.
+const win = process.platform === 'win32';
+const readJson = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return {};
+  }
+};
+const folders = (dir) => (existsSync(dir) ? readdirSync(dir).map((name) => join(dir, name)) : []);
+const javaVersion = (home) => {
+  const release = join(home, 'release');
+  const match = existsSync(release) && readFileSync(release, 'utf8').match(/JAVA_VERSION="(\d+)/);
+  return match ? Number(match[1]) : 0;
+};
+const fitsGradle = (home) => javaVersion(home) >= 17 && javaVersion(home) <= 23;
+const withMacHome = (home) => [home, join(home, 'Contents', 'Home')];
+const bubblewrap = readJson(join(homedir(), '.bubblewrap', 'config.json'));
+const javaHome = [
+  process.env.JAVA_HOME,
+  bubblewrap.jdkPath,
+  win ? 'C:\\Program Files\\Android\\Android Studio\\jbr' : '/Applications/Android Studio.app/Contents/jbr',
+  ...folders(join(homedir(), '.gradle', 'jdks')),
+  ...folders(join(homedir(), '.jdks')),
+]
+  .filter(Boolean)
+  .flatMap(withMacHome)
+  .find(fitsGradle);
+const tooNew = 'Gradle 8.11, which this Android project uses, runs only on Java 17 to 23 (Android Studio now comes with Java 25).';
+
+const signed = existsSync(twa.signingKey.path) && process.env.BUBBLEWRAP_KEYSTORE_PASSWORD && process.env.BUBBLEWRAP_KEY_PASSWORD;
+// The signed build goes through Bubblewrap, which runs Gradle with its own jdkPath setting.
+if (signed && !(bubblewrap.jdkPath && withMacHome(bubblewrap.jdkPath).some(fitsGradle))) {
+  const example = javaHome ? `, such as ${javaHome.replace(/[\\/]Contents[\\/]Home$/, '')}` : ' (for example Eclipse Temurin 21)';
+  console.error(`${tooNew} Set jdkPath in ~/.bubblewrap/config.json to a JDK 21${example}.`);
+  process.exit(1);
+}
+if (!signed && !javaHome) {
+  console.error(`${tooNew} Install a JDK 21, for example Eclipse Temurin 21, and set JAVA_HOME to it.`);
+  process.exit(1);
+}
+
 console.log(`Making the Android project for ${origin} …`);
 run('npx bubblewrap update --skipVersionUpgrade');
 
 const out = join(here, 'out');
 mkdirSync(out, { recursive: true });
-const signed = existsSync(twa.signingKey.path) && process.env.BUBBLEWRAP_KEYSTORE_PASSWORD && process.env.BUBBLEWRAP_KEY_PASSWORD;
 if (signed) {
   run('npx bubblewrap build --skipPwaValidation');
   copyFileSync(join(work, 'app-release-signed.apk'), join(out, 'companion.apk'));
   copyFileSync(join(work, 'app-release-bundle.aab'), join(out, 'companion.aab'));
   console.log('\nDone: android/out/companion.apk (to install) and android/out/companion.aab (for Google Play).');
 } else {
-  // Android Studio's own Java, unless JAVA_HOME says otherwise.
-  const studioJava = process.platform === 'win32' ? 'C:\\Program Files\\Android\\Android Studio\\jbr' : '/Applications/Android Studio.app/Contents/jbr/Contents/Home';
-  run(process.platform === 'win32' ? 'gradlew.bat assembleDebug' : './gradlew assembleDebug', { JAVA_HOME: process.env.JAVA_HOME || studioJava });
+  // Gradle runs here without Bubblewrap, so it is also told where the Android SDK is: ANDROID_HOME, Bubblewrap's
+  // androidSdkPath, or Android Studio's.
+  const sdk = process.env.ANDROID_HOME || bubblewrap.androidSdkPath || (win ? join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk') : join(homedir(), 'Library', 'Android', 'sdk'));
+  console.log(`Building with Java ${javaVersion(javaHome)} from ${javaHome} …`);
+  // ".\" so it also runs where Windows is set (NoDefaultCurrentDirectoryInExePath) not to start programs from the current folder by name.
+  run(win ? '.\\gradlew.bat assembleDebug' : './gradlew assembleDebug', { JAVA_HOME: javaHome, ANDROID_HOME: sdk });
   copyFileSync(join(work, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'), join(out, 'companion-debug.apk'));
   console.log('\nDone: android/out/companion-debug.apk. Copy it to your phone and open it to install (allow installs from this source when asked).');
 }

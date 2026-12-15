@@ -278,12 +278,12 @@ Pieces:
 
 ### Build it (after the website is online)
 
-1. Once, in `android/`: `npm install`. Bubblewrap uses the Java and Android SDK that come with Android Studio, as set in `~/.bubblewrap/config.json` (`jdkPath` = Android Studio's `jbr` folder, `androidSdkPath` = `%LOCALAPPDATA%AndroidSdk`). The first run may ask you to accept the Android SDK licences.
+1. Once, in `android/`: `npm install`. Bubblewrap uses the Java and Android SDK set in `~/.bubblewrap/config.json` (`jdkPath`, and `androidSdkPath` = `%LOCALAPPDATA%\Android\Sdk`). Its Gradle 8.11 runs only on Java 17 to 23, while Android Studio now comes with Java 25, so for the signed build below `jdkPath` must be a JDK 21: for example the one Gradle downloads into `%USERPROFILE%\.gradle\jdks`, or Eclipse Temurin 21. The debug build in step 2 runs Gradle itself and finds such a Java on its own (`JAVA_HOME`, `jdkPath`, Android Studio's, or one in `.gradle\jdks` or `.jdks`), with `ANDROID_HOME` or Android Studio's SDK. The first run may ask you to accept the Android SDK licences.
 2. `npm run build -- --url https://<your-site>.vercel.app`
 3. Copy `android/out/companion-debug.apk` to your phone and open it to install it (allow installs from that source when asked).
 
 It opens with a thin address bar until the website vouches for the app:
-4. Get the SHA-256 fingerprint of the key that signed it. For the debug build: `keytool -list -v -keystore %USERPROFILE%.androiddebug.keystore -alias androiddebugkey -storepass android` (`keytool` is in Android Studio's `jbrin`; `android` is the standard debug-key password, not a secret).
+4. Get the SHA-256 fingerprint of the key that signed it. For the debug build: `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android` (`keytool` is in Android Studio's `jbr\bin`; `android` is the standard debug-key password, not a secret).
 5. On Vercel, set `ANDROID_CERT_SHA256` to it (several, comma separated), and `ANDROID_PACKAGE` if you changed the package name, then redeploy. `/.well-known/assetlinks.json` then lists the app and the address bar goes away.
 
 ### Google Play
