@@ -1,4 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
+import pg from 'pg';
 import { PrismaClient } from './generated/prisma/client';
 
 export * from './generated/prisma/client';
@@ -15,8 +16,27 @@ export interface DbContext {
   platformOwner?: boolean;
 }
 
+/**
+ * A pg connection that runs one query at a time. Inside a transaction every query goes to the
+ * same connection, and Prisma sends the queries for an include's relations all at once. pg queues
+ * them today but has deprecated that queue (it goes in pg 9), so they wait their turn here instead.
+ */
+class OneQueryAtATime extends pg.Client {
+  #last: Promise<unknown> = Promise.resolve();
+
+  override query(config: any, values?: any, callback?: any): any {
+    // Callbacks and streams keep pg's own handling: Prisma uses neither on a shared connection.
+    if (typeof values === 'function' || typeof callback === 'function' || typeof config?.submit === 'function') {
+      return super.query(config, values, callback);
+    }
+    const result = this.#last.then(() => super.query(config, values));
+    this.#last = result.catch(() => {});
+    return result;
+  }
+}
+
 export function createClient(connectionString: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, Client: OneQueryAtATime }) });
 }
 
 /**
