@@ -95,6 +95,8 @@ model User {
   totp                UserTotp?
   email               String                   @unique
   displayName         String?                  @map("display_name")
+  /// The app language they chose: en, ar, ckb (Kurdish Sorani) or kmr (Kurdish Badini). NULL means English.
+  locale              String?
   isPlatformOwner     Boolean                  @default(false) @map("is_platform_owner")
   createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)

@@ -16,12 +16,12 @@ import { AuditService } from '../common/audit.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { notifyEnrolled, notifyStudents } from '../notifications/notify.js';
+import { dayText, notices } from '../notifications/phrases.js';
 
 const notFound = () => new NotFoundException('Course not found');
 const toYmd = (d: Date) => d.toISOString().slice(0, 10);
 const fromYmd = (s: string) => new Date(`${s}T00:00:00Z`);
 type MyRole = 'admin' | 'lecturer' | 'student';
-const dayText = (d: Date, time?: string | null) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + (time ? ` at ${time}` : '');
 
 /**
  * Official courses. Everyone sees the courses they are enrolled on; lecturers edit the ones
@@ -160,7 +160,7 @@ export class CoursesService {
         data: { universityId: ctx().universityId!, courseId, title: body.title, type: body.type, date: fromYmd(body.date), time: body.time ?? null, weightPercent: body.weightPercent ?? null, topicIds: body.topicIds },
       });
       const c = await this.codeOf(tx, courseId);
-      await notifyStudents(tx, ctx().universityId!, courseId, { kind: 'course_change', title: `New ${a.type} in ${c}: ${a.title}`, body: dayText(a.date, a.time) });
+      await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newAssessment(a.type, c, a.title), body: dayText(lang, a.date, a.time) }));
       return assessmentDto(a);
     });
   }
@@ -181,11 +181,11 @@ export class CoursesService {
       });
       if (a.date.getTime() !== before.date.getTime() || (a.time ?? null) !== (before.time ?? null)) {
         const c = await this.codeOf(tx, courseId);
-        await notifyStudents(tx, ctx().universityId!, courseId, {
+        await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({
           kind: 'course_change',
-          title: `${c} ${a.title} has moved`,
-          body: `Now ${dayText(a.date, a.time)} (was ${dayText(before.date, before.time)})`,
-        });
+          title: notices(lang).moved(c, a.title),
+          body: notices(lang).movedBody(dayText(lang, a.date, a.time), dayText(lang, before.date, before.time)),
+        }));
       }
       return assessmentDto(a);
     });
@@ -230,11 +230,11 @@ export class CoursesService {
       const add = emails.filter((e) => byEmail.has(e) && !existing.has(byEmail.get(e)!));
       if (add.length) {
         await tx.enrollment.createMany({ data: add.map((e) => ({ universityId: ctx().universityId!, courseId, userId: byEmail.get(e)!, role: body.role })) });
-        await notifyEnrolled(tx, ctx().universityId!, courseId, add.map((e) => byEmail.get(e)!), {
+        await notifyEnrolled(tx, ctx().universityId!, courseId, add.map((e) => byEmail.get(e)!), (lang) => ({
           kind: 'enrolled',
-          title: `You are enrolled on ${course.code} · ${course.title}`,
-          body: body.role === 'LECTURER' ? 'You can now edit its topics, exams and timetable.' : 'Its classes and exams are now in your planner.',
-        });
+          title: notices(lang).enrolled(course.code, course.title),
+          body: body.role === 'LECTURER' ? notices(lang).enrolledLecturer : notices(lang).enrolledStudent,
+        }));
         await this.audit.record(tx, { action: 'course.enroll', targetType: 'course', targetId: courseId, after: { role: body.role, emails: add } });
       }
       return {

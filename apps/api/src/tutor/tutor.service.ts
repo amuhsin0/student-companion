@@ -1,8 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
+import type { Lang } from '@sc/planner';
 import type { TutorAsk, TutorMode } from '@sc/schemas';
 import { AiProvider, notSetUp, type AiTurn } from '../ai/ai.provider.js';
 import { DbService } from '../common/db.service.js';
+import { langOf } from '../common/lang.js';
 import { ctx } from '../common/request-context.js';
 import { visibleCourse } from '../courses/courses.service.js';
 import { searchPassages, type Hit } from '../documents/documents.service.js';
@@ -21,6 +23,15 @@ type Prepared = {
   hits: Hit[];
   mode: TutorMode;
   enforced: boolean;
+  /** The app language the student chose. */
+  lang: Lang;
+};
+
+/** The app language, for the model: which language to answer in when the question does not make it clear. */
+const LANGUAGE_NAMES: Record<Exclude<Lang, 'en'>, string> = {
+  ar: 'Arabic',
+  ckb: 'Kurdish Sorani (Central Kurdish, written in Arabic script)',
+  kmr: 'Kurdish Badini (the Kurmanji Kurdish spoken in Duhok, written in Arabic script). Use Badini words and grammar, not Sorani',
 };
 
 /** Passages given to the model per question. */
@@ -39,7 +50,7 @@ const MODE_RULES: Record<TutorMode, string> = {
     'Hints only: guide the student towards the answer with questions and hints, one step at a time. Do not give the final answer or a full worked solution, even if asked.',
 };
 
-export function systemPrompt(mode: TutorMode, hasSources: boolean) {
+export function systemPrompt(mode: TutorMode, hasSources: boolean, lang: Lang = 'en') {
   return [
     'You are the AI Tutor in a university study app. You help one student understand their course.',
     MODE_RULES[mode],
@@ -49,6 +60,11 @@ export function systemPrompt(mode: TutorMode, hasSources: boolean) {
       : 'No course materials matched this question.',
     'If the sources do not cover the question, say so plainly ("Your course materials don\'t cover this") and then you may answer from general knowledge, starting that part with "General knowledge:".',
     'Answer in the language the student writes in. Use Markdown for lists and LaTeX between $ signs for maths. Quote at most a sentence or two from any source.',
+    ...(lang === 'en'
+      ? []
+      : [
+          `The student uses the app in ${LANGUAGE_NAMES[lang]}. When their question does not show which language to use (a formula, a single word, a pasted passage), answer in that language. Write the two fixed phrases above in the language of your answer too. Keep technical terms, symbols and formulas as they appear in the course materials.`,
+        ]),
   ].join('\n');
 }
 
@@ -149,7 +165,8 @@ export class TutorService {
       const hits = await searchPassages(tx, `${body.question} ${body.question.length < 60 ? lastQuestion : ''}`, { courseIds: searchable, aiOnly: true, limit: SOURCES });
       // A course set to hints only keeps its own conversations to hints, and so does any answer that draws on it.
       const enforced = (courseId && hintsOnly.has(courseId)) || hits.some((h) => hintsOnly.has(h.courseId));
-      return { body, thread, courseId, history, hits, mode: enforced ? 'hints' : body.mode, enforced: !!enforced && body.mode !== 'hints' };
+      const lang = await langOf(tx, me().userId);
+      return { body, thread, courseId, history, hits, mode: enforced ? 'hints' : body.mode, enforced: !!enforced && body.mode !== 'hints', lang };
     });
   }
 
@@ -160,7 +177,7 @@ export class TutorService {
       ...prep.history.map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('model' as const), text: m.content })),
       { role: 'user', text: sourcesBlock(prep.hits, body.question) },
     ];
-    const req = { system: systemPrompt(prep.mode, prep.hits.length > 0), turns };
+    const req = { system: systemPrompt(prep.mode, prep.hits.length > 0, prep.lang), turns };
     const result = onDelta ? await this.ai.stream(req, onDelta) : await this.ai.generate(req);
     const { text, citations } = checkCitations(result.text, prep.hits);
 

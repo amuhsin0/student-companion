@@ -2,16 +2,12 @@
 
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '@/components/i18n-provider';
 import { IconTile } from '@/components/ui';
-import { dayLabel, WEEKDAYS, type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
+import { type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
 
 type Tab = 'courses' | 'deadlines' | 'timetable' | 'hours';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'courses', label: 'Courses' },
-  { id: 'deadlines', label: 'Deadlines' },
-  { id: 'timetable', label: 'Classes' },
-  { id: 'hours', label: 'Hours' },
-];
+const TABS: Tab[] = ['courses', 'deadlines', 'timetable', 'hours'];
 const TYPES = ['final', 'midterm', 'quiz', 'lab', 'assignment', 'project', 'report'];
 const STATUS_NEXT = { new: 'studied', studied: 'mastered', mastered: 'new' } as const;
 const STATUS_STYLE = { new: 'bg-bg-subtle text-muted', studied: 'bg-blue-pale text-blue', mastered: 'bg-success/15 text-success' };
@@ -28,26 +24,28 @@ interface Props {
 
 /** Everything the planner plans from. Each change rebuilds the plan. */
 export function SetupPanel(props: Props) {
+  const { t } = useI18n();
+  const u = t.setup;
   const [tab, setTab] = useState<Tab>(props.courses.length ? 'deadlines' : 'courses');
   return (
-    <aside className="h-fit card overflow-hidden" aria-label="What the plan is built from">
+    <aside className="h-fit card overflow-hidden" aria-label={u.aria}>
       <div className="flex items-center gap-3 px-4 pb-2 pt-4">
         <IconTile icon={SlidersHorizontal} tone="slate" size="sm" />
         <div>
-          <h2 className="text-sm font-semibold text-ink">Plan settings</h2>
-          <p className="text-xs text-muted">Each change rebuilds your plan.</p>
+          <h2 className="text-sm font-semibold text-ink">{u.title}</h2>
+          <p className="text-xs text-muted">{u.sub}</p>
         </div>
       </div>
       <div role="tablist" className="flex overflow-x-auto border-b border-line px-2 text-sm">
-        {TABS.map((t) => (
+        {TABS.map((id) => (
           <button
-            key={t.id}
+            key={id}
             role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px shrink-0 border-b-2 px-2.5 py-2.5 font-semibold transition-colors ${tab === t.id ? 'border-blue text-blue' : 'border-transparent text-muted hover:text-ink'}`}
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px shrink-0 border-b-2 px-2.5 py-2.5 font-semibold transition-colors ${tab === id ? 'border-blue text-blue' : 'border-transparent text-muted hover:text-ink'}`}
           >
-            {t.label}
+            {u.tabs[id]}
           </button>
         ))}
       </div>
@@ -62,6 +60,8 @@ export function SetupPanel(props: Props) {
 }
 
 function Courses({ client, courses, busy, act }: Props) {
+  const { t, fill } = useI18n();
+  const u = t.setup;
   const [title, setTitle] = useState('');
   const [difficulty, setDifficulty] = useState(3);
   return (
@@ -75,41 +75,43 @@ function Courses({ client, courses, busy, act }: Props) {
           setTitle('');
         }}
       >
-        <input aria-label="Course name" placeholder="Course, e.g. Electronic Circuits" value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
+        <input aria-label={u.courseName} placeholder={u.coursePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
         <div className="flex gap-2">
-          <select aria-label="Difficulty" value={difficulty} onChange={(e) => setDifficulty(Number(e.target.value))} className="input flex-1">
-            {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>Difficulty {d}{d === 1 ? ' (easy)' : d === 5 ? ' (hard)' : ''}</option>)}
+          <select aria-label={u.difficulty} value={difficulty} onChange={(e) => setDifficulty(Number(e.target.value))} className="input flex-1">
+            {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>{fill(d === 1 ? u.difficultyEasy : d === 5 ? u.difficultyHard : u.difficultyN, { n: d })}</option>)}
           </select>
-          <button disabled={busy || !title.trim()} className="btn-primary">Add</button>
+          <button disabled={busy || !title.trim()} className="btn-primary">{t.common.add}</button>
         </div>
       </form>
       {courses.map((c) => <CourseCard key={c.id} c={c} client={client} busy={busy} act={act} />)}
-      {courses.length > 0 && <p className="text-xs text-muted">Tap a topic to mark it studied, then mastered. Weak topics are planned first.</p>}
+      {courses.length > 0 && <p className="text-xs text-muted">{u.tapTopic}</p>}
     </div>
   );
 }
 
 function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; busy: boolean; act: Props['act'] }) {
+  const { t, fill, plural, parts } = useI18n();
+  const u = t.setup;
   const [topic, setTopic] = useState('');
   return (
     <div className="rounded-xl border border-line p-3 transition-colors hover:border-blue/30">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-semibold text-ink">{c.title}</p>
-          <p className="text-xs text-muted">{c.official ? 'Official course · ' : ''}Difficulty {c.difficulty} · {c.topics.length} topics</p>
+          <p className="font-semibold text-ink"><bdi>{c.title}</bdi></p>
+          <p className="text-xs text-muted">{parts([c.official ? u.officialCourse : '', fill(u.difficultyN, { n: c.difficulty }), plural(u.topics, c.topics.length)])}</p>
         </div>
-        {c.official ? <OfficialBadge /> : <button aria-label={`Delete ${c.title}`} onClick={() => confirm(`Delete ${c.title}, its topics and its deadlines?`) && act(() => client.removeCourse(c.id))} className="text-muted hover:text-error"><X size={15} /></button>}
+        {c.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: c.title })} onClick={() => confirm(fill(u.deleteCourseConfirm, { title: c.title })) && act(() => client.removeCourse(c.id))} className="text-muted hover:text-error"><X size={15} /></button>}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {c.topics.map((t) => (
+        {c.topics.map((tp) => (
           <button
-            key={t.id}
+            key={tp.id}
             disabled={busy}
-            title={`${t.status}: tap to change`}
-            onClick={() => act(() => client.updateTopic(t.id, STATUS_NEXT[t.status]))}
-            className={`rounded-full px-2 py-0.5 text-xs font-medium transition-transform active:scale-95 ${STATUS_STYLE[t.status]}`}
+            title={fill(u.topicTitle, { status: u.status[tp.status] })}
+            onClick={() => act(() => client.updateTopic(tp.id, STATUS_NEXT[tp.status]))}
+            className={`rounded-full px-2 py-0.5 text-xs font-medium transition-transform active:scale-95 ${STATUS_STYLE[tp.status]}`}
           >
-            {t.title}
+            {tp.title}
           </button>
         ))}
       </div>
@@ -122,14 +124,16 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
           setTopic('');
         }}
       >
-        <input aria-label={`New topic in ${c.title}`} placeholder="Add a topic" value={topic} onChange={(e) => setTopic(e.target.value)} className="input flex-1 py-1 text-xs" />
-        <button aria-label="Add topic" disabled={busy || !topic.trim()} className="btn-ghost"><Plus size={14} /></button>
+        <input aria-label={fill(u.newTopicAria, { title: c.title })} placeholder={u.addTopic} value={topic} onChange={(e) => setTopic(e.target.value)} className="input flex-1 py-1 text-xs" />
+        <button aria-label={u.addTopicAria} disabled={busy || !topic.trim()} className="btn-ghost"><Plus size={14} /></button>
       </form>}
     </div>
   );
 }
 
 function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
+  const { t, fill, day, parts } = useI18n();
+  const u = t.setup;
   // Deadlines are added to your own courses; official ones get theirs from My Courses.
   const own = courses.filter((c) => !c.official);
   const [courseId, setCourseId] = useState(own[0]?.id ?? '');
@@ -140,7 +144,7 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
   const course = own.find((c) => c.id === courseId) ?? own[0];
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [weight, setWeight] = useState('');
-  if (!courses.length) return <p className="text-muted">Add a course first.</p>;
+  if (!courses.length) return <p className="text-muted">{u.addCourseFirst}</p>;
   const upcoming = assessments.filter((a) => a.date >= plan.today);
   return (
     <div className="space-y-4">
@@ -155,60 +159,69 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
           setWeight('');
         }}
       >
-        <select aria-label="Course" value={course?.id} onChange={(e) => { setCourseId(e.target.value); setTopicIds([]); }} className="input w-full">
+        <select aria-label={u.course} value={course?.id} onChange={(e) => { setCourseId(e.target.value); setTopicIds([]); }} className="input w-full">
           {courses.filter((c) => !c.official).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
         </select>
-        <input aria-label="Title" placeholder="e.g. Circuits midterm" value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
+        <input aria-label={u.titleLabel} placeholder={u.titlePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
         <div className="grid grid-cols-[1fr_7rem] gap-2">
-          <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)} className="input min-w-0 capitalize">
-            {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          <select aria-label={u.type} value={type} onChange={(e) => setType(e.target.value)} className="input min-w-0">
+            {TYPES.map((ty) => <option key={ty} value={ty}>{t.planner.types[ty] ?? ty}</option>)}
           </select>
-          <input aria-label="Share of the grade, percent" type="number" min={0} max={100} placeholder="% of grade" value={weight} onChange={(e) => setWeight(e.target.value)} className="input min-w-0" />
+          <input aria-label={u.weightAria} type="number" min={0} max={100} placeholder={u.weightPlaceholder} value={weight} onChange={(e) => setWeight(e.target.value)} className="input min-w-0" />
         </div>
         <div className="grid grid-cols-[1fr_7rem] gap-2">
-          <input aria-label="Date" type="date" value={date} min={plan.today} onChange={(e) => setDate(e.target.value)} className="input min-w-0" />
-          <input aria-label="Start or deadline time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="input min-w-0" />
+          <input aria-label={u.date} type="date" value={date} min={plan.today} onChange={(e) => setDate(e.target.value)} className="input min-w-0" />
+          <input aria-label={u.time} type="time" value={time} onChange={(e) => setTime(e.target.value)} className="input min-w-0" />
         </div>
         {course && course.topics.length > 0 && (
           <fieldset>
-            <legend className="mb-1 text-xs text-muted">Topics it covers</legend>
+            <legend className="mb-1 text-xs text-muted">{u.covers}</legend>
             <div className="flex flex-wrap gap-1.5">
-              {course.topics.map((t) => {
-                const on = topicIds.includes(t.id);
+              {course.topics.map((tp) => {
+                const on = topicIds.includes(tp.id);
                 return (
                   <button
                     type="button"
-                    key={t.id}
+                    key={tp.id}
                     aria-pressed={on}
-                    onClick={() => setTopicIds(on ? topicIds.filter((x) => x !== t.id) : [...topicIds, t.id])}
+                    onClick={() => setTopicIds(on ? topicIds.filter((x) => x !== tp.id) : [...topicIds, tp.id])}
                     className={`rounded-full border px-2 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}
                   >
-                    {t.title}
+                    {tp.title}
                   </button>
                 );
               })}
             </div>
           </fieldset>
         )}
-        <button disabled={busy || !title.trim() || !date} className="btn-primary w-full">Add deadline</button>
+        <button disabled={busy || !title.trim() || !date} className="btn-primary w-full">{u.addDeadline}</button>
       </form>
       <ul className="space-y-2">
         {upcoming.map((a) => (
           <li key={a.id} className="flex items-start justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <div>
-              <p className="font-medium text-ink">{a.title}</p>
-              <p className="text-xs text-muted"><span className="capitalize">{a.type}</span>{a.weightPercent != null ? ` (${a.weightPercent}%)` : ''} · {dayLabel(a.date)}{a.time ? ` · ${a.time}` : ''} · {courses.find((c) => c.id === a.courseId)?.title}</p>
+              <p className="font-medium text-ink"><bdi>{a.title}</bdi></p>
+              <p className="text-xs text-muted">
+                {parts([
+                  a.weightPercent != null ? `${t.planner.types[a.type] ?? a.type} (${a.weightPercent}%)` : t.planner.types[a.type] ?? a.type,
+                  day(a.date),
+                  a.time ?? '',
+                  courses.find((c) => c.id === a.courseId)?.title ?? '',
+                ])}
+              </p>
             </div>
-            {a.official ? <OfficialBadge /> : <button aria-label={`Delete ${a.title}`} onClick={() => act(() => client.removeAssessment(a.id))} className="text-muted hover:text-error"><X size={15} /></button>}
+            {a.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: a.title })} onClick={() => act(() => client.removeAssessment(a.id))} className="text-muted hover:text-error"><X size={15} /></button>}
           </li>
         ))}
-        {!upcoming.length && <p className="text-muted">No upcoming exams or deadlines.</p>}
+        {!upcoming.length && <p className="text-muted">{u.noUpcoming}</p>}
       </ul>
     </div>
   );
 }
 
 function Timetable({ client, fixed, busy, act }: Props) {
+  const { t, fill, names } = useI18n();
+  const u = t.setup;
   const [title, setTitle] = useState('');
   const [day, setDay] = useState(1);
   const [start, setStart] = useState('09:00');
@@ -226,35 +239,37 @@ function Timetable({ client, fixed, busy, act }: Props) {
           setTitle('');
         }}
       >
-        <input aria-label="Class name" placeholder="Weekly class, e.g. Circuits lab" value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
+        <input aria-label={u.className} placeholder={u.classPlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
         <div className="grid grid-cols-[1fr_6rem_6rem] gap-2">
-          <select aria-label="Day" value={day} onChange={(e) => setDay(Number(e.target.value))} className="input min-w-0">
-            {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{WEEKDAYS[d]}</option>)}
+          <select aria-label={u.day} value={day} onChange={(e) => setDay(Number(e.target.value))} className="input min-w-0">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{names.days[d]}</option>)}
           </select>
-          <input aria-label="Starts" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="input min-w-0 px-2" />
-          <input aria-label="Ends" type="time" value={end} onChange={(e) => setEnd(e.target.value)} className="input min-w-0 px-2" />
+          <input aria-label={u.starts} type="time" value={start} onChange={(e) => setStart(e.target.value)} className="input min-w-0 px-2" />
+          <input aria-label={u.ends} type="time" value={end} onChange={(e) => setEnd(e.target.value)} className="input min-w-0 px-2" />
         </div>
-        <label className="flex items-center justify-between gap-2 text-xs text-muted">Travel each way (min)
-          <select aria-label="Travel each way" value={travel} onChange={(e) => setTravel(Number(e.target.value))} className="input w-24 py-1">
+        <label className="flex items-center justify-between gap-2 text-xs text-muted">{u.travel}
+          <select aria-label={u.travelAria} value={travel} onChange={(e) => setTravel(Number(e.target.value))} className="input w-24 py-1">
             {[0, 10, 15, 20, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </label>
-        <button disabled={busy || !title.trim() || start >= end} className="btn-primary w-full">Add class</button>
+        <button disabled={busy || !title.trim() || start >= end} className="btn-primary w-full">{u.addClass}</button>
       </form>
       <ul className="space-y-2">
         {weekly.map((f) => (
           <li key={f.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
-            <span><b className="font-medium text-ink">{WEEKDAYS[f.weekday!]}</b> <span className="font-mono text-xs text-muted">{f.start}–{f.end}</span> {f.title}{f.travelMinutes ? <span className="text-xs text-muted"> · +{f.travelMinutes} min travel</span> : null}</span>
-            {f.official ? <OfficialBadge /> : <button aria-label={`Delete ${f.title}`} onClick={() => act(() => client.removeFixedEvent(f.id))} className="text-muted hover:text-error"><X size={15} /></button>}
+            <span><b className="font-medium text-ink">{names.daysShort[f.weekday!]}</b> <span className="font-mono text-xs text-muted">{f.start}–{f.end}</span> {f.title}{f.travelMinutes ? <span className="text-xs text-muted">{t.common.dot}{fill(u.travelLine, { n: f.travelMinutes })}</span> : null}</span>
+            {f.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: f.title })} onClick={() => act(() => client.removeFixedEvent(f.id))} className="text-muted hover:text-error"><X size={15} /></button>}
           </li>
         ))}
-        {!weekly.length && <p className="text-muted">No classes yet. Sessions are never planned over a class.</p>}
+        {!weekly.length && <p className="text-muted">{u.noClasses}</p>}
       </ul>
     </div>
   );
 }
 
 function Hours({ client, plan, busy, act }: Props) {
+  const { t, fill, names } = useI18n();
+  const u = t.setup;
   const s = plan.settings;
   const [f, setF] = useState(s);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
@@ -267,51 +282,52 @@ function Hours({ client, plan, busy, act }: Props) {
       }}
     >
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-muted">From<input type="time" value={f.startTime} onChange={(e) => set('startTime', e.target.value)} className="input mt-1 w-full" /></label>
-        <label className="text-xs text-muted">Until<input type="time" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} className="input mt-1 w-full" /></label>
-        <label className="text-xs text-muted">Most per day (min)<input type="number" min={30} max={720} step={10} value={f.dailyMinutes} onChange={(e) => set('dailyMinutes', Number(e.target.value))} className="input mt-1 w-full" /></label>
-        <label className="text-xs text-muted">Session length (min)<input type="number" min={15} max={180} step={5} value={f.sessionMinutes} onChange={(e) => set('sessionMinutes', Number(e.target.value))} className="input mt-1 w-full" /></label>
-        <label className="text-xs text-muted">Break (min)<input type="number" min={0} max={60} step={5} value={f.breakMinutes} onChange={(e) => set('breakMinutes', Number(e.target.value))} className="input mt-1 w-full" /></label>
-        <label className="text-xs text-muted">Plan ahead (days)<input type="number" min={1} max={28} value={f.horizonDays} onChange={(e) => set('horizonDays', Number(e.target.value))} className="input mt-1 w-full" /></label>
+        <label className="text-xs text-muted">{u.from}<input type="time" value={f.startTime} onChange={(e) => set('startTime', e.target.value)} className="input mt-1 w-full" /></label>
+        <label className="text-xs text-muted">{u.until}<input type="time" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} className="input mt-1 w-full" /></label>
+        <label className="text-xs text-muted">{u.mostPerDay}<input type="number" min={30} max={720} step={10} value={f.dailyMinutes} onChange={(e) => set('dailyMinutes', Number(e.target.value))} className="input mt-1 w-full" /></label>
+        <label className="text-xs text-muted">{u.sessionLength}<input type="number" min={15} max={180} step={5} value={f.sessionMinutes} onChange={(e) => set('sessionMinutes', Number(e.target.value))} className="input mt-1 w-full" /></label>
+        <label className="text-xs text-muted">{u.breakLength}<input type="number" min={0} max={60} step={5} value={f.breakMinutes} onChange={(e) => set('breakMinutes', Number(e.target.value))} className="input mt-1 w-full" /></label>
+        <label className="text-xs text-muted">{u.ahead}<input type="number" min={1} max={28} value={f.horizonDays} onChange={(e) => set('horizonDays', Number(e.target.value))} className="input mt-1 w-full" /></label>
       </div>
       <fieldset>
-        <legend className="mb-1 text-xs text-muted">Days off</legend>
+        <legend className="mb-1 text-xs text-muted">{u.daysOff}</legend>
         <div className="flex flex-wrap gap-1.5">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => {
             const on = f.daysOff.includes(d);
             return (
               <button type="button" key={d} aria-pressed={on} onClick={() => set('daysOff', on ? f.daysOff.filter((x) => x !== d) : [...f.daysOff, d])}
                 className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
-                {WEEKDAYS[d]}
+                {names.daysShort[d]}
               </button>
             );
           })}
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 text-xs text-muted">Free evenings (nothing after the time below)</legend>
+        <legend className="mb-1 text-xs text-muted">{u.freeEvenings}</legend>
         <div className="flex flex-wrap gap-1.5">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => {
             const on = f.freeEvenings.includes(d);
             return (
               <button type="button" key={d} aria-pressed={on} onClick={() => set('freeEvenings', on ? f.freeEvenings.filter((x) => x !== d) : [...f.freeEvenings, d])}
                 className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
-                {WEEKDAYS[d]}
+                {names.daysShort[d]}
               </button>
             );
           })}
         </div>
-        <label className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">Evening starts at
+        <label className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">{u.eveningStarts}
           <input type="time" value={f.eveningStart} onChange={(e) => set('eveningStart', e.target.value)} className="input w-28 py-1" />
         </label>
       </fieldset>
-      <p className="text-xs text-muted">Time zone: {s.timezone}</p>
-      <button disabled={busy} className="btn-primary w-full">Save and replan</button>
+      <p className="text-xs text-muted">{fill(u.timeZone, { tz: s.timezone })}</p>
+      <button disabled={busy} className="btn-primary w-full">{u.save}</button>
     </form>
   );
 }
 
 /** Marks rows that come from an official course: changed by its lecturers in My Courses, not here. */
 function OfficialBadge() {
-  return <span title="From My Courses: your lecturers keep this up to date" className="shrink-0 rounded-full bg-blue-pale px-2 py-0.5 text-[11px] font-medium text-blue">Official</span>;
+  const { t } = useI18n();
+  return <span title={t.setup.officialTitle} className="shrink-0 rounded-full bg-blue-pale px-2 py-0.5 text-[11px] font-medium text-blue">{t.setup.official}</span>;
 }

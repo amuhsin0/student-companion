@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { Contact, LegalPage, MIN_AGE } from '@/components/legal-page';
+import { getI18n, titleFor } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Privacy policy' };
+export const generateMetadata = () => titleFor((t) => t.meta.privacy);
 
-export default function Privacy() {
+export default async function Privacy() {
+  const { t } = await getI18n();
   return (
-    <LegalPage title="Privacy policy">
+    <LegalPage title={t.meta.privacy}>
       <p>
         ZANORA helps you plan your studies, keep notes and flashcards, and ask an AI tutor about your course materials. This page explains what
         we keep about you, why, who else handles it, and what you can do about it. “We” means the people who run this service. Questions or requests: <Contact />.

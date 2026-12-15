@@ -29,7 +29,7 @@ export class MeController {
     return this.db.tx(async (tx) => {
       const row = await tx.user.findUniqueOrThrow({
         where: { id: ctx().userId },
-        select: { id: true, email: true, displayName: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
+        select: { id: true, email: true, displayName: true, locale: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
       });
       const { authSubject, googleSubject, ...user } = row;
       const memberships = await tx.membership.findMany({
@@ -43,11 +43,16 @@ export class MeController {
     });
   }
 
+  /** Their name, and the app language their plans, reminders and AI Tutor answers are written in. */
   @NoTenant()
   @Patch()
   update(@Body(new ZodPipe(ProfilePatch)) body: ProfilePatch) {
     return this.db.tx((tx) =>
-      tx.user.update({ where: { id: ctx().userId }, data: { displayName: body.displayName }, select: { id: true, email: true, displayName: true } }),
+      tx.user.update({
+        where: { id: ctx().userId },
+        data: { ...(body.displayName !== undefined ? { displayName: body.displayName } : {}), ...(body.locale !== undefined ? { locale: body.locale } : {}) },
+        select: { id: true, email: true, displayName: true, locale: true },
+      }),
     );
   }
 

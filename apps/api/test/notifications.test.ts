@@ -160,4 +160,16 @@ describe('Notifications API', () => {
     expect(titles(ns, 'announcement')).toContain('EE410: Muted');
     expect(titles(ns, 'deadline')).toContain('Muted deadline is tomorrow');
   });
+
+  it('writes course notices and reminders in each student’s language', async () => {
+    expect((await student('patch', '/me', { locale: 'ckb' })).status).toBe(200);
+    try {
+      await lecturer('post', `/courses/${courseId}/assessments`, { title: 'Quiz 2', type: 'quiz', date: '2026-12-10', time: '11:00' });
+      const ns = await mine();
+      expect(ns).toContainEqual(expect.objectContaining({ kind: 'course_change', title: 'زیادکرا بۆ EE410: Quiz 2 (کویز)', body: 'پێنجشەممە 10 کانوونی یەکەم کاتژمێر 11:00' }));
+      expect(titles(ns, 'deadline')).toContain('EE410 Quiz 2: سبەینێ');
+    } finally {
+      expect((await student('patch', '/me', { locale: 'en' })).status).toBe(200);
+    }
+  });
 });

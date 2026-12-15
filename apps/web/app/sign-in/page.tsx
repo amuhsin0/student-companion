@@ -2,17 +2,16 @@ import { BookOpen, CalendarCheck, Check, CheckCircle2, Flame, Sparkles, Trophy }
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Suspense } from 'react';
+import { LanguageMenu } from '@/components/language-switcher';
 import { MIN_AGE } from '@/components/legal-page';
+import { rich } from '@/lib/i18n/rich';
+import { getI18n, titleFor } from '@/lib/i18n/server';
 import { RotatingWord } from './rotating-word';
 import { SignInForm } from './sign-in-form';
 
-export const metadata = { title: 'Welcome' };
+export const generateMetadata = () => titleFor((t) => t.meta.welcome);
 
-const PROMISES = [
-  { icon: CalendarCheck, text: 'A study plan that fits around your week' },
-  { icon: Sparkles, text: 'An AI tutor that answers from your own notes' },
-  { icon: BookOpen, text: 'Notes, flashcards and quizzes in one place' },
-];
+const PROMISE_ICONS = [CalendarCheck, Sparkles, BookOpen];
 
 /** Little lights that drift up through the panel: left %, delay, duration, size. */
 const SPARKS: [number, number, number, number][] = [
@@ -24,7 +23,10 @@ const SPARKS: [number, number, number, number][] = [
 const v = (vars: Record<string, string>) => vars as CSSProperties;
 
 /** The welcome page: a lively panel about the app beside the way in. On phones the panel sits above, shorter. */
-export default function SignIn() {
+export default async function SignIn() {
+  const { t } = await getI18n();
+  const s = t.signIn;
+  const p = t.landing.preview;
   return (
     <main className="grid min-h-dvh overflow-x-hidden bg-bg-subtle lg:grid-cols-[1.1fr_1fr]">
       <section className="relative overflow-hidden bg-gradient-to-br from-navy via-[#1e3a8a] to-blue px-6 py-10 text-white sm:px-12 lg:flex lg:flex-col lg:justify-between lg:py-14">
@@ -48,32 +50,38 @@ export default function SignIn() {
           ))}
         </div>
 
-        <Link href="/" className="welcome-rise relative inline-flex items-center gap-2.5 font-semibold">
-          <img src="/emblem.png" alt="" width={36} height={36} className="size-9 rounded-xl ring-1 ring-white/25" />
-          ZANORA
-        </Link>
+        <div className="welcome-rise relative flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-2.5 font-semibold">
+            <img src="/emblem.png" alt="" width={36} height={36} className="size-9 rounded-xl ring-1 ring-white/25" />
+            ZANORA
+          </Link>
+          <LanguageMenu onDark />
+        </div>
 
         <div className="relative mt-10 max-w-lg lg:mt-0">
           <p className="welcome-rise text-sm font-medium text-blue-soft" style={v({ '--d': '100ms' })}>
-            Hello, and welcome <span className="welcome-wave" aria-hidden>👋</span>
+            {s.hello} <span className="welcome-wave" aria-hidden>👋</span>
           </p>
           <h1 className="welcome-rise mt-3 text-3xl font-semibold leading-tight sm:text-4xl lg:text-[2.75rem]" style={v({ '--d': '200ms' })}>
-            Make studying feel
+            {s.headline}
             <br />
-            <RotatingWord words={['calmer.', 'clearer.', 'smarter.', 'lighter.', 'yours.']} />
+            <RotatingWord words={s.words} />
           </h1>
           <p className="welcome-rise mt-4 text-base text-white/80 sm:text-lg" style={v({ '--d': '320ms' })}>
-            Plan your week, keep everything for your courses together, and get help whenever you’re stuck.
+            {s.intro}
           </p>
           <ul className="mt-8 hidden space-y-3 sm:block">
-            {PROMISES.map((p, i) => (
-              <li key={p.text} className="welcome-rise flex items-center gap-3 text-white/90" style={v({ '--d': `${450 + i * 120}ms` })}>
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
-                  <p.icon size={16} aria-hidden />
-                </span>
-                {p.text}
-              </li>
-            ))}
+            {s.promises.map((text, i) => {
+              const Icon = PROMISE_ICONS[i]!;
+              return (
+                <li key={text} className="welcome-rise flex items-center gap-3 text-white/90" style={v({ '--d': `${450 + i * 120}ms` })}>
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                    <Icon size={16} aria-hidden />
+                  </span>
+                  {text}
+                </li>
+              );
+            })}
           </ul>
         </div>
 
@@ -81,23 +89,23 @@ export default function SignIn() {
         <div aria-hidden className="welcome-rise relative mt-12 hidden lg:block" style={v({ '--d': '800ms' })}>
           <div className="welcome-bob relative max-w-sm rounded-2xl bg-white/10 p-4 ring-1 ring-white/20 backdrop-blur" style={v({ '--t': '7s' })}>
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-white/60">Today</p>
-              <p className="text-xs text-white/60">Tue</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-white/60">{p.today}</p>
+              <p className="text-xs text-white/60">{s.demoDay}</p>
             </div>
             <ul className="mt-3 space-y-2.5 text-sm">
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 size={16} className="text-[#86efac]" />
-                <span className="text-white/60 line-through">Biology · cell structure</span>
+                <span className="text-white/60 line-through">{p.item1}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <span className="welcome-tick relative grid size-4 place-items-center rounded-full border-2">
                   <Check size={10} strokeWidth={4} className="welcome-check text-navy" />
                 </span>
-                <span className="welcome-strike">Physics · forces, 45 min</span>
+                <span className="welcome-strike">{p.item2}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <span className="size-4 rounded-full border-2 border-white/60" />
-                12 flashcards to review
+                {p.item4}
               </li>
             </ul>
             <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15">
@@ -105,15 +113,15 @@ export default function SignIn() {
             </div>
           </div>
 
-          <div className="welcome-bob absolute -top-7 left-72 flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '5s', '--d': '-1s', '--tilt': '4deg' })}>
-            <Flame size={14} className="text-[#f97316]" /> 5-day streak
+          <div className="welcome-bob absolute -top-7 start-72 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '5s', '--d': '-1s', '--tilt': '4deg' })}>
+            <Flame size={14} className="text-[#f97316]" /> {p.streak}
           </div>
-          <div className="welcome-bob absolute -bottom-5 left-60 flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '6s', '--d': '-3s', '--tilt': '-3deg' })}>
-            <Trophy size={14} className="text-[#eab308]" /> Quiz 9/10
+          <div className="welcome-bob absolute -bottom-5 start-60 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '6s', '--d': '-3s', '--tilt': '-3deg' })}>
+            <Trophy size={14} className="text-[#eab308]" /> {p.quiz}
           </div>
-          <div className="welcome-bob absolute -right-2 top-6 hidden max-w-[13rem] rounded-2xl rounded-bl-sm bg-white/95 px-3 py-2 text-xs text-navy shadow-lg xl:block" style={v({ '--t': '6.5s', '--d': '-2s' })}>
-            <p className="flex items-center gap-1 font-semibold text-[#7c3aed]"><Sparkles size={12} /> AI Tutor</p>
-            <p className="mt-0.5">Hint: what does F = ma tell you about the trolley?</p>
+          <div className="welcome-bob absolute -end-2 top-6 hidden max-w-[13rem] rounded-2xl rounded-es-sm bg-white/95 px-3 py-2 text-xs text-navy shadow-lg xl:block" style={v({ '--t': '6.5s', '--d': '-2s' })}>
+            <p className="flex items-center gap-1 font-semibold text-[#7c3aed]"><Sparkles size={12} /> {p.tutor}</p>
+            <p className="mt-0.5">{s.demoHint}</p>
             <p className="welcome-typing mt-1 flex gap-1"><span className="size-1.5 rounded-full bg-[#7c3aed]" /><span className="size-1.5 rounded-full bg-[#7c3aed]" /><span className="size-1.5 rounded-full bg-[#7c3aed]" /></p>
           </div>
         </div>
@@ -121,9 +129,9 @@ export default function SignIn() {
 
       <section className="flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
-          <h2 className="welcome-slide text-2xl font-semibold text-ink" style={v({ '--d': '250ms' })}>Let’s get you started</h2>
+          <h2 className="welcome-slide text-2xl font-semibold text-ink" style={v({ '--d': '250ms' })}>{s.title}</h2>
           <p className="welcome-slide mt-2 text-sm leading-relaxed text-muted" style={v({ '--d': '350ms' })}>
-            Sign in with your Google (Gmail) account. New here? The same button makes your account, free, in a few seconds.
+            {s.how}
           </p>
           <div className="welcome-slide" style={v({ '--d': '450ms' })}>
             <Suspense>
@@ -131,13 +139,15 @@ export default function SignIn() {
             </Suspense>
           </div>
           <p className="welcome-slide mt-4 flex items-center justify-center gap-1.5 text-xs text-muted" style={v({ '--d': '550ms' })}>
-            <CheckCircle2 size={14} className="text-success" aria-hidden />
-            Everything you save stays in your account for next time.
+            <CheckCircle2 size={14} className="shrink-0 text-success" aria-hidden />
+            {s.kept}
           </p>
           <p className="welcome-slide mt-10 border-t border-line pt-5 text-xs leading-relaxed text-muted" style={v({ '--d': '650ms' })}>
-            By continuing, you agree to the <Link href="/terms" className="underline hover:text-ink">terms of use</Link> and the{' '}
-            <Link href="/privacy" className="underline hover:text-ink">privacy policy</Link>, and confirm you are {MIN_AGE} or older (or have a parent or
-            guardian’s agreement where your country requires it).
+            {rich(s.agree, {
+              terms: <Link href="/terms" className="underline hover:text-ink">{s.termsLink}</Link>,
+              privacy: <Link href="/privacy" className="underline hover:text-ink">{s.privacyLink}</Link>,
+              age: MIN_AGE,
+            })}
           </p>
         </div>
       </section>

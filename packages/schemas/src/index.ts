@@ -63,8 +63,14 @@ export * from './courses.js';
 export * from './notifications.js';
 export * from './tutor.js';
 
-/** Settings › Profile. */
-export const ProfilePatch = z.object({ displayName: z.string().trim().min(1).max(120) });
+/** The languages the app speaks: English, Arabic, Kurdish Sorani and Kurdish Badini. */
+export const Locale = z.enum(['en', 'ar', 'ckb', 'kmr']);
+export type Locale = z.infer<typeof Locale>;
+
+/** Settings › Profile, and the app language. Either or both. */
+export const ProfilePatch = z
+  .object({ displayName: z.string().trim().min(1).max(120).optional(), locale: Locale.optional() })
+  .refine((p) => p.displayName !== undefined || p.locale !== undefined, { message: 'Nothing to change' });
 export type ProfilePatch = z.infer<typeof ProfilePatch>;
 
 /** A 6-digit authenticator code, or a recovery code such as "k7d2m-q9xpa". */

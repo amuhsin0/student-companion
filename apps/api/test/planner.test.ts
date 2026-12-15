@@ -196,6 +196,23 @@ describe('My Planner API', () => {
     }
   });
 
+  it('writes the plan in the language the student chose, and again when they change it', async () => {
+    expect((await call('patch', '/me', { locale: 'ar' })).body.locale).toBe('ar');
+    try {
+      const ar: Item[] = (await call('get', '/planner?to=2026-12-15')).body.items;
+      expect(ar.find((x) => x.kind === 'final-review')?.title).toBe('مراجعة نهائية: Circuits midterm');
+      const topical = ar.filter((x) => ['learn', 'practice', 'revise'].includes(x.kind));
+      expect(topical.length).toBeGreaterThan(0);
+      // Done sessions and the one moved by hand are named again too.
+      expect(topical.filter((x) => !/^(تعلّم|تمرين|مراجعة): /.test(x.title)).map((x) => x.title)).toEqual([]);
+    } finally {
+      expect((await call('patch', '/me', { locale: 'en' })).status).toBe(200);
+    }
+    const en: Item[] = (await call('get', '/planner?to=2026-12-15')).body.items;
+    expect(en.find((x) => x.kind === 'final-review')?.title).toBe('Final review: Circuits midterm');
+    expect(en.filter((x) => ['learn', 'practice', 'revise'].includes(x.kind) && !/^(Learn|Practice|Revise): /.test(x.title))).toEqual([]);
+  });
+
   it('the hourly sweep replans only plans whose day has turned over', async () => {
     const later = new Date('2026-12-10T01:00:00Z');
     const first = await planner.sweep(later);

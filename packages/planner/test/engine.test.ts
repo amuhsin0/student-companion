@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, plan, toMinutes, weekday } from '../src/index.js';
+import { addDays, daysBetween, describeSession, plan, toMinutes, weekday } from '../src/index.js';
 import type { PlanInput, PlannerItem, PlanResult } from '../src/index.js';
 
 // Tuesday 8 December 2026, 13:00. Fridays are the day off.
@@ -390,5 +390,59 @@ describe('plan, exam eve and deadlines', () => {
   it('starts exam-day reviews on a 5-minute mark', () => {
     const r = run(base({ assessments: [{ id: 'rep', courseId: 'dsp', title: 'Report', type: 'report', date: '2026-12-14', time: '23:59', topicIds: [] }] }));
     expect(r.items.find((x) => x.kind === 'final-check')!.start).toBe('22:25');
+  });
+});
+
+describe('plan, in other languages', () => {
+  const midterm = { id: 'mid', courseId: 'ec', title: 'Circuits midterm', type: 'midterm' as const, date: '2026-12-11', time: '10:00', topicIds: ['bjt', 'mos'] };
+
+  it('writes titles and reasons in Arabic', () => {
+    const r = run(base({ lang: 'ar', assessments: [midterm] }));
+    expect(r.items.find((x) => x.date === TODAY && x.topicId === 'mos')).toMatchObject({ title: 'تعلّم: MOSFET amplifiers', why: 'امتحان نصف الفصل بعد 3 أيام · لم يُدرس بعد' });
+    expect(r.items.find((x) => x.kind === 'final-review')).toMatchObject({
+      title: 'مراجعة نهائية: Circuits midterm',
+      why: 'امتحان نصف الفصل اليوم الساعة 10:00 · القوانين الأساسية ودفتر أخطائك، بلا مادة جديدة',
+    });
+  });
+
+  it('counts the way Arabic does', () => {
+    expect(run(base({ lang: 'ar', flashcardsDue: 2 })).items.find((x) => x.kind === 'flashcards')?.why).toBe('بطاقتان مستحقتان · تكرار متباعد');
+    expect(run(base({ lang: 'ar', flashcardsDue: 5 })).items.find((x) => x.kind === 'flashcards')?.why).toBe('5 بطاقات مستحقة · تكرار متباعد');
+  });
+
+  it('writes a session moved from an earlier day in the language chosen now', () => {
+    const missed: PlannerItem = { id: 'm1', date: '2026-12-07', start: '17:00', minutes: 50, title: 'Practice: BJT biasing', kind: 'practice', source: 'auto', courseId: 'ec', topicId: 'bjt' };
+    const r = run(base({ lang: 'kmr', items: [missed] }));
+    expect(r.items.find((x) => x.rescheduledFrom === '2026-12-07')).toMatchObject({ title: 'ڕاهێنان: BJT biasing', why: 'ژ دووشەمب 7 کانوونا ئێکێ هاتە گوهاستن (ب دوماهی نەهاتبوو)' });
+  });
+
+  it('renames a moved session whose test has already passed, from the name in its old title', () => {
+    // The quiz was yesterday, so it is no longer among the assessments the planner is given.
+    const left: PlannerItem = { id: 'm2', date: '2026-12-07', start: '18:00', minutes: 50, title: 'Timed mock test: EE305 Quiz 2', kind: 'mock-test', source: 'auto', assessmentId: 'gone', rescheduledFrom: '2026-12-06' };
+    const r = run(base({ lang: 'ar', items: [left] }));
+    expect(r.items.find((x) => x.rescheduledFrom === '2026-12-06')).toMatchObject({ title: 'امتحان تجريبي بوقت محدد: EE305 Quiz 2' });
+  });
+
+  it('reads a title written in any language, and leaves words the planner did not write', () => {
+    const none = { assessment: () => undefined, topic: () => undefined };
+    const item = (kind: PlannerItem['kind'], title: string): PlannerItem => ({ id: 'x', date: TODAY, start: '17:00', minutes: 50, title, kind, source: 'auto', locked: true });
+    expect(describeSession(item('final-review', 'مراجعة نهائية: lec 1 to lec 8'), none, 'en')).toEqual({ title: 'Final review: lec 1 to lec 8', why: null });
+    expect(describeSession(item('work', 'Work on: DSP lab report'), none, 'ckb').title).toBe('کارکردن لەسەر: DSP lab report');
+    expect(describeSession(item('keep-pace', 'ڕاهێنان: Op-amp basics'), none, 'ar').title).toBe('تمرين: Op-amp basics');
+    // The same language gives the same title back.
+    expect(describeSession(item('mock-review', 'Review mock-test mistakes: EE305 Quiz 2'), none, 'en').title).toBe('Review mock-test mistakes: EE305 Quiz 2');
+    // A title the student wrote over the planner's is theirs.
+    expect(describeSession(item('mock-test', 'Practice paper with Sara'), none, 'kmr')).toEqual({ title: 'Practice paper with Sara', why: null });
+  });
+
+  it('says why an assessment is at risk in Sorani', () => {
+    const r = run(
+      base({
+        lang: 'ckb',
+        fixed: [{ id: 'busy', title: 'Evening class', kind: 'class', weekday: 2, start: '16:00', end: '23:00' }],
+        assessments: [{ id: 'q4', courseId: 'dsp', title: 'Signals quiz 4', type: 'quiz', date: '2026-12-09', time: '09:00', topicIds: ['z'] }],
+      }),
+    );
+    expect(r.atRisk[0]?.reason).toBe('هیچ کاتێکی بەتاڵی خوێندن نەدۆزرایەوە پێش ئەم ئیمتیحانە.');
   });
 });

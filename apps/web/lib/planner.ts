@@ -101,13 +101,6 @@ export function plannerApi(universityId: string) {
 }
 export type PlannerApi = ReturnType<typeof plannerApi>;
 
-/** A readable message from a failed API call. */
-export function messageOf(e: unknown): string {
-  const body = (e as { body?: { message?: unknown; issues?: { path: string; message: string }[] } }).body;
-  if (body?.issues?.length) return body.issues.map((i) => `${i.path ? i.path + ': ' : ''}${i.message}`).join('; ');
-  if (typeof body?.message === 'string') return body.message;
-  return 'Something went wrong. Try again.';
-}
 
 // ---- Dates as YYYY-MM-DD, worked out at UTC midnight so they never shift a day ----
 
@@ -119,24 +112,7 @@ export const addDays = (d: string, n: number) => {
 export const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 /** Monday of the week that d falls in. */
 export const weekStart = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
-export const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' });
+
 export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 export const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export const KIND_LABEL: Record<string, string> = {
-  learn: 'Learn',
-  practice: 'Practice',
-  revise: 'Revise',
-  study: 'Study',
-  work: 'Work',
-  'mock-test': 'Mock test',
-  'mock-review': 'Mock review',
-  'final-review': 'Final review',
-  'final-check': 'Final check',
-  'keep-pace': 'Keep pace',
-  flashcards: 'Flashcards',
-  mistakes: 'Mistakes',
-  student: 'Yours',
-};

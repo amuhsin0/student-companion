@@ -1,4 +1,5 @@
-import { addDays, daysBetween, fromMinutes, shortDate, toMinutes, weekday } from './time.js';
+import { dayAndMonth, nameInTitle, phrasesFor, type Lang, type TitlePhrase } from './phrases.js';
+import { addDays, daysBetween, fromMinutes, toMinutes, weekday } from './time.js';
 import type {
   Assessment,
   AssessmentType,
@@ -70,6 +71,65 @@ function checkInput(input: PlanInput): void {
   if (problems.length) throw new Error(`Invalid planner input: ${problems.join('; ')}`);
 }
 
+export interface SessionLookup {
+  assessment: (id: string) => Assessment | undefined;
+  topic: (id: string) => Topic | undefined;
+}
+
+/**
+ * A planner session's title, and the line saying why it is there, written again in a language from what the session is
+ * for: used when a session moves forward and when the student switches language. `why` is null when there is no line to
+ * write (the old one is dropped rather than left in another language). Sessions the planner did not write keep their words.
+ */
+export function describeSession(it: PlannerItem, find: SessionLookup, lang?: Lang): { title: string; why: string | null } {
+  const same = { title: it.title, why: it.why ?? null };
+  if (it.source !== 'auto') return same;
+  const P = phrasesFor(lang);
+  const a = it.assessmentId ? find.assessment(it.assessmentId) : undefined;
+  const t = it.topicId ? find.topic(it.topicId) : undefined;
+  const left = a ? daysBetween(it.date, a.date) : 0;
+  const due = a && left > 0 ? P.dueIn(P.types[a.type], left) : null;
+  const and = (...parts: (string | null)[]) => (parts[0] === null ? null : parts.filter(Boolean).join(P.sep));
+  const moved = it.rescheduledFrom ? P.moved(dayAndMonth(lang ?? 'en', it.rescheduledFrom)) : null;
+  const out = (title: string, why: string | null) => ({ title, why: moved ?? why });
+  // The test or topic may be gone from the plan (a test already past, say): the name is then taken from the old title,
+  // in whichever language it was written, and the reason, which needs the test, is dropped.
+  const again = (...phrases: TitlePhrase[]) => {
+    const found = nameInTitle(it.title, phrases);
+    return found ? out(found.phrase(P)(found.name), null) : same;
+  };
+  const topicPhrase = (kind: 'learn' | 'practice' | 'revise'): TitlePhrase => (Q) => (name) => Q.topic(kind, name);
+  switch (it.kind) {
+    case 'final-review':
+      return a ? out(P.finalReview(a.title), P.dueToday(P.types[a.type], a.time) + P.sep + P.dueTodayExam) : again((Q) => Q.finalReview);
+    case 'final-check':
+      return a ? out(P.finalCheck(a.title), P.dueToday(P.types[a.type], a.time) + P.sep + P.dueTodayWork) : again((Q) => Q.finalCheck);
+    case 'work': {
+      if (!a) return again((Q) => Q.workOn);
+      const names = a.topicIds.map((id) => find.topic(id)?.title).filter((x): x is string => !!x);
+      return out(P.workOn(a.title), and(due, names.length ? P.uses(names) : null));
+    }
+    case 'mock-test':
+      return a ? out(P.mockTest(a.title), and(due, P.rehearse)) : again((Q) => Q.mockTest);
+    case 'mock-review':
+      return a ? out(P.mockReview(a.title), and(due, P.fixWrong)) : again((Q) => Q.mockReview);
+    case 'study':
+      return a ? out(P.studyFor(a.title), due) : again((Q) => Q.studyFor);
+    case 'learn':
+    case 'practice':
+    case 'revise':
+      return t ? out(P.topic(it.kind, t.title), and(due, it.kind === 'learn' ? P.notStudied : it.kind === 'practice' ? P.notProven : P.keepFresh)) : again(topicPhrase(it.kind));
+    case 'keep-pace':
+      return t ? out(P.topic(t.status === 'new' ? 'learn' : 'practice', t.title), P.keepPace) : again(topicPhrase('learn'), topicPhrase('practice'));
+    case 'flashcards':
+      return out(P.flashcards, P.spaced);
+    case 'mistakes':
+      return out(P.mistakes, null);
+    default:
+      return same;
+  }
+}
+
 /**
  * Builds the student's study plan from today to the end of the horizon.
  *
@@ -102,7 +162,14 @@ export function plan(input: PlanInput): PlanResult {
   const gap = s.breakMinutes;
   const topicById = new Map(input.topics.map((t) => [t.id, t]));
   const courseById = new Map(input.courses.map((c) => [c.id, c]));
-  const typeName = (a: Assessment) => ASSESSMENT_TYPES[a.type].name;
+  // Titles and reasons are written in the student's language.
+  const lang = input.lang ?? 'en';
+  const P = phrasesFor(lang);
+  const typeName = (a: Assessment) => P.types[a.type];
+  const assessmentById = new Map(input.assessments.map((a) => [a.id, a]));
+  const lookup: SessionLookup = { assessment: (id) => assessmentById.get(id), topic: (id) => topicById.get(id) };
+  // A session moved forward is named again, so it reads in the student's current language.
+  const retitle = (it: PlannerItem) => describeSession(it, lookup, lang).title;
 
   // 1. Keep what the planner must not touch; collect unfinished auto sessions to move.
   const out: PlannerItem[] = [];
@@ -110,7 +177,7 @@ export function plan(input: PlanInput): PlanResult {
   for (const it of input.items) {
     const auto = it.source === 'auto' && !it.done && !it.locked;
     if (it.date < today) {
-      if (auto) carry.push(it);
+      if (auto) carry.push({ ...it, title: retitle(it) });
       continue;
     }
     if (!auto) {
@@ -119,7 +186,7 @@ export function plan(input: PlanInput): PlanResult {
     }
     // A session already moved once keeps its place in the queue (and its "Moved from" note)
     // until it is done, so replanning never quietly drops it.
-    if (it.rescheduledFrom || (it.date === today && toMinutes(it.start) + it.minutes <= input.nowMinutes)) carry.push(it);
+    if (it.rescheduledFrom || (it.date === today && toMinutes(it.start) + it.minutes <= input.nowMinutes)) carry.push({ ...it, title: retitle(it) });
     // Other future auto sessions are dropped and planned again below.
   }
   carry.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
@@ -191,13 +258,12 @@ export function plan(input: PlanInput): PlanResult {
     // 2. Reviews on the day of an assessment.
     for (const a of upcoming.filter((x) => x.date === d)) {
       const work = ASSESSMENT_TYPES[a.type].work;
-      const at = a.time ? ` at ${a.time}` : '';
       const o = {
-        title: work ? `Final check and submit: ${a.title}` : `Final review: ${a.title}`,
+        title: work ? P.finalCheck(a.title) : P.finalReview(a.title),
         kind: (work ? 'final-check' : 'final-review') as ItemKind,
         courseId: a.courseId,
         assessmentId: a.id,
-        why: `${typeName(a)} today${at} · ${work ? 'check the requirements, then submit' : 'key formulas and your mistake notebook, no new material'}`,
+        why: P.dueToday(typeName(a), a.time) + P.sep + (work ? P.dueTodayWork : P.dueTodayExam),
       };
       if (a.time) {
         const st = slotBefore(toMinutes(a.time) - (work ? 60 : 20) - REVIEW_MINUTES, REVIEW_MINUTES);
@@ -214,7 +280,7 @@ export function plan(input: PlanInput): PlanResult {
       const len = Math.min(c.minutes, cap);
       const from = c.rescheduledFrom ?? c.date;
       const { id: _old, date: _d, start: _s, minutes: _m, ...rest } = c;
-      if (!put(len, { ...rest, rescheduledFrom: from, why: `Moved from ${shortDate(from)} (unfinished)` })) break;
+      if (!put(len, { ...rest, rescheduledFrom: from, why: P.moved(dayAndMonth(lang, from)) })) break;
       carry.shift();
     }
 
@@ -233,18 +299,18 @@ export function plan(input: PlanInput): PlanResult {
       const it = scored[0]!;
       const a = it.a;
       const len = Math.min(s.sessionMinutes, cap);
-      let why = `${typeName(a)} ${it.left === 1 ? 'tomorrow' : `in ${it.left} days`}`;
+      let why = P.dueIn(typeName(a), it.left);
       let o: Partial<PlannerItem> & Pick<PlannerItem, 'title' | 'kind'>;
       if (ASSESSMENT_TYPES[a.type].work) {
         const names = a.topicIds.map((id) => topicById.get(id)?.title).filter(Boolean);
-        if (names.length) why += ` · uses ${names.join(', ')}`;
-        o = { title: `Work on: ${a.title}`, kind: 'work' };
+        if (names.length) why += P.sep + P.uses(names as string[]);
+        o = { title: P.workOn(a.title), kind: 'work' };
       } else if (it.left === 1 && (eve.get(a.id) ?? 0) < 2) {
         const again = eve.get(a.id) === 1;
         o = again
-          ? { title: `Review mock-test mistakes: ${a.title}`, kind: 'mock-review' }
-          : { title: `Timed mock test: ${a.title}`, kind: 'mock-test' };
-        why += again ? ' · fix what went wrong' : ' · rehearse under exam conditions';
+          ? { title: P.mockReview(a.title), kind: 'mock-review' }
+          : { title: P.mockTest(a.title), kind: 'mock-test' };
+        why += P.sep + (again ? P.fixWrong : P.rehearse);
         eve.set(a.id, (eve.get(a.id) ?? 0) + 1);
       } else {
         const order = [...a.topicIds].sort((x, y) => rank(topicById.get(x)) - rank(topicById.get(y)));
@@ -253,11 +319,11 @@ export function plan(input: PlanInput): PlanResult {
         for (let k = 0; k < order.length && onToday(order[p % order.length]!); k++) p++;
         pointer.set(a.id, p + 1);
         const t = order.length ? topicById.get(order[p % order.length]!) : undefined;
-        if (!t) o = { title: `Study for ${a.title}`, kind: 'study' };
+        if (!t) o = { title: P.studyFor(a.title), kind: 'study' };
         else {
-          const kind: ItemKind = t.status === 'new' ? 'learn' : t.status === 'studied' ? 'practice' : 'revise';
-          o = { title: `${kind === 'learn' ? 'Learn' : kind === 'practice' ? 'Practice' : 'Revise'}: ${t.title}`, kind, topicId: t.id };
-          why += t.status === 'new' ? ' · not studied yet' : t.status === 'studied' ? ' · studied, not yet proven in a quiz' : ' · mastered, keep it fresh';
+          const kind = t.status === 'new' ? 'learn' : t.status === 'studied' ? 'practice' : 'revise';
+          o = { title: P.topic(kind, t.title), kind, topicId: t.id };
+          why += P.sep + (t.status === 'new' ? P.notStudied : t.status === 'studied' ? P.notProven : P.keepFresh);
         }
       }
       if (!put(len, { ...o, courseId: a.courseId, assessmentId: a.id, why })) break;
@@ -276,11 +342,11 @@ export function plan(input: PlanInput): PlanResult {
         if (t) {
           const isNew = t.status === 'new';
           put(Math.min(s.sessionMinutes, cap), {
-            title: `${isNew ? 'Learn' : 'Practice'}: ${t.title}`,
+            title: P.topic(isNew ? 'learn' : 'practice', t.title),
             kind: 'keep-pace',
             courseId: c.id,
             topicId: t.id,
-            why: 'Keeping pace in a course with no deadline in the next three weeks',
+            why: P.keepPace,
           });
         }
       }
@@ -290,11 +356,9 @@ export function plan(input: PlanInput): PlanResult {
     if (cap >= SHORT_REVIEW_MINUTES && (input.flashcardsDue > 0 || input.openMistakes > 0)) {
       const cards = input.flashcardsDue > 0;
       put(SHORT_REVIEW_MINUTES, {
-        title: cards ? 'Flashcard review' : 'Mistake notebook review',
+        title: cards ? P.flashcards : P.mistakes,
         kind: cards ? 'flashcards' : 'mistakes',
-        why: cards
-          ? i === 0 ? `${input.flashcardsDue} card${input.flashcardsDue > 1 ? 's' : ''} due · spaced repetition` : 'Spaced repetition'
-          : `${input.openMistakes} open mistake${input.openMistakes > 1 ? 's' : ''} to revisit`,
+        why: cards ? (i === 0 ? P.cardsDue(input.flashcardsDue) : P.spaced) : P.openMistakes(input.openMistakes),
       });
     }
   }
@@ -312,9 +376,7 @@ export function plan(input: PlanInput): PlanResult {
         assessmentId: a.id,
         title: a.title,
         date: a.date,
-        reason: ASSESSMENT_TYPES[a.type].work
-          ? 'No free time found to work on this before it is due.'
-          : 'No free study time found before this exam.',
+        reason: ASSESSMENT_TYPES[a.type].work ? P.riskWork : P.riskExam,
       });
     }
   }

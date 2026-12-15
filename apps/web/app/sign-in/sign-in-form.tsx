@@ -2,20 +2,12 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useI18n } from '@/components/i18n-provider';
 import { API_URL } from '@/lib/auth';
 
-const ERRORS: Record<string, string> = {
-  email_unverified: 'That Google account has no verified email address. Verify it with Google first.',
-  sso_failed: 'Sign-in didn’t complete. Please try again.',
-  sso_expired: 'Sign-in took too long. Please try again.',
-  account_conflict: 'This email address is already linked to a different account. Sign in the way you did before.',
-  use_university: 'This email address already belongs to an account that Google can’t confirm. Sign in with the Google account for that address.',
-  rate_limited: 'Too many sign-in attempts from this network. Wait a few minutes, then try again.',
-  google_off: 'Sign-in with Google isn’t set up on this server yet.',
-  google_unreachable: 'Google couldn’t be reached. Please try again in a moment.',
-};
-
 export function SignInForm() {
+  const { t } = useI18n();
+  const ERRORS: Record<string, string> = t.signIn.errors;
   const params = useSearchParams();
   const error = params.get('error');
   const asked = params.get('returnTo') ?? '';
@@ -42,7 +34,7 @@ export function SignInForm() {
           className="welcome-shine mt-8 flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-[15px] font-semibold text-ink shadow-sm transition hover:-translate-y-px hover:border-blue/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
         >
           <GoogleMark />
-          Continue with Google
+          {t.signIn.google}
         </a>
       )}
     </>

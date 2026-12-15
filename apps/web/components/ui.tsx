@@ -3,6 +3,7 @@
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useI18n } from './i18n-provider';
 
 /** Sets CSS custom properties (delays, durations) that the animations in globals.css read. */
 export const cssVars = (vars: Record<string, string | number>) => vars as CSSProperties;
@@ -131,10 +132,11 @@ export function Skeleton({ className = '' }: { className?: string }) {
 }
 
 /** What a screen shows while its data loads: the shape of what is coming, and one line for screen readers. */
-export function LoadingBlock({ label = 'Loading…', rows = 3, tiles = false }: { label?: string; rows?: number; tiles?: boolean }) {
+export function LoadingBlock({ label, rows = 3, tiles = false }: { label?: string; rows?: number; tiles?: boolean }) {
+  const { t } = useI18n();
   return (
     <div role="status" className="space-y-4">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? t.common.loading}</span>
       {tiles && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
@@ -151,10 +153,11 @@ export function LoadingBlock({ label = 'Loading…', rows = 3, tiles = false }: 
 }
 
 /** A small loading line inside a list or card. */
-export function LoadingLine({ label = 'Loading…', className = '' }: { label?: string; className?: string }) {
+export function LoadingLine({ label, className = '' }: { label?: string; className?: string }) {
+  const { t } = useI18n();
   return (
     <div role="status" className={`space-y-2 ${className}`}>
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? t.common.loading}</span>
       <Skeleton className="h-4 w-2/3" />
       <Skeleton className="h-4 w-1/2" />
     </div>
@@ -211,10 +214,11 @@ export function EmptyState({ title, body, action, compact = false }: { title: st
 
 /** A red box that says something went wrong, with a way to try again. */
 export function ErrorNote({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const { t } = useI18n();
   return (
     <div role="alert" className="shake flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">
       <span className="flex-1">{text}</span>
-      {onRetry && <button type="button" onClick={onRetry} className="btn-ghost px-3 py-1 text-xs">Try again</button>}
+      {onRetry && <button type="button" onClick={onRetry} className="btn-ghost px-3 py-1 text-xs">{t.common.tryAgain}</button>}
     </div>
   );
 }

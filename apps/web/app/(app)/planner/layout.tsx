@@ -1,5 +1,7 @@
-export const metadata = { title: 'My Planner' };
+import { titleFor } from '@/lib/i18n/server';
 
-export default function PlannerLayout({ children }: { children: React.ReactNode }) {
+export const generateMetadata = () => titleFor((t) => t.nav.items.planner.label);
+
+export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
 }

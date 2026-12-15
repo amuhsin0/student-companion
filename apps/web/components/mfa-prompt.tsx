@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { onMfaRequired } from '@/lib/auth';
 import { mfaApi } from '@/lib/mfa';
-import { messageOf } from '@/lib/planner';
+import { useI18n } from './i18n-provider';
+import { latinDigits } from '@/lib/i18n/format';
 
 /** Asks for an authenticator code when an admin action needs one, then lets the action go ahead. */
 export function MfaPrompt() {
+  const { t, err } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -53,15 +55,15 @@ export function MfaPrompt() {
     >
       <div className="mb-3 flex items-center gap-2">
         <ShieldCheck size={20} className="text-blue" aria-hidden />
-        <h2 id="mfa-title" className="font-semibold">Confirm it’s you</h2>
+        <h2 id="mfa-title" className="font-semibold">{t.mfa.title}</h2>
       </div>
-      {enabled === null && <p className="text-sm text-muted" role="status">Loading…</p>}
+      {enabled === null && <p className="text-sm text-muted" role="status">{t.common.loading}</p>}
       {enabled === false && (
         <>
-          <p className="text-sm text-muted">Admin actions need two-step sign-in: a 6-digit code from an authenticator app on your phone. Set it up once in Settings; it takes a minute.</p>
+          <p className="text-sm text-muted">{t.mfa.needSetup}</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button onClick={() => finish(false)} className="btn-ghost px-3 py-1.5 text-sm">Not now</button>
-            <Link href="/settings#two-step" onClick={() => finish(false)} className="btn-primary">Set it up</Link>
+            <button onClick={() => finish(false)} className="btn-ghost px-3 py-1.5 text-sm">{t.common.notNow}</button>
+            <Link href="/settings#two-step" onClick={() => finish(false)} className="btn-primary">{t.mfa.setUp}</Link>
           </div>
         </>
       )}
@@ -74,34 +76,35 @@ export function MfaPrompt() {
             try {
               await mfaApi.verify(code);
               finish(true);
-            } catch (err) {
-              setError(messageOf(err));
+            } catch (e2) {
+              setError(err(e2));
             } finally {
               setBusy(false);
             }
           }}
         >
           <label htmlFor="mfa-code" className="block text-sm text-muted">
-            {recovery ? 'Enter one of your recovery codes. Each works once.' : 'Enter the 6-digit code from your authenticator app. You’ll stay confirmed until you sign out.'}
+            {recovery ? t.mfa.enterRecovery : t.mfa.enterCode}
           </label>
           <input
             id="mfa-code"
             autoFocus
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => setCode(latinDigits(e.target.value))}
             inputMode={recovery ? 'text' : 'numeric'}
             autoComplete="one-time-code"
             maxLength={recovery ? 20 : 6}
             placeholder={recovery ? 'xxxxx-xxxxx' : '123456'}
-            className="input mt-2 w-full text-center font-mono text-lg tracking-widest"
+            dir="ltr"
+            className="input mt-2 w-full text-center font-mono text-lg tracking-[0.3em]"
           />
           {error && <p className="mt-2 text-sm text-error" role="alert">{error}</p>}
           <button type="button" onClick={() => { setRecovery(!recovery); setCode(''); setError(null); }} className="mt-3 text-xs text-blue hover:underline">
-            {recovery ? 'Use a code from the app instead' : 'Lost your phone? Use a recovery code'}
+            {recovery ? t.mfa.useApp : t.mfa.useRecovery}
           </button>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => finish(false)} className="btn-ghost px-3 py-1.5 text-sm">Cancel</button>
-            <button disabled={busy || code.trim().length < 6} className="btn-primary">{busy ? 'Checking…' : 'Confirm'}</button>
+            <button type="button" onClick={() => finish(false)} className="btn-ghost px-3 py-1.5 text-sm">{t.common.cancel}</button>
+            <button disabled={busy || code.trim().length < 6} className="btn-primary">{busy ? t.common.checking : t.common.confirm}</button>
           </div>
         </form>
       )}

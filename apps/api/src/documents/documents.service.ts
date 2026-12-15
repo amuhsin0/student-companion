@@ -6,6 +6,7 @@ import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { editableCourse, visibleCourse } from '../courses/courses.service.js';
 import { notifyStudents } from '../notifications/notify.js';
+import { notices } from '../notifications/phrases.js';
 import { ExtractError, extractPages, kindOf, MAX_BYTES, mimeOf, passages } from './extract.js';
 
 const notFound = () => new NotFoundException('Document not found');
@@ -113,7 +114,7 @@ export class DocumentsService {
       await tx.documentFile.create({ data: { documentId: d.id, universityId, bytes: new Uint8Array(file.buffer) } });
       if (parts.length) await tx.documentChunk.createMany({ data: parts.map((p) => ({ ...p, universityId, documentId: d.id, courseId })) });
       await this.audit.record(tx, { action: 'document.upload', targetType: 'document', targetId: d.id, after: { courseId, title: d.title, size: d.size, status: d.status } });
-      if (!error) await notifyStudents(tx, universityId, courseId, { kind: 'course_change', title: `New material in ${course.code}: ${d.title}`, body: `${d.pageCount} page${d.pageCount === 1 ? '' : 's'}` });
+      if (!error) await notifyStudents(tx, universityId, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newMaterial(course.code, d.title), body: notices(lang).pages(d.pageCount) }));
       return dto(d);
     });
   }

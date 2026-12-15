@@ -1,5 +1,7 @@
-export const metadata = { title: 'AI Tutor' };
+import { titleFor } from '@/lib/i18n/server';
 
-export default function TutorLayout({ children }: { children: React.ReactNode }) {
+export const generateMetadata = () => titleFor((t) => t.nav.items.tutor.label);
+
+export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
 }

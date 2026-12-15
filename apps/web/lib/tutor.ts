@@ -12,12 +12,11 @@ export interface DocumentText extends CourseDocument { passages: { id: string; p
 export interface SearchHit { chunkId: string; documentId: string; courseId: string; title: string; page: number; text: string }
 
 export type TutorMode = 'explain' | 'simple' | 'steps' | 'hints';
-export const MODES: { id: TutorMode; label: string; about: string }[] = [
-  { id: 'explain', label: 'Explain', about: 'A full explanation with an example' },
-  { id: 'simple', label: 'Simply', about: 'Plain words for a beginner' },
-  { id: 'steps', label: 'Step by step', about: 'Numbered steps, each with its reason' },
-  { id: 'hints', label: 'Hints only', about: 'Guides you without giving the answer' },
-];
+/** The ways the tutor can explain; their names are in the app's messages (tutor.modes). */
+export const MODES: TutorMode[] = ['explain', 'simple', 'steps', 'hints'];
+
+/** An error shaped like the API's, so the screen can show it in the reader's language. */
+const fail = (message: string) => Object.assign(new Error(message), { body: { message } });
 
 export interface Citation { n: number; chunkId: string; documentId: string; title: string; page: number; quote: string }
 export interface TutorMessage { id: string; role: 'user' | 'assistant'; content: string; mode: TutorMode; citations: Citation[]; createdAt: string }
@@ -65,7 +64,7 @@ export function tutorApi(universityId: string) {
     /** As ask, with the words handed to onDelta as they are written. Resolves with the saved answer. */
     askStream: async (q: { threadId?: string; courseId?: string | null; question: string; mode: TutorMode }, onDelta: (text: string) => void): Promise<AskResult> => {
       const r = await apiResponse('/tutor/ask/stream', { method: 'POST', universityId, body: JSON.stringify(q) });
-      if (!r.body) throw new Error('The AI Tutor could not answer just now. Try again in a moment.');
+      if (!r.body) throw fail('The AI Tutor could not answer just now. Try again in a moment.');
       const reader = r.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
@@ -84,7 +83,7 @@ export function tutorApi(universityId: string) {
         }
         if (done) break;
       }
-      throw new Error('The connection closed before the answer finished. It may still appear in this conversation shortly.');
+      throw fail('The connection closed before the answer finished. It may still appear in this conversation shortly.');
     },
   };
 }

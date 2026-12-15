@@ -7,9 +7,14 @@ export interface SessionUser {
   email: string;
   displayName: string | null;
   isPlatformOwner: boolean;
+  /** The app language saved on the account (en, ar, ckb or kmr); null until one is chosen. */
+  locale?: string | null;
 }
 
 let accessToken: string | null = null;
+
+/** Whether this page has signed in (it holds an access token). */
+export const signedIn = () => accessToken !== null;
 let pending: Promise<SessionUser | null> | null = null;
 let mfaHandler: (() => Promise<boolean>) | null = null;
 let mfaPending: Promise<boolean> | null = null;

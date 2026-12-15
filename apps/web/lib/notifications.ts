@@ -12,14 +12,6 @@ export interface AppNotification {
 }
 export interface NotificationPrefs { kinds: NotificationKind[]; muted: NotificationKind[] }
 
-export const KIND_INFO: Record<NotificationKind, { label: string; about: string }> = {
-  announcement: { label: 'Announcements', about: 'Messages from your lecturers to everyone on a course.' },
-  course_change: { label: 'Course changes', about: 'A new exam or deadline, or one that has moved.' },
-  enrolled: { label: 'Enrolments', about: 'When you are added to a course.' },
-  deadline: { label: 'Deadline reminders', about: 'Three days before, the day before and on the day.' },
-  at_risk: { label: 'At-risk warnings', about: 'When My Planner cannot find enough study time before an exam.' },
-  ai_budget: { label: 'AI Tutor allowance', about: 'University admins: when 80% and all of the monthly allowance is used.' },
-};
 
 export function notificationsApi(universityId: string) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>

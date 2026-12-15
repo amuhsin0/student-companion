@@ -1,5 +1,7 @@
-export const metadata = { title: 'My Progress' };
+import { titleFor } from '@/lib/i18n/server';
 
-export default function ProgressLayout({ children }: { children: React.ReactNode }) {
+export const generateMetadata = () => titleFor((t) => t.nav.items.progress.label);
+
+export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
 }

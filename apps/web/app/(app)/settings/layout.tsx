@@ -1,5 +1,7 @@
-export const metadata = { title: 'Settings' };
+import { titleFor } from '@/lib/i18n/server';
 
-export default function SettingsLayout({ children }: { children: React.ReactNode }) {
+export const generateMetadata = () => titleFor((t) => t.nav.items.settings.label);
+
+export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
 }

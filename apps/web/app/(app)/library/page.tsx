@@ -4,38 +4,41 @@ import {
   BookOpen, Check, CircleHelp, Layers, NotebookPen, PencilLine, Play, Plus, RotateCcw, Search, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { latinDigits } from '@/lib/i18n/format';
 import { currentUniversity } from '@/lib/me';
 import {
   libraryApi,
   type AttemptResult, type Card, type Grade, type LibraryApi, type LibrarySummary, type Mistake, type Note,
   type NoteListItem, type Quiz, type QuizListItem, type QuizQuestion,
 } from '@/lib/library';
-import { dayLabel, messageOf, plannerApi, type Course } from '@/lib/planner';
+import { plannerApi, type Course } from '@/lib/planner';
 
 type Tab = 'review' | 'cards' | 'quizzes' | 'mistakes' | 'notes';
-const TABS: { id: Tab; label: string; icon: typeof BookOpen }[] = [
-  { id: 'review', label: 'Review', icon: RotateCcw },
-  { id: 'cards', label: 'Flashcards', icon: Layers },
-  { id: 'quizzes', label: 'Quizzes', icon: CircleHelp },
-  { id: 'mistakes', label: 'Mistakes', icon: TriangleAlert },
-  { id: 'notes', label: 'Notes', icon: NotebookPen },
+const TABS: { id: Tab; icon: typeof BookOpen }[] = [
+  { id: 'review', icon: RotateCcw },
+  { id: 'cards', icon: Layers },
+  { id: 'quizzes', icon: CircleHelp },
+  { id: 'mistakes', icon: TriangleAlert },
+  { id: 'notes', icon: NotebookPen },
 ];
-const SUBTITLE = 'Your notes, flashcards, quizzes and mistakes. Cards due and open mistakes become review sessions in My Planner.';
 
 /** Shortens text for a question in a dialog. */
 const short = (s: string, n = 60) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function LibraryPage() {
+  const { t } = useI18n();
+  const tl = t.library;
   const [uni, setUni] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     currentUniversity().then(setUni);
   }, []);
 
-  if (uni === undefined) return <><PageHeader icon={BookOpen} tone="indigo" title="Study Library" subtitle={SUBTITLE} /><LoadingBlock label="Loading your library…" rows={4} /></>;
-  if (uni === null) return <><PageHeader icon={BookOpen} tone="indigo" title="Study Library" subtitle={SUBTITLE} /><EmptyState title="No library yet" body="You are not a member of a university yet, so there is no library to show." /></>;
+  if (uni === undefined) return <><PageHeader icon={BookOpen} tone="indigo" title={t.nav.items.library.label} subtitle={tl.subtitle} /><LoadingBlock label={tl.loading} rows={4} /></>;
+  if (uni === null) return <><PageHeader icon={BookOpen} tone="indigo" title={t.nav.items.library.label} subtitle={tl.subtitle} /><EmptyState title={tl.noUniTitle} body={tl.noUniBody} /></>;
   return <Library uni={uni} />;
 }
 
@@ -51,6 +54,8 @@ interface Ctx {
 }
 
 function Library({ uni }: { uni: string }) {
+  const { t, err } = useI18n();
+  const tl = t.library;
   const lib = useMemo(() => libraryApi(uni), [uni]);
   const planner = useMemo(() => plannerApi(uni), [uni]);
   const [tab, setTab] = useState<Tab>('review');
@@ -65,8 +70,8 @@ function Library({ uni }: { uni: string }) {
   }, []);
 
   useEffect(() => {
-    lib.summary().then(setSummary).catch((e) => setError(messageOf(e)));
-  }, [lib, tick]);
+    lib.summary().then(setSummary).catch((e) => setError(err(e)));
+  }, [lib, tick, err]);
   useEffect(() => {
     planner.courses().then(setCourses).catch(() => setCourses([]));
   }, [planner]);
@@ -86,46 +91,46 @@ function Library({ uni }: { uni: string }) {
     setError(null);
     try {
       const out = await fn();
-      setTick((t) => t + 1);
+      setTick((n) => n + 1);
       return out;
     } catch (e) {
-      setError(messageOf(e));
+      setError(err(e));
       return undefined;
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [err]);
   const courseName = useCallback((id: string | null) => courses.find((c) => c.id === id)?.title, [courses]);
   const ctx: Ctx = { lib, courses, courseName, run, busy, setGuard };
 
   const count: Partial<Record<Tab, number>> = summary
     ? { review: summary.cardsDue, cards: summary.cards, quizzes: summary.quizzes, mistakes: summary.openMistakes, notes: summary.notes }
     : {};
-  const go = (t: Tab) => {
-    if (t === tab) return;
+  const go = (next: Tab) => {
+    if (next === tab) return;
     if (guard.current && !window.confirm(guard.current)) return;
     guard.current = null;
     setError(null);
-    setTab(t);
+    setTab(next);
   };
 
   return (
     <>
-      <PageHeader icon={BookOpen} tone="indigo" title="Study Library" subtitle={SUBTITLE} />
+      <PageHeader icon={BookOpen} tone="indigo" title={t.nav.items.library.label} subtitle={tl.subtitle} />
 
       <div className="mb-6">
         <Segmented
-          label="Library sections"
+          label={tl.sections}
           tabs
           value={tab}
           onChange={go}
-          options={TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, count: count[t.id], alert: t.id === 'review' || t.id === 'mistakes' }))}
+          options={TABS.map((tb) => ({ id: tb.id, label: tl.tabs[tb.id], icon: tb.icon, count: count[tb.id], alert: tb.id === 'review' || tb.id === 'mistakes' }))}
         />
       </div>
 
       {error && <div className="mb-4"><ErrorNote text={error} /></div>}
 
-      <div key={tab} role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label} className="fade-in">
+      <div key={tab} role="tabpanel" aria-label={tl.tabs[tab]} className="fade-in">
         {tab === 'review' && <Review ctx={ctx} tick={tick} onAdd={() => go('cards')} />}
         {tab === 'cards' && <Cards ctx={ctx} tick={tick} />}
         {tab === 'quizzes' && <Quizzes ctx={ctx} tick={tick} />}
@@ -138,14 +143,16 @@ function Library({ uni }: { uni: string }) {
 
 // ---- Review: flashcards due today -----------------------------------------------------------
 
-const GRADES: { grade: Grade; label: string; hint: string; cls: string }[] = [
-  { grade: 'again', label: 'Again', hint: 'Forgot: see it tomorrow', cls: 'border-error/30 bg-error/5 text-error hover:bg-error/10' },
-  { grade: 'hard', label: 'Hard', hint: 'Remembered with effort', cls: 'border-warning/30 bg-warning/5 text-warning hover:bg-warning/10' },
-  { grade: 'good', label: 'Good', hint: 'Remembered', cls: 'border-blue/30 bg-blue/5 text-blue hover:bg-blue/10' },
-  { grade: 'easy', label: 'Easy', hint: 'Knew it at once', cls: 'border-success/30 bg-success/5 text-success hover:bg-success/10' },
+const GRADES: { grade: Grade; cls: string }[] = [
+  { grade: 'again', cls: 'border-error/30 bg-error/5 text-error hover:bg-error/10' },
+  { grade: 'hard', cls: 'border-warning/30 bg-warning/5 text-warning hover:bg-warning/10' },
+  { grade: 'good', cls: 'border-blue/30 bg-blue/5 text-blue hover:bg-blue/10' },
+  { grade: 'easy', cls: 'border-success/30 bg-success/5 text-success hover:bg-success/10' },
 ];
 
 function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => void }) {
+  const { t, fill, plural, day } = useI18n();
+  const tl = t.library;
   const [queue, setQueue] = useState<Card[] | null>(null);
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(0);
@@ -180,9 +187,11 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const at = e.target as HTMLElement | null;
       if (at?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (shown && ['1', '2', '3', '4'].includes(e.key)) {
+      // Arabic and Kurdish keyboards may type ١–٤ on the same keys.
+      const key = latinDigits(e.key);
+      if (shown && ['1', '2', '3', '4'].includes(key)) {
         e.preventDefault();
-        void gradeRef.current(GRADES[Number(e.key) - 1].grade);
+        void gradeRef.current(GRADES[Number(key) - 1].grade);
       } else if (!shown && e.key === ' ' && !at?.closest('button, a')) {
         e.preventDefault();
         setShown(true);
@@ -203,46 +212,46 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
     }
   }, [queue, done]);
 
-  if (queue === null) return <div className="mx-auto max-w-2xl"><LoadingBlock label="Loading cards…" rows={3} /></div>;
+  if (queue === null) return <div className="mx-auto max-w-2xl"><LoadingBlock label={tl.loadingCards} rows={3} /></div>;
 
   if (!card) {
     return done ? (
       <div className="card pop-in mx-auto max-w-2xl overflow-hidden text-center">
         <div className="brand-panel relative px-6 py-12">
-          <Star className="sparkle absolute left-10 top-8 size-4 text-gold" style={cssVars({ '--t': '2.8s' })} />
-          <Star className="sparkle absolute bottom-10 right-12 size-5 text-white/70" style={cssVars({ '--t': '3.4s', '--d': '-1.2s' })} />
+          <Star className="sparkle absolute start-10 top-8 size-4 text-gold" style={cssVars({ '--t': '2.8s' })} />
+          <Star className="sparkle absolute bottom-10 end-12 size-5 text-white/70" style={cssVars({ '--t': '3.4s', '--d': '-1.2s' })} />
           <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
             <svg viewBox="0 0 16 16" className="size-8" aria-hidden>
               <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="check-draw" />
             </svg>
           </span>
-          <p className="mt-4 text-xl font-bold">All done: {done} card{done > 1 ? 's' : ''} reviewed.</p>
-          {last && <p className="mt-1 text-sm text-white/75">The last one comes back on {dayLabel(last.dueDate)}.</p>}
+          <p className="mt-4 text-xl font-bold">{plural(tl.allDone, done)}</p>
+          {last && <p className="mt-1 text-sm text-white/75">{fill(tl.lastBack, { date: day(last.dueDate) })}</p>}
         </div>
         <div className="p-4">
-          <button onClick={onAdd} className="btn-ghost"><Plus size={15} aria-hidden /> Add flashcards</button>
+          <button onClick={onAdd} className="btn-ghost"><Plus size={15} aria-hidden /> {tl.addFlashcards}</button>
         </div>
       </div>
     ) : (
       <div className="mx-auto max-w-2xl">
         <EmptyState
-          title="No cards due today"
-          body={last ? `The last one comes back on ${dayLabel(last.dueDate)}.` : 'Add cards and they are due the same day, so you can review them straight away.'}
-          action={<button onClick={onAdd} className="btn-primary"><Plus size={15} aria-hidden /> Add flashcards</button>}
+          title={tl.noDueTitle}
+          body={last ? fill(tl.lastBack, { date: day(last.dueDate) }) : tl.noDueBody}
+          action={<button onClick={onAdd} className="btn-primary"><Plus size={15} aria-hidden /> {tl.addFlashcards}</button>}
         />
       </div>
     );
   }
 
   const total = done + queue.length;
-  const label = ctx.courseName(card.courseId) ?? 'Flashcard';
+  const label = ctx.courseName(card.courseId) ?? tl.flashcard;
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-3 flex items-center gap-3 text-sm">
-        <span className="font-semibold text-ink">{queue.length} left today</span>
-        {done > 0 && <span className="text-muted">· {done} done</span>}
-        <div className="ml-auto h-2 w-32 overflow-hidden rounded-full bg-bg-subtle ring-1 ring-line" role="progressbar" aria-label="Cards reviewed" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-          <div className="h-full rounded-full bg-gradient-to-r from-[#a78bfa] to-[#6366f1] transition-[width] duration-500" style={{ width: `${(done / total) * 100}%` }} />
+        <span className="font-semibold text-ink">{fill(tl.leftToday, { n: queue.length })}</span>
+        {done > 0 && <span className="text-muted">· {fill(tl.doneN, { n: done })}</span>}
+        <div className="ms-auto h-2 w-32 overflow-hidden rounded-full bg-bg-subtle ring-1 ring-line" role="progressbar" aria-label={tl.reviewedAria} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <div className="h-full rounded-full bg-gradient-to-r from-[#a78bfa] to-[#6366f1] transition-[width] duration-500 rtl:bg-gradient-to-l" style={{ width: `${(done / total) * 100}%` }} />
         </div>
       </div>
 
@@ -263,28 +272,28 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
       <div className="mt-4">
         {!shown ? (
           <button onClick={() => setShown(true)} className="btn-primary w-full py-3" autoFocus>
-            <RotateCcw size={16} aria-hidden /> Show answer
+            <RotateCcw size={16} aria-hidden /> {tl.showAnswer}
           </button>
         ) : (
-          <div className="fade-in grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="How well did you remember it?">
+          <div className="fade-in grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={tl.howWell}>
             {GRADES.map((b, i) => (
               <button
                 key={b.grade}
                 ref={b.grade === 'good' ? good : undefined}
                 disabled={ctx.busy}
                 onClick={() => grade(b.grade)}
-                className={`rounded-xl border-2 px-3 py-2.5 text-left transition-all active:scale-95 disabled:opacity-60 ${b.cls}`}
+                className={`rounded-xl border-2 px-3 py-2.5 text-start transition-all active:scale-95 disabled:opacity-60 ${b.cls}`}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{b.label}</span>
+                  <span className="font-semibold">{tl.grades[b.grade].label}</span>
                   <kbd aria-hidden className="hidden rounded-md border border-line bg-surface px-1.5 font-sans text-[10px] font-semibold text-muted sm:inline">{i + 1}</kbd>
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-snug opacity-80">{b.hint}</span>
+                <span className="mt-0.5 block text-[11px] leading-snug opacity-80">{tl.grades[b.grade].hint}</span>
               </button>
             ))}
           </div>
         )}
-        <p className="mt-3 hidden text-center text-xs text-muted sm:block">Tip: press Space to turn the card over, then 1 to 4 to answer.</p>
+        <p className="mt-3 hidden text-center text-xs text-muted sm:block">{tl.keysTip}</p>
       </div>
     </div>
   );
@@ -292,13 +301,14 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
 
 /** One side of a flashcard. The side facing away is hidden from screen readers too. */
 function Face({ back = false, hidden, label, children }: { back?: boolean; hidden: boolean; label: string; children: React.ReactNode }) {
+  const { t } = useI18n();
   return (
     <div aria-hidden={hidden} className={`card relative flex min-h-64 flex-col overflow-hidden p-6 sm:p-8 ${back ? 'flip-back' : ''}`}>
       <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${back ? 'tone-emerald' : 'tone-violet'}`} />
-      <span aria-hidden className={`pointer-events-none absolute -right-10 -top-10 size-40 rounded-full blur-2xl ${back ? 'bg-success/10' : 'bg-ai/10'}`} />
+      <span aria-hidden className={`pointer-events-none absolute -end-10 -top-10 size-40 rounded-full blur-2xl ${back ? 'bg-success/10' : 'bg-ai/10'}`} />
       <div className="relative mb-4 flex items-center justify-between gap-2">
         <span className="truncate text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>
-        <span className={`chip ${back ? 'bg-success/10 text-success' : 'bg-ai/10 text-ai'}`}>{back ? 'Answer' : 'Question'}</span>
+        <span className={`chip ${back ? 'bg-success/10 text-success' : 'bg-ai/10 text-ai'}`}>{back ? t.library.answer : t.library.question}</span>
       </div>
       <div className="relative flex flex-1 flex-col justify-center">{children}</div>
     </div>
@@ -308,6 +318,8 @@ function Face({ back = false, hidden, label, children }: { back?: boolean; hidde
 // ---- Flashcards -----------------------------------------------------------------------------
 
 function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
+  const { t, fill, plural, day, parts } = useI18n();
+  const tl = t.library;
   const [cards, setCards] = useState<Card[] | null>(null);
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
@@ -330,9 +342,9 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div className="flex items-center gap-2.5">
             <IconTile icon={Plus} tone="violet" size="sm" />
-            <h2 className="font-semibold text-ink">Add flashcards</h2>
+            <h2 className="font-semibold text-ink">{tl.addFlashcards}</h2>
           </div>
-          <Segmented size="sm" label="How many cards" value={mode} onChange={setMode} options={[{ id: 'one', label: 'One' }, { id: 'many', label: 'Many' }]} />
+          <Segmented size="sm" label={tl.howMany} value={mode} onChange={setMode} options={[{ id: 'one', label: tl.one }, { id: 'many', label: tl.many }]} />
         </div>
         <form
           className="space-y-3 p-4"
@@ -340,27 +352,27 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
             e.preventDefault();
             setNote(null);
             if (mode === 'one') {
-              if (await ctx.run(() => ctx.lib.addCard({ front, back, ...l }))) { setFront(''); setBack(''); setNote('Card added. It is due today.'); }
+              if (await ctx.run(() => ctx.lib.addCard({ front, back, ...l }))) { setFront(''); setBack(''); setNote(tl.cardAdded); }
             } else {
               const r = await ctx.run(() => ctx.lib.importCards({ text: bulk, ...l }));
-              if (r) { setBulk(''); setNote(`${r.added} card${r.added > 1 ? 's' : ''} added.`); }
+              if (r) { setBulk(''); setNote(plural(tl.cardsAdded, r.added)); }
             }
           }}
         >
           {mode === 'one' ? (
             <>
-              <textarea aria-label="Front" placeholder="Front: a question or term" value={front} onChange={(e) => setFront(e.target.value)} rows={2} className="input w-full" />
-              <textarea aria-label="Back" placeholder="Back: the answer" value={back} onChange={(e) => setBack(e.target.value)} rows={3} className="input w-full" />
+              <textarea dir="auto" aria-label={tl.front} placeholder={tl.frontPlaceholder} value={front} onChange={(e) => setFront(e.target.value)} rows={2} className="input w-full" />
+              <textarea dir="auto" aria-label={tl.back} placeholder={tl.backPlaceholder} value={back} onChange={(e) => setBack(e.target.value)} rows={3} className="input w-full" />
             </>
           ) : (
             <>
-              <textarea aria-label="Cards, one per line" placeholder={'One card per line:\nOhm’s law :: V = I·R\nNyquist rate :: twice the highest frequency'} value={bulk} onChange={(e) => setBulk(e.target.value)} rows={7} className="input w-full font-mono text-xs" />
-              <p className="text-xs text-muted">Write front :: back on each line, or paste two columns from a spreadsheet.</p>
+              <textarea dir="auto" aria-label={tl.bulkLabel} placeholder={tl.bulkPlaceholder} value={bulk} onChange={(e) => setBulk(e.target.value)} rows={7} className="input w-full font-mono text-xs" />
+              <p className="text-xs text-muted">{tl.bulkHint}</p>
             </>
           )}
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
           <button disabled={ctx.busy || (mode === 'one' ? !front.trim() || !back.trim() : !bulk.trim())} className="btn-primary w-full">
-            <Plus size={15} aria-hidden />{mode === 'one' ? 'Add card' : 'Add cards'}
+            <Plus size={15} aria-hidden />{mode === 'one' ? tl.addCard : tl.addCards}
           </button>
           {note && <p className="fade-in flex items-center gap-1.5 text-xs font-medium text-success" role="status"><Check size={14} aria-hidden /> {note}</p>}
         </form>
@@ -368,17 +380,17 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
       <Panel>
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-          <h2 className="font-semibold text-ink">All cards</h2>
+          <h2 className="font-semibold text-ink">{tl.allCards}</h2>
           <span className="chip bg-bg-subtle text-muted">{cards?.length ?? 0}</span>
-          {cards && cards.length > 5 && <SearchBox label="Search cards" value={query} onChange={setQuery} className="w-full sm:ml-auto sm:w-56" />}
+          {cards && cards.length > 5 && <SearchBox label={tl.searchCards} value={query} onChange={setQuery} className="w-full sm:ms-auto sm:w-56" />}
         </div>
         {cards === null ? (
-          <LoadingLine label="Loading cards…" className="p-5" />
+          <LoadingLine label={tl.loadingCards} className="p-5" />
         ) : shown.length === 0 ? (
           <EmptyState
             compact
-            title={cards.length ? 'No card matches' : 'No flashcards yet'}
-            body={cards.length ? 'Try other words.' : 'Write your first card. It is due today, so you can review it straight away.'}
+            title={cards.length ? tl.noCardMatch : tl.noCardsTitle}
+            body={cards.length ? tl.tryOtherWords : tl.noCardsBody}
           />
         ) : (
           <ul className="divide-y divide-line">
@@ -389,13 +401,13 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
                   <p dir="auto" className="text-sm font-semibold text-ink">{c.front}</p>
                   <p dir="auto" className="mt-0.5 text-sm text-muted">{c.back}</p>
                   <p className="mt-1 text-xs text-muted">
-                    {[ctx.courseName(c.courseId), c.due ? 'Due today' : `Next ${dayLabel(c.dueDate)}`, c.reps ? `${c.reps} in a row` : 'New', c.lapses ? `forgotten ${c.lapses}×` : ''].filter(Boolean).join(' · ')}
+                    {parts([ctx.courseName(c.courseId), c.due ? tl.dueToday : fill(tl.nextOn, { date: day(c.dueDate) }), c.reps ? fill(tl.inARow, { n: c.reps }) : tl.new, c.lapses ? fill(tl.forgotten, { n: c.lapses }) : ''])}
                   </p>
                 </div>
-                {c.due && <span className="chip bg-gold-soft text-gold-ink">Due</span>}
+                {c.due && <span className="chip bg-gold-soft text-gold-ink">{tl.due}</span>}
                 <button
-                  aria-label={`Delete card "${c.front}"`}
-                  onClick={() => window.confirm(`Delete the card "${short(c.front)}"? This cannot be undone.`) && ctx.run(() => ctx.lib.removeCard(c.id))}
+                  aria-label={fill(tl.deleteCardAria, { front: c.front })}
+                  onClick={() => window.confirm(fill(tl.deleteCardConfirm, { front: short(c.front) })) && ctx.run(() => ctx.lib.removeCard(c.id))}
                   className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
                 >
                   <Trash2 size={14} />
@@ -412,6 +424,8 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 // ---- Quizzes --------------------------------------------------------------------------------
 
 function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
+  const { t, fill, plural, parts } = useI18n();
+  const tl = t.library;
   const [list, setList] = useState<QuizListItem[] | null>(null);
   const [mode, setMode] = useState<{ kind: 'list' } | { kind: 'new' } | { kind: 'take'; quiz: Quiz }>({ kind: 'list' });
 
@@ -422,21 +436,21 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   if (mode.kind === 'new') return <QuizBuilder ctx={ctx} onDone={() => setMode({ kind: 'list' })} />;
   if (mode.kind === 'take') return <TakeQuiz ctx={ctx} quiz={mode.quiz} onClose={() => setMode({ kind: 'list' })} />;
 
-  const topicName = (id: string | null) => ctx.courses.flatMap((c) => c.topics).find((t) => t.id === id)?.title;
-  const newQuiz = <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={15} aria-hidden />New quiz</button>;
+  const topicName = (id: string | null) => ctx.courses.flatMap((c) => c.topics).find((tp) => tp.id === id)?.title;
+  const newQuiz = <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={15} aria-hidden />{tl.newQuiz}</button>;
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div className="flex items-center gap-2.5">
           <IconTile icon={CircleHelp} tone="blue" size="sm" />
-          <h2 className="font-semibold text-ink">Your quizzes</h2>
+          <h2 className="font-semibold text-ink">{tl.yourQuizzes}</h2>
         </div>
         {list && list.length > 0 && newQuiz}
       </div>
       {list === null ? (
-        <LoadingLine label="Loading quizzes…" className="p-5" />
+        <LoadingLine label={tl.loadingQuizzes} className="p-5" />
       ) : list.length === 0 ? (
-        <EmptyState compact title="No quizzes yet" body="Write one to test yourself. Wrong answers go to your mistake notebook." action={newQuiz} />
+        <EmptyState compact title={tl.noQuizzesTitle} body={tl.noQuizzesBody} action={newQuiz} />
       ) : (
         <ul className="grid gap-3 p-4 sm:grid-cols-2">
           {list.map((q, i) => {
@@ -447,14 +461,14 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                 <div className="flex items-start gap-3">
                   <IconTile icon={CircleHelp} tone={tone} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-ink">{q.title}</p>
+                    <p className="font-semibold text-ink"><bdi>{q.title}</bdi></p>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[ctx.courseName(q.courseId), topicName(q.topicId), `${q.questions} question${q.questions > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
+                      {parts([ctx.courseName(q.courseId), topicName(q.topicId), plural(tl.questions, q.questions)])}
                     </p>
                   </div>
                   <button
-                    aria-label={`Delete quiz "${q.title}"`}
-                    onClick={() => window.confirm(`Delete the quiz "${short(q.title)}" and its past scores? This cannot be undone.`) && ctx.run(() => ctx.lib.removeQuiz(q.id))}
+                    aria-label={fill(tl.deleteQuizAria, { title: q.title })}
+                    onClick={() => window.confirm(fill(tl.deleteQuizConfirm, { title: short(q.title) })) && ctx.run(() => ctx.lib.removeQuiz(q.id))}
                     className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
                   >
                     <Trash2 size={14} />
@@ -463,20 +477,20 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                 <div className="mt-4 flex items-end gap-3">
                   {q.last && pct !== null ? (
                     <div className="flex-1">
-                      <div className="flex justify-between text-xs"><span className="text-muted">Last score</span><span className="font-semibold text-ink">{q.last.score}/{q.last.total}</span></div>
+                      <div className="flex justify-between text-xs"><span className="text-muted">{tl.lastScore}</span><span className="font-semibold text-ink">{q.last.score}/{q.last.total}</span></div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-bg-subtle">
                         <div className={`bar-reveal h-full rounded-full tone-${tone}`} style={{ width: `${Math.max(pct, 4)}%` }} />
                       </div>
                     </div>
                   ) : (
-                    <span className="flex-1 text-xs text-muted">Not taken yet</span>
+                    <span className="flex-1 text-xs text-muted">{tl.notTaken}</span>
                   )}
                   <button
                     disabled={ctx.busy}
                     onClick={async () => { const quiz = await ctx.run(() => ctx.lib.quiz(q.id)); if (quiz) setMode({ kind: 'take', quiz }); }}
                     className="btn-ghost"
                   >
-                    <Play size={14} aria-hidden /> {q.last ? 'Retake' : 'Take'}
+                    <Play size={14} aria-hidden /> {q.last ? tl.retake : tl.take}
                   </button>
                 </div>
               </li>
@@ -491,6 +505,8 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 const blankQuestion = (): QuizQuestion => ({ prompt: '', choices: ['', ''], answerIndex: 0, explanation: '' });
 
 function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
+  const { t, fill } = useI18n();
+  const tl = t.library;
   const [title, setTitle] = useState('');
   const [labels, setLabels] = useState({ courseId: '', topicId: '' });
   const [qs, setQs] = useState<QuizQuestion[]>([blankQuestion()]);
@@ -499,12 +515,12 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
   const started = !!(title.trim() || qs.some((q) => q.prompt.trim() || q.choices.some((c) => c.trim())));
 
   useEffect(() => {
-    ctx.setGuard(started ? 'Leave this quiz without saving it?' : null);
+    ctx.setGuard(started ? tl.leaveQuiz : null);
     return () => ctx.setGuard(null);
-  }, [started, ctx.setGuard]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [started, ctx.setGuard, tl.leaveQuiz]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cancel = () => {
-    if (started && !window.confirm('Leave this quiz without saving it?')) return;
+    if (started && !window.confirm(tl.leaveQuiz)) return;
     onDone();
   };
 
@@ -531,12 +547,12 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
         <div className="space-y-3 p-5">
           <div className="flex items-center gap-3">
             <IconTile icon={PencilLine} tone="blue" size="sm" />
-            <h2 className="flex-1 font-semibold text-ink">New quiz</h2>
-            <button type="button" onClick={cancel} aria-label="Cancel" className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={18} /></button>
+            <h2 className="flex-1 font-semibold text-ink">{tl.newQuiz}</h2>
+            <button type="button" onClick={cancel} aria-label={t.common.cancel} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={18} /></button>
           </div>
-          <input aria-label="Quiz title" placeholder="Title, e.g. Fourier series check" value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
+          <input dir="auto" aria-label={tl.quizTitle} placeholder={tl.quizTitlePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
-          <p className="text-xs text-muted">Pick a topic and a score of 80% or more marks it mastered in My Planner.</p>
+          <p className="text-xs text-muted">{tl.masteryHint}</p>
         </div>
       </Panel>
 
@@ -545,42 +561,44 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
           <div className="space-y-2 p-5">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                <span className="tone-navy grid size-6 place-items-center rounded-lg text-[11px] text-white">{i + 1}</span> Question {i + 1}
+                <span className="tone-navy grid size-6 place-items-center rounded-lg text-[11px] text-white">{i + 1}</span> {fill(tl.questionN, { n: i + 1 })}
               </span>
               {qs.length > 1 && (
-                <button type="button" aria-label={`Remove question ${i + 1}`} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>
+                <button type="button" aria-label={fill(tl.removeQuestion, { n: i + 1 })} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>
               )}
             </div>
-            <textarea aria-label={`Question ${i + 1}`} placeholder="The question" value={q.prompt} onChange={(e) => set(i, { prompt: e.target.value })} rows={2} className="input w-full" />
+            <textarea dir="auto" aria-label={fill(tl.questionN, { n: i + 1 })} placeholder={tl.questionPlaceholder} value={q.prompt} onChange={(e) => set(i, { prompt: e.target.value })} rows={2} className="input w-full" />
             <fieldset className="space-y-1.5">
-              <legend className="mb-1 text-xs text-muted">Choices: tick the right one</legend>
+              <legend className="mb-1 text-xs text-muted">{tl.choicesLegend}</legend>
               {q.choices.map((c, k) => (
                 <div key={k} className="flex items-center gap-2">
-                  <input type="radio" name={`answer-${i}`} aria-label={`Choice ${k + 1} is right`} checked={q.answerIndex === k} onChange={() => set(i, { answerIndex: k })} className="size-4 shrink-0 accent-[var(--blue-fill)]" />
-                  <input aria-label={`Choice ${k + 1}`} placeholder={`Choice ${k + 1}`} value={c} onChange={(e) => set(i, { choices: q.choices.map((x, j) => (j === k ? e.target.value : x)) })} className={`input flex-1 py-1 ${q.answerIndex === k ? 'border-success/50' : ''}`} />
+                  <input type="radio" name={`answer-${i}`} aria-label={fill(tl.choiceRight, { n: k + 1 })} checked={q.answerIndex === k} onChange={() => set(i, { answerIndex: k })} className="size-4 shrink-0 accent-[var(--blue-fill)]" />
+                  <input dir="auto" aria-label={fill(tl.choiceN, { n: k + 1 })} placeholder={fill(tl.choiceN, { n: k + 1 })} value={c} onChange={(e) => set(i, { choices: q.choices.map((x, j) => (j === k ? e.target.value : x)) })} className={`input flex-1 py-1 ${q.answerIndex === k ? 'border-success/50' : ''}`} />
                   {q.choices.length > 2 && (
-                    <button type="button" aria-label={`Remove choice ${k + 1}`} onClick={() => set(i, { choices: q.choices.filter((_, j) => j !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })} className="rounded-lg p-1 text-muted transition-colors hover:text-error"><X size={14} /></button>
+                    <button type="button" aria-label={fill(tl.removeChoice, { n: k + 1 })} onClick={() => set(i, { choices: q.choices.filter((_, j) => j !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })} className="rounded-lg p-1 text-muted transition-colors hover:text-error"><X size={14} /></button>
                   )}
                 </div>
               ))}
               {q.choices.length < 8 && (
-                <button type="button" onClick={() => set(i, { choices: [...q.choices, ''] })} className="text-xs font-medium text-blue hover:underline">+ Add a choice</button>
+                <button type="button" onClick={() => set(i, { choices: [...q.choices, ''] })} className="text-xs font-medium text-blue hover:underline">{tl.addChoice}</button>
               )}
             </fieldset>
-            <input aria-label={`Explanation for question ${i + 1}`} placeholder="Why it is right (optional, shown after answering)" value={q.explanation ?? ''} onChange={(e) => set(i, { explanation: e.target.value })} className="input w-full" />
+            <input dir="auto" aria-label={fill(tl.explanationAria, { n: i + 1 })} placeholder={tl.explanationPlaceholder} value={q.explanation ?? ''} onChange={(e) => set(i, { explanation: e.target.value })} className="input w-full" />
           </div>
         </Panel>
       ))}
 
       <div className="flex flex-wrap gap-2">
-        {qs.length < 50 && <button type="button" onClick={() => setQs((all) => [...all, blankQuestion()])} className="btn-ghost"><Plus size={15} aria-hidden />Add question</button>}
-        <button disabled={ctx.busy || !ready} className="btn-primary"><Check size={15} aria-hidden /> Save quiz</button>
+        {qs.length < 50 && <button type="button" onClick={() => setQs((all) => [...all, blankQuestion()])} className="btn-ghost"><Plus size={15} aria-hidden />{tl.addQuestion}</button>}
+        <button disabled={ctx.busy || !ready} className="btn-primary"><Check size={15} aria-hidden /> {tl.saveQuiz}</button>
       </div>
     </form>
   );
 }
 
 function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () => void }) {
+  const { t, fill, plural } = useI18n();
+  const tl = t.library;
   const [answers, setAnswers] = useState<number[]>(() => quiz.questions.map(() => -1));
   const [result, setResult] = useState<AttemptResult | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -588,9 +606,9 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
   const inProgress = answered > 0 && !result;
 
   useEffect(() => {
-    ctx.setGuard(inProgress ? 'Leave this quiz? Your answers so far will be lost.' : null);
+    ctx.setGuard(inProgress ? tl.leaveTaking : null);
     return () => ctx.setGuard(null);
-  }, [inProgress, ctx.setGuard]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inProgress, ctx.setGuard, tl.leaveTaking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const check = async () => {
     const r = await ctx.run(() => ctx.lib.attempt(quiz.id, answers));
@@ -601,7 +619,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
     else if (r.mastered) celebrate(undefined, { count: 24 });
   };
   const leave = () => {
-    if (inProgress && !window.confirm('Leave this quiz? Your answers so far will be lost.')) return;
+    if (inProgress && !window.confirm(tl.leaveTaking)) return;
     ctx.setGuard(null);
     onClose();
   };
@@ -610,15 +628,15 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
     <div className="mx-auto max-w-2xl space-y-4">
       <div ref={top} className="flex scroll-mt-24 flex-wrap items-center gap-3">
         <IconTile icon={CircleHelp} tone="blue" size="sm" />
-        <h2 className="min-w-0 flex-1 text-lg font-bold text-ink">{quiz.title}</h2>
-        <button onClick={leave} className="btn-ghost">Back to quizzes</button>
+        <h2 dir="auto" className="min-w-0 flex-1 text-lg font-bold text-ink">{quiz.title}</h2>
+        <button onClick={leave} className="btn-ghost">{tl.backToQuizzes}</button>
       </div>
 
       {result ? (
         <QuizResult result={result} onRetry={() => { setResult(null); setAnswers(quiz.questions.map(() => -1)); }} />
       ) : (
         <div className="flex items-center gap-3 text-xs text-muted">
-          <span>{answered} of {quiz.questions.length} answered</span>
+          <span>{fill(tl.answeredOf, { n: answered, total: quiz.questions.length })}</span>
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-subtle ring-1 ring-line">
             <div className="tone-blue h-full rounded-full transition-[width] duration-300" style={{ width: `${(answered / Math.max(1, quiz.questions.length)) * 100}%` }} />
           </div>
@@ -637,7 +655,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
                       {r ? (r.correct ? <Check size={14} /> : <X size={14} />) : i + 1}
                     </span>
                     <span dir="auto" className="pt-0.5">{q.prompt}</span>
-                    {r && <span className="sr-only">{r.correct ? '(you got it right)' : '(you got it wrong)'}</span>}
+                    {r && <span className="sr-only">{r.correct ? tl.gotRight : tl.gotWrong}</span>}
                   </span>
                 </legend>
                 <div className="space-y-2">
@@ -658,17 +676,17 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
                       <label key={k} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm text-ink transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${r ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'} ${tone}`}>
                         <input type="radio" name={`q-${i}`} checked={picked} disabled={!!result} onChange={() => setAnswers((a) => a.map((x, j) => (j === i ? k : x)))} className="sr-only" />
                         <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-lg text-xs font-bold transition-colors ${right ? 'bg-success-fill text-white' : wrong ? 'bg-error-fill text-white' : picked ? 'tone-navy text-white' : 'bg-bg-subtle text-muted'}`}>
-                          {right ? <Check size={13} /> : wrong ? <X size={13} /> : String.fromCharCode(65 + k)}
+                          {right ? <Check size={13} /> : wrong ? <X size={13} /> : tl.letters[k] ?? String(k + 1)}
                         </span>
                         <span dir="auto" className="flex-1">{c}</span>
-                        {right && <span className="sr-only">(right answer)</span>}
-                        {wrong && <span className="sr-only">(your answer, wrong)</span>}
+                        {right && <span className="sr-only">{tl.rightAnswer}</span>}
+                        {wrong && <span className="sr-only">{tl.yourWrong}</span>}
                       </label>
                     );
                   })}
                 </div>
                 {r && !r.correct && r.explanation && (
-                  <p className="fade-in mt-3 rounded-xl bg-bg-subtle px-3 py-2 text-sm text-muted"><b className="text-ink">Why: </b>{r.explanation}</p>
+                  <p className="fade-in mt-3 rounded-xl bg-bg-subtle px-3 py-2 text-sm text-muted"><b className="text-ink">{tl.why}</b><bdi>{r.explanation}</bdi></p>
                 )}
               </fieldset>
             </div>
@@ -678,7 +696,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
 
       {!result && (
         <button disabled={ctx.busy} onClick={check} className="btn-primary w-full py-3">
-          <Check size={16} aria-hidden /> Check answers{answers.includes(-1) ? ` (${answers.filter((a) => a < 0).length} unanswered)` : ''}
+          <Check size={16} aria-hidden /> {answers.includes(-1) ? plural(tl.unanswered, answers.filter((a) => a < 0).length) : tl.checkAnswers}
         </button>
       )}
     </div>
@@ -686,24 +704,26 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
 }
 
 function QuizResult({ result, onRetry }: { result: AttemptResult; onRetry: () => void }) {
+  const { t, fill, plural } = useI18n();
+  const tl = t.library;
   const share = result.total ? result.score / result.total : 0;
   const pct = Math.round(share * 100);
   const strong = pct >= 80;
-  const head = result.score === result.total ? 'Full marks!' : strong ? 'Great work.' : pct >= 50 ? 'Good effort.' : 'Keep going.';
+  const head = result.score === result.total ? tl.fullMarks : strong ? tl.greatWork : pct >= 50 ? tl.goodEffort : tl.keepGoing;
   const more = [
-    result.mastered ? 'Topic marked mastered in My Planner.' : '',
-    result.newMistakes ? `${result.newMistakes} wrong answer${result.newMistakes > 1 ? 's' : ''} added to your mistake notebook.` : '',
-    result.putRight ? `${result.putRight} earlier mistake${result.putRight > 1 ? 's' : ''} put right.` : '',
-  ].filter(Boolean).join(' ') || 'Nothing new for your mistake notebook.';
+    result.mastered ? tl.masteredNote : '',
+    result.newMistakes ? plural(tl.newMistakes, result.newMistakes) : '',
+    result.putRight ? plural(tl.putRight, result.putRight) : '',
+  ].filter(Boolean).join(' ') || tl.nothingNew;
   return (
     <div role="status" className="card pop-in flex flex-wrap items-center gap-5 p-5">
-      <ProgressRing value={share} size={96} stroke={9} track="var(--bg-subtle)" from={strong ? '#4ade80' : '#93c5fd'} to={strong ? '#16a34a' : '#2563eb'} label={`${pct}% correct`}>
+      <ProgressRing value={share} size={96} stroke={9} track="var(--bg-subtle)" from={strong ? '#4ade80' : '#93c5fd'} to={strong ? '#16a34a' : '#2563eb'} label={fill(tl.percentCorrect, { n: pct })}>
         <span className="text-lg font-bold text-ink">{result.score}/{result.total}</span>
       </ProgressRing>
       <div className="min-w-0 flex-1">
-        <p className="text-lg font-bold text-ink">{head} You scored {result.score} of {result.total}.</p>
+        <p className="text-lg font-bold text-ink">{fill(tl.youScored, { head, score: result.score, total: result.total })}</p>
         <p className="mt-1 text-sm text-muted">{more}</p>
-        <button onClick={onRetry} className="btn-ghost mt-3"><RotateCcw size={14} aria-hidden /> Try again</button>
+        <button onClick={onRetry} className="btn-ghost mt-3"><RotateCcw size={14} aria-hidden /> {t.common.tryAgain}</button>
       </div>
     </div>
   );
@@ -712,6 +732,8 @@ function QuizResult({ result, onRetry }: { result: AttemptResult; onRetry: () =>
 // ---- Mistake notebook -----------------------------------------------------------------------
 
 function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
+  const { t, fill, day, parts } = useI18n();
+  const tl = t.library;
   const [resolved, setResolved] = useState(false);
   const [list, setList] = useState<Mistake[] | null>(null);
   const [form, setForm] = useState({ question: '', wrongAnswer: '', rightAnswer: '', note: '' });
@@ -736,36 +758,36 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         >
           <div className="flex items-center gap-2.5">
             <IconTile icon={TriangleAlert} tone="rose" size="sm" />
-            <h2 className="font-semibold text-ink">Log a mistake</h2>
+            <h2 className="font-semibold text-ink">{tl.logMistake}</h2>
           </div>
-          <textarea aria-label="Question" placeholder="The question you got wrong" value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} rows={2} className="input w-full" />
-          <input aria-label="Your answer" placeholder="What you answered (optional)" value={form.wrongAnswer} onChange={(e) => setForm({ ...form, wrongAnswer: e.target.value })} className="input w-full" />
-          <input aria-label="Right answer" placeholder="The right answer" value={form.rightAnswer} onChange={(e) => setForm({ ...form, rightAnswer: e.target.value })} className="input w-full" />
-          <input aria-label="Note" placeholder="Why, in your words (optional)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="input w-full" />
+          <textarea dir="auto" aria-label={tl.mQuestion} placeholder={tl.mQuestionPlaceholder} value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} rows={2} className="input w-full" />
+          <input dir="auto" aria-label={tl.yourAnswer} placeholder={tl.yourAnswerPlaceholder} value={form.wrongAnswer} onChange={(e) => setForm({ ...form, wrongAnswer: e.target.value })} className="input w-full" />
+          <input dir="auto" aria-label={tl.rightAnswerLabel} placeholder={tl.rightAnswerPlaceholder} value={form.rightAnswer} onChange={(e) => setForm({ ...form, rightAnswer: e.target.value })} className="input w-full" />
+          <input dir="auto" aria-label={tl.noteLabel} placeholder={tl.notePlaceholder} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="input w-full" />
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
-          <button disabled={ctx.busy || !form.question.trim() || !form.rightAnswer.trim()} className="btn-primary w-full"><Plus size={15} aria-hidden /> Add to notebook</button>
-          <p className="text-xs text-muted">Wrong quiz answers are added for you.</p>
+          <button disabled={ctx.busy || !form.question.trim() || !form.rightAnswer.trim()} className="btn-primary w-full"><Plus size={15} aria-hidden /> {tl.addToNotebook}</button>
+          <p className="text-xs text-muted">{tl.autoAdded}</p>
         </form>
       </Panel>
 
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <h2 className="font-semibold text-ink">Mistake notebook</h2>
+          <h2 className="font-semibold text-ink">{tl.notebook}</h2>
           <Segmented
             size="sm"
-            label="Show"
+            label={tl.show}
             value={resolved ? 'right' : 'open'}
             onChange={(v) => { setList(null); setResolved(v === 'right'); }}
-            options={[{ id: 'open', label: 'Open' }, { id: 'right', label: 'Put right' }]}
+            options={[{ id: 'open', label: tl.open }, { id: 'right', label: tl.putRightTab }]}
           />
         </div>
         {list === null ? (
-          <LoadingLine label="Loading mistakes…" className="p-5" />
+          <LoadingLine label={tl.loadingMistakes} className="p-5" />
         ) : list.length === 0 ? (
           <EmptyState
             compact
-            title={resolved ? 'Nothing put right yet' : 'No open mistakes. Nice.'}
-            body={resolved ? 'Mistakes you mark as “Got it now” are kept here.' : 'Log one when an answer catches you out, and it comes back in your review sessions.'}
+            title={resolved ? tl.nothingRightTitle : tl.noOpenTitle}
+            body={resolved ? tl.nothingRightBody : tl.noOpenBody}
           />
         ) : (
           <ul className="divide-y divide-line">
@@ -777,16 +799,16 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                     {m.wrongAnswer && (
                       <p className="flex items-start gap-2 rounded-lg bg-error/5 px-2.5 py-1.5">
                         <X size={14} className="mt-0.5 shrink-0 text-error" aria-hidden />
-                        <span><span className="text-muted">You said: </span><span dir="auto" className="text-ink">{m.wrongAnswer}</span></span>
+                        <span><span className="text-muted">{tl.youSaid}</span><bdi className="text-ink">{m.wrongAnswer}</bdi></span>
                       </p>
                     )}
                     <p className="flex items-start gap-2 rounded-lg bg-success/5 px-2.5 py-1.5">
                       <Check size={14} className="mt-0.5 shrink-0 text-success" aria-hidden />
-                      <span><span className="text-muted">Right: </span><span dir="auto" className="font-medium text-ink">{m.rightAnswer}</span></span>
+                      <span><span className="text-muted">{tl.right}</span><bdi className="font-medium text-ink">{m.rightAnswer}</bdi></span>
                     </p>
                   </div>
-                  {m.note && <p dir="auto" className="mt-2 text-sm italic text-muted">“{m.note}”</p>}
-                  <p className="mt-2 text-xs text-muted">{[ctx.courseName(m.courseId), m.source === 'quiz_question' ? 'From a quiz' : 'Added by you', dayLabel(m.createdAt.slice(0, 10))].filter(Boolean).join(' · ')}</p>
+                  {m.note && <p dir="auto" className="mt-2 text-sm italic text-muted rtl:not-italic">{fill(tl.quoted, { text: m.note })}</p>}
+                  <p className="mt-2 text-xs text-muted">{parts([ctx.courseName(m.courseId), m.source === 'quiz_question' ? tl.fromQuiz : tl.addedByYou, day(m.createdAt.slice(0, 10))])}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
@@ -797,11 +819,11 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                     }}
                     className={m.resolved ? 'btn-ghost' : 'btn-primary'}
                   >
-                    {m.resolved ? <><RotateCcw size={14} aria-hidden /> Reopen</> : <><Check size={14} aria-hidden /> Got it now</>}
+                    {m.resolved ? <><RotateCcw size={14} aria-hidden /> {tl.reopen}</> : <><Check size={14} aria-hidden /> {tl.gotItNow}</>}
                   </button>
                   <button
-                    aria-label="Delete mistake"
-                    onClick={() => window.confirm('Delete this mistake from your notebook? This cannot be undone.') && ctx.run(() => ctx.lib.removeMistake(m.id))}
+                    aria-label={tl.deleteMistake}
+                    onClick={() => window.confirm(tl.deleteMistakeConfirm) && ctx.run(() => ctx.lib.removeMistake(m.id))}
                     className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
                   >
                     <Trash2 size={14} />
@@ -818,9 +840,9 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
 // ---- Notes ----------------------------------------------------------------------------------
 
-const DISCARD = 'You have unsaved changes in this note. Discard them?';
-
 function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
+  const { t, fill, date, day, parts } = useI18n();
+  const tl = t.library;
   const [list, setList] = useState<NoteListItem[] | null>(null);
   const [open, setOpen] = useState<Note | 'new' | null>(null);
   const [draft, setDraft] = useState({ title: '', body: '', courseId: '' });
@@ -837,15 +859,15 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
       : draft.title !== open.title || draft.body !== open.body || draft.courseId !== (open.courseId ?? '');
 
   useEffect(() => {
-    ctx.setGuard(dirty ? DISCARD : null);
+    ctx.setGuard(dirty ? tl.discard : null);
     return () => ctx.setGuard(null);
-  }, [dirty, ctx.setGuard]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dirty, ctx.setGuard, tl.discard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const edit = (n: Note | 'new') => {
     setOpen(n);
     setDraft(n === 'new' ? { title: '', body: '', courseId: '' } : { title: n.title, body: n.body, courseId: n.courseId ?? '' });
   };
-  const mayLeave = () => !dirty || window.confirm(DISCARD);
+  const mayLeave = () => !dirty || window.confirm(tl.discard);
   const q = query.trim().toLowerCase();
   const shown = (list ?? []).filter((n) => !q || (n.title + ' ' + n.excerpt).toLowerCase().includes(q));
 
@@ -853,13 +875,13 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[20rem_1fr]">
       <Panel className="h-fit">
         <div className="space-y-2 border-b border-line p-3">
-          <button onClick={() => mayLeave() && edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />New note</button>
-          <SearchBox label="Search notes" value={query} onChange={setQuery} />
+          <button onClick={() => mayLeave() && edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />{tl.newNote}</button>
+          <SearchBox label={tl.searchNotes} value={query} onChange={setQuery} />
         </div>
         {list === null ? (
-          <LoadingLine label="Loading notes…" className="p-4" />
+          <LoadingLine label={tl.loadingNotes} className="p-4" />
         ) : shown.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted">{list.length ? 'No note matches.' : 'No notes yet.'}</p>
+          <p className="px-5 py-8 text-center text-sm text-muted">{list.length ? tl.noNoteMatch : tl.noNotes}</p>
         ) : (
           <ul className="max-h-[34rem] space-y-1 overflow-y-auto p-2">
             {shown.map((n) => {
@@ -873,12 +895,12 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                       const full = await ctx.run(() => ctx.lib.note(n.id));
                       if (full) edit(full);
                     }}
-                    className={`relative w-full rounded-xl px-3 py-2.5 text-left transition-colors ${on ? 'bg-blue-pale' : 'hover:bg-bg-subtle'}`}
+                    className={`relative w-full rounded-xl px-3 py-2.5 text-start transition-colors ${on ? 'bg-blue-pale' : 'hover:bg-bg-subtle'}`}
                   >
-                    {on && <span aria-hidden className="tone-navy absolute inset-y-2 left-0 w-1 rounded-full" />}
-                    <p className="truncate text-sm font-semibold text-ink">{n.title}</p>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted">{n.excerpt || 'Empty note'}</p>
-                    <p className="mt-1 text-[11px] text-muted">{[ctx.courseName(n.courseId), dayLabel(n.updatedAt.slice(0, 10))].filter(Boolean).join(' · ')}</p>
+                    {on && <span aria-hidden className="tone-navy absolute inset-y-2 start-0 w-1 rounded-full" />}
+                    <p dir="auto" className="truncate text-sm font-semibold text-ink">{n.title}</p>
+                    <p dir="auto" className="mt-0.5 line-clamp-2 text-xs text-muted">{n.excerpt || tl.emptyNote}</p>
+                    <p className="mt-1 text-[11px] text-muted">{parts([ctx.courseName(n.courseId), day(n.updatedAt.slice(0, 10))])}</p>
                   </button>
                 </li>
               );
@@ -891,9 +913,9 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         {open === null ? (
           <EmptyState
             compact
-            title="Pick a note, or start a new one"
-            body="Write up lectures in your own words. Link a note to a course to find it faster."
-            action={<button onClick={() => edit('new')} className="btn-primary"><Plus size={15} aria-hidden /> New note</button>}
+            title={tl.pickNoteTitle}
+            body={tl.pickNoteBody}
+            action={<button onClick={() => edit('new')} className="btn-primary"><Plus size={15} aria-hidden /> {tl.newNote}</button>}
           />
         ) : (
           <form
@@ -914,31 +936,31 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
               if (saved) edit(saved);
             }}
           >
-            <input aria-label="Note title" placeholder="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="input w-full text-base font-semibold" />
-            <select aria-label="Course" value={draft.courseId} onChange={(e) => setDraft({ ...draft, courseId: e.target.value })} className="input w-full">
-              <option value="">No course</option>
+            <input dir="auto" aria-label={tl.noteTitle} placeholder={tl.titlePlaceholder} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="input w-full text-base font-semibold" />
+            <select aria-label={tl.course} value={draft.courseId} onChange={(e) => setDraft({ ...draft, courseId: e.target.value })} className="input w-full">
+              <option value="">{tl.noCourse}</option>
               {ctx.courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
-            <textarea aria-label="Note" dir="auto" placeholder="Write your notes…" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={16} className="input min-h-72 w-full flex-1 leading-relaxed" />
+            <textarea aria-label={tl.noteBody} dir="auto" placeholder={tl.bodyPlaceholder} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={16} className="input min-h-72 w-full flex-1 leading-relaxed" />
             <div className="flex flex-wrap items-center gap-2">
-              <button disabled={ctx.busy || !draft.title.trim()} className="btn-primary"><Check size={15} aria-hidden /> Save</button>
+              <button disabled={ctx.busy || !draft.title.trim()} className="btn-primary"><Check size={15} aria-hidden /> {t.common.save}</button>
               {open !== 'new' && (
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!window.confirm(`Delete the note "${short(open.title)}"? This cannot be undone.`)) return;
+                    if (!window.confirm(fill(tl.deleteNoteConfirm, { title: short(open.title) }))) return;
                     if (await ctx.run(() => ctx.lib.removeNote(open.id))) setOpen(null);
                   }}
                   className="btn-ghost text-error"
                 >
-                  <Trash2 size={14} aria-hidden /> Delete
+                  <Trash2 size={14} aria-hidden /> {t.common.delete}
                 </button>
               )}
-              <span className="ml-auto text-xs text-muted" role="status">
+              <span className="ms-auto text-xs text-muted" role="status">
                 {dirty ? (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-gold-ink"><span aria-hidden className="pulse-dot size-1.5 rounded-full bg-gold" /> Unsaved changes</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-gold-ink"><span aria-hidden className="pulse-dot size-1.5 rounded-full bg-gold" /> {tl.unsaved}</span>
                 ) : open !== 'new' ? (
-                  `Saved ${new Date(open.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`
+                  fill(tl.savedAt, { date: date(open.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) })
                 ) : null}
               </span>
             </div>
@@ -958,24 +980,26 @@ function Panel({ children, className = '', style }: { children: React.ReactNode;
 function SearchBox({ label, value, onChange, className = '' }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
   return (
     <div className={`relative ${className}`}>
-      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-      <input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="input w-full pl-9" />
+      <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+      <input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="input w-full ps-9" />
     </div>
   );
 }
 
 function LabelPicker({ courses, value, onChange }: { courses: Course[]; value: { courseId: string; topicId: string }; onChange: (v: { courseId: string; topicId: string }) => void }) {
+  const { t } = useI18n();
+  const tl = t.library;
   const topics = courses.find((c) => c.id === value.courseId)?.topics ?? [];
-  if (!courses.length) return <p className="text-xs text-muted">Add courses in My Planner to label what you study.</p>;
+  if (!courses.length) return <p className="text-xs text-muted">{tl.addCoursesFirst}</p>;
   return (
     <div className="grid grid-cols-2 gap-2">
-      <select aria-label="Course" value={value.courseId} onChange={(e) => onChange({ courseId: e.target.value, topicId: '' })} className="input min-w-0">
-        <option value="">No course</option>
+      <select aria-label={tl.course} value={value.courseId} onChange={(e) => onChange({ courseId: e.target.value, topicId: '' })} className="input min-w-0">
+        <option value="">{tl.noCourse}</option>
         {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
       </select>
-      <select aria-label="Topic" value={value.topicId} disabled={!topics.length} onChange={(e) => onChange({ ...value, topicId: e.target.value })} className="input min-w-0">
-        <option value="">No topic</option>
-        {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+      <select aria-label={tl.topic} value={value.topicId} disabled={!topics.length} onChange={(e) => onChange({ ...value, topicId: e.target.value })} className="input min-w-0">
+        <option value="">{tl.noTopic}</option>
+        {topics.map((tp) => <option key={tp.id} value={tp.id}>{tp.title}</option>)}
       </select>
     </div>
   );

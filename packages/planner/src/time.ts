@@ -13,7 +13,7 @@ export function fromMinutes(m: number): Hhmm {
 }
 
 // Dates are handled as UTC midnights so daylight-saving changes never shift a day.
-function toUtc(d: Ymd): number {
+export function toUtc(d: Ymd): number {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
   if (!m) throw new Error(`Not a date: ${d}`);
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));

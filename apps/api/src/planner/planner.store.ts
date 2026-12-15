@@ -2,7 +2,8 @@
 // Everything here takes a transaction that already carries the student's identity, so
 // row-level security limits every read and write to that student's own plan.
 import type { Tx } from '@sc/db';
-import { addDays, plan, type PlanInput, type PlannerItem, type PlanResult, type Ymd } from '@sc/planner';
+import { addDays, describeSession, plan, type Lang, type PlanInput, type PlannerItem, type PlanResult, type Ymd } from '@sc/planner';
+import { langOf } from '../common/lang.js';
 import { enrolledCourses, officialInputs, officialStamp } from './official.js';
 
 export interface Who {
@@ -42,6 +43,8 @@ export interface ReportEntry {
 export interface PlanReport {
   unplaced: ReportEntry[];
   atRisk: PlanResult['atRisk'];
+  /** The language the plan was written in. Missing on plans written before languages: English. */
+  lang?: Lang;
 }
 
 type ItemRow = Awaited<ReturnType<Tx['plannerItem']['findMany']>>[number];
@@ -88,6 +91,7 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${who.universityId + ':' + who.userId}, 0))`;
 
   const s = await settingsFor(tx, who);
+  const lang = await langOf(tx, who.userId);
   const { today, nowMinutes } = localNow(s.timezone, now);
   const from = addDays(today, -CARRY_DAYS);
   const until = addDays(today, s.horizonDays);
@@ -143,6 +147,7 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
     // From the Study Library: cards due today or overdue, and mistakes not yet put right.
     flashcardsDue: await tx.flashcard.count({ where: { dueDate: { lte: fromYmd(today) } } }),
     openMistakes: await tx.mistake.count({ where: { resolved: false } }),
+    lang,
   };
 
   const result = plan(input);
@@ -162,6 +167,18 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
     const same = open.get(sig(x))?.shift();
     if (same) keep.add(same);
     else fresh.push(x);
+  }
+
+  // Done sessions and the ones the student moved stay as they are, but after a change of language they are named again in it.
+  if (((s.lastReport as PlanReport | null)?.lang ?? 'en') !== lang) {
+    const assessments = new Map(input.assessments.map((a) => [a.id, a]));
+    const topics = new Map(input.topics.map((t) => [t.id, t]));
+    const lookup = { assessment: (id: string) => assessments.get(id), topic: (id: string) => topics.get(id) };
+    for (const it of input.items) {
+      if (it.source !== 'auto' || (!it.done && !it.locked)) continue;
+      const d = describeSession(it, lookup, lang);
+      if (d.title !== it.title || d.why !== (it.why ?? null)) await tx.plannerItem.update({ where: { id: it.id }, data: { title: d.title, why: d.why } });
+    }
   }
 
   await tx.plannerItem.deleteMany({
@@ -190,15 +207,19 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
   const report: PlanReport = {
     unplaced: result.unplaced.map((u) => ({ id: u.id, title: u.title, date: u.rescheduledFrom ?? u.date })),
     atRisk: result.atRisk,
+    lang,
   };
   await tx.plannerSettings.update({ where: { id: s.id }, data: { plannedAt: now, lastReport: report as object, officialSeen: await officialStamp(tx, who) } });
   return report;
 }
 
-/** True when the plan was last built on an earlier day in the student's zone (or never). */
-/** True when the plan needs rebuilding: a new day has started, or an enrolled course changed since. */
-export async function needsReplan(tx: Tx, who: Who, s: { plannedAt: Date | null; timezone: string; officialSeen: string | null }, now: Date) {
-  return isStale(s.plannedAt, s.timezone, now) || (await officialStamp(tx, who)) !== (s.officialSeen ?? '');
+/**
+ * True when the plan needs rebuilding: a new day has started, an enrolled course changed since, or the student chose
+ * another language (the plan is written in theirs).
+ */
+export async function needsReplan(tx: Tx, who: Who, s: { plannedAt: Date | null; timezone: string; officialSeen: string | null; lastReport: unknown }, now: Date) {
+  if (isStale(s.plannedAt, s.timezone, now) || (await officialStamp(tx, who)) !== (s.officialSeen ?? '')) return true;
+  return ((s.lastReport as PlanReport | null)?.lang ?? 'en') !== (await langOf(tx, who.userId));
 }
 
 export function isStale(plannedAt: Date | null, timezone: string, now: Date): boolean {

@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { Contact, LegalPage, MIN_AGE } from '@/components/legal-page';
+import { getI18n, titleFor } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Terms of use' };
+export const generateMetadata = () => titleFor((t) => t.meta.terms);
 
-export default function Terms() {
+export default async function Terms() {
+  const { t } = await getI18n();
   return (
-    <LegalPage title="Terms of use">
+    <LegalPage title={t.meta.terms}>
       <p>
         These terms apply when you use ZANORA. By signing in, you agree to them and to the{' '}
         <Link href="/privacy" className="text-blue underline">privacy policy</Link>. Questions: <Contact />.

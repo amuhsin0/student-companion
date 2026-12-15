@@ -169,6 +169,14 @@ describe('Settings', () => {
     expect((await as(token).patch('/me', { displayName: '  ' })).status).toBe(400);
   });
 
+  it('saves the app language on the account', async () => {
+    expect((await as(token).get('/me')).body.user.locale).toBeNull();
+    expect((await as(token).patch('/me', { locale: 'kmr' })).body).toMatchObject({ displayName: 'Cara M.', locale: 'kmr' });
+    expect((await as(token).get('/me')).body.user.locale).toBe('kmr');
+    expect((await as(token).patch('/me', { locale: 'fr' })).status).toBe(400);
+    expect((await as(token).patch('/me', {})).status).toBe(400);
+  });
+
   it('downloads their data as a file, with their rows only', async () => {
     await as(token, space).post('/library/notes', { title: 'Algebra', body: 'x + 2 = 5' });
     const r = await as(token, space).get('/me/export');

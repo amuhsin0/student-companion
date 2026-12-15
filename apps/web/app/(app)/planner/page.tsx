@@ -5,31 +5,36 @@ import {
   RefreshCw, Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { kindTone } from '@/lib/kind-style';
 import { currentUniversity } from '@/lib/me';
 import {
-  addDays, dayLabel, fromMin, KIND_LABEL, messageOf, plannerApi, toMin, weekday, weekStart,
+  addDays, fromMin, plannerApi, toMin, weekday, weekStart,
   type Assessment, type Course, type FixedEvent, type Plan, type PlanItem, type PlannerApi,
 } from '@/lib/planner';
+import { rich } from '@/lib/i18n/rich';
 import { SetupPanel } from './setup-panel';
 
 type View = 'day' | 'week';
-const SUBTITLE = 'Study sessions fitted around your classes and deadlines.';
 
 export default function PlannerPage() {
+  const { t } = useI18n();
+  const p = t.planner;
   const [uni, setUni] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     currentUniversity().then(setUni);
   }, []);
 
-  if (uni === undefined) return <><PageHeader icon={CalendarDays} tone="blue" title="My Planner" subtitle={SUBTITLE} /><LoadingBlock label="Loading your plan…" rows={5} /></>;
-  if (uni === null) return <><PageHeader icon={CalendarDays} tone="blue" title="My Planner" subtitle={SUBTITLE} /><EmptyState title="No plan yet" body="You are not a member of a university yet, so there is no plan to show." /></>;
+  if (uni === undefined) return <><PageHeader icon={CalendarDays} tone="blue" title={t.nav.items.planner.label} subtitle={p.subtitle} /><LoadingBlock label={p.loading} rows={5} /></>;
+  if (uni === null) return <><PageHeader icon={CalendarDays} tone="blue" title={t.nav.items.planner.label} subtitle={p.subtitle} /><EmptyState title={p.noPlanTitle} body={p.noPlanBody} /></>;
   return <Planner client={plannerApi(uni)} />;
 }
 
 function Planner({ client }: { client: PlannerApi }) {
+  const { t, fill, day, time, err } = useI18n();
+  const p = t.planner;
   const [view, setView] = useState<View>('day');
   const [anchor, setAnchor] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -59,9 +64,9 @@ function Planner({ client }: { client: PlannerApi }) {
       setAssessments(a);
       setFixed(f);
     } catch (e) {
-      setError(messageOf(e));
+      setError(err(e));
     }
-  }, [anchor, client, range, view]);
+  }, [anchor, client, range, view, err]);
 
   useEffect(() => {
     void refresh();
@@ -84,19 +89,19 @@ function Planner({ client }: { client: PlannerApi }) {
         await fn();
         await refresh();
       } catch (e) {
-        setError(messageOf(e));
+        setError(err(e));
       } finally {
         setBusy(false);
       }
     },
-    [refresh],
+    [refresh, err],
   );
 
   if (!plan || !anchor) {
     return (
       <>
-        <PageHeader icon={CalendarDays} tone="blue" title="My Planner" subtitle={SUBTITLE} />
-        {error ? <ErrorNote text={error} onRetry={() => void refresh()} /> : <LoadingBlock label="Loading your plan…" rows={5} />}
+        <PageHeader icon={CalendarDays} tone="blue" title={t.nav.items.planner.label} subtitle={p.subtitle} />
+        {error ? <ErrorNote text={error} onRetry={() => void refresh()} /> : <LoadingBlock label={p.loading} rows={5} />}
       </>
     );
   }
@@ -110,23 +115,23 @@ function Planner({ client }: { client: PlannerApi }) {
       <PageHeader
         icon={CalendarDays}
         tone="blue"
-        title="My Planner"
-        subtitle={<>{SUBTITLE} {plan.plannedAt && <>Updated {new Date(plan.plannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</>}</>}
+        title={t.nav.items.planner.label}
+        subtitle={<>{p.subtitle} {plan.plannedAt && fill(p.updated, { time: time(plan.plannedAt) })}</>}
       >
         <Segmented
-          label="View"
+          label={p.view}
           tabs
           value={view}
           onChange={setView}
-          options={[{ id: 'day', label: 'Day', icon: CalendarClock }, { id: 'week', label: 'Week', icon: CalendarRange }]}
+          options={[{ id: 'day', label: p.day, icon: CalendarClock }, { id: 'week', label: p.week, icon: CalendarRange }]}
         />
         <div className="flex items-center rounded-xl border border-line bg-surface p-1 text-sm shadow-sm">
-          <button aria-label="Previous" onClick={() => setAnchor(addDays(anchor, -step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronLeft size={16} /></button>
-          <button onClick={() => setAnchor(plan.today)} className={`rounded-lg px-2.5 py-1 font-semibold transition-colors hover:bg-bg-subtle ${anchor === plan.today ? 'text-blue' : 'text-ink'}`}>Today</button>
-          <button aria-label="Next" onClick={() => setAnchor(addDays(anchor, step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronRight size={16} /></button>
+          <button aria-label={p.previous} onClick={() => setAnchor(addDays(anchor, -step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronLeft size={16} className="rtl:-scale-x-100" /></button>
+          <button onClick={() => setAnchor(plan.today)} className={`rounded-lg px-2.5 py-1 font-semibold transition-colors hover:bg-bg-subtle ${anchor === plan.today ? 'text-blue' : 'text-ink'}`}>{t.calendar.today}</button>
+          <button aria-label={p.next} onClick={() => setAnchor(addDays(anchor, step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronRight size={16} className="rtl:-scale-x-100" /></button>
         </div>
         <button onClick={() => act(() => client.replan())} disabled={busy} className="btn-primary">
-          <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} aria-hidden /> Replan
+          <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} aria-hidden /> {p.replan}
         </button>
       </PageHeader>
 
@@ -136,31 +141,31 @@ function Planner({ client }: { client: PlannerApi }) {
         <div className="mb-4 flex gap-3 rounded-2xl border border-warning/30 bg-gold-soft/60 p-4 text-sm text-ink" role="alert">
           <IconTile icon={AlertTriangle} tone="amber" size="sm" />
           <div>
-            <p className="font-semibold">Not enough time before:</p>
+            <p className="font-semibold">{p.notEnoughTime}</p>
             <ul className="mt-1 space-y-0.5">
-              {plan.atRisk.map((r) => <li key={r.assessmentId}><b>{r.title}</b> on {dayLabel(r.date)}. <span className="text-muted">{r.reason}</span></li>)}
+              {plan.atRisk.map((r) => <li key={r.assessmentId}>{rich(p.riskLine, { title: <b><bdi>{r.title}</bdi></b>, date: day(r.date) })} <span className="text-muted">{r.reason}</span></li>)}
             </ul>
           </div>
         </div>
       )}
       {plan.unplaced.length > 0 && (
         <div className="card mb-4 p-4 text-sm text-ink">
-          <p className="font-semibold">Missed sessions that did not fit in the next {plan.settings.horizonDays} days</p>
+          <p className="font-semibold">{fill(p.missedTitle, { n: plan.settings.horizonDays })}</p>
           <ul className="mt-1 space-y-0.5 text-muted">
-            {plan.unplaced.map((u) => <li key={u.id}>· {u.title} (planned for {dayLabel(u.date)})</li>)}
+            {plan.unplaced.map((u) => <li key={u.id}>· {fill(p.missedLine, { title: u.title, date: day(u.date) })}</li>)}
           </ul>
         </div>
       )}
 
       <div className={view === 'day' ? 'grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_20rem]' : ''}>
-        <section aria-label={view === 'day' ? dayLabel(anchor, { weekday: 'long', day: 'numeric', month: 'long' }) : 'This week'}>
+        <section aria-label={view === 'day' ? day(anchor, { weekday: 'long', day: 'numeric', month: 'long' }) : p.thisWeek}>
           {courses.length === 0 && (
             <div className="card mb-4 border-dashed p-5">
               <div className="flex gap-3">
                 <IconTile icon={GraduationCap} tone="indigo" size="sm" />
                 <div className="text-sm">
-                  <p className="font-semibold text-ink">Add a course to get a plan</p>
-                  <p className="mt-1 text-muted">Add your courses and their topics, your exams and deadlines, and your weekly classes. The planner fills your free time with study sessions and rebuilds the plan whenever something changes.</p>
+                  <p className="font-semibold text-ink">{p.addCourseTitle}</p>
+                  <p className="mt-1 text-muted">{p.addCourseBody}</p>
                 </div>
               </div>
             </div>
@@ -223,13 +228,16 @@ function Day(props: {
   onRemove: (it: PlanItem) => void;
   onAdd: (it: { date: string; start: string; minutes: number; title: string }) => void;
 }) {
+  const { t, fill, day, dur, parts } = useI18n();
+  const p = t.planner;
   const { date, plan } = props;
   const items = plan.items.filter((x) => x.date === date);
   const blocks = fixedOn(props.fixed, date);
   const allDay = blocks.find((b) => !b.start);
   const off = plan.settings.daysOff.includes(weekday(date));
-  const total = items.reduce((t, x) => t + x.minutes, 0);
-  const done = items.filter((x) => x.done).reduce((t, x) => t + x.minutes, 0);
+  const total = items.reduce((s, x) => s + x.minutes, 0);
+  const done = items.filter((x) => x.done).reduce((s, x) => s + x.minutes, 0);
+  const pct = total ? Math.round((done / total) * 100) : 0;
   const rows = [
     ...items.map((it) => ({ at: it.start, it, b: undefined })),
     ...blocks.filter((b) => b.start).map((b) => ({ at: b.start!, it: undefined, b })),
@@ -239,27 +247,26 @@ function Day(props: {
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-        <span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1.5 text-center ${isToday ? 'tone-navy text-white shadow-md' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
-          <span className="text-[10px] font-semibold uppercase opacity-80">{dayLabel(date, { weekday: 'short' })}</span>
+        <span className={`grid min-w-12 shrink-0 place-items-center rounded-xl px-1 py-1.5 text-center ${isToday ? 'tone-navy text-white shadow-md' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
+          <span className="whitespace-nowrap px-0.5 text-[10px] font-semibold uppercase opacity-80">{day(date, { weekday: 'short' })}</span>
           <span className="text-lg font-bold leading-none">{Number(date.slice(8, 10))}</span>
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-ink">
-            {isToday ? 'Today · ' : ''}
-            {dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })}
+            {isToday ? fill(p.todayAnd, { date: day(date, { weekday: 'long', day: 'numeric', month: 'long' }) }) : day(date, { weekday: 'long', day: 'numeric', month: 'long' })}
           </h2>
-          <p className="text-xs text-muted">{Math.round((total / 60) * 10) / 10} h planned{total ? ` · ${Math.round((done / total) * 100)}% done` : ''}</p>
+          <p className="text-xs text-muted">{parts([fill(p.planned, { time: dur(total) }), total ? fill(p.percentDone, { n: pct }) : ''])}</p>
         </div>
         {total > 0 && (
-          <div className="h-2 w-full overflow-hidden rounded-full bg-bg-subtle sm:w-28" role="img" aria-label={`${Math.round((done / total) * 100)}% of the day's study done`}>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-bg-subtle sm:w-28" role="img" aria-label={fill(p.dayDoneAria, { n: pct })}>
             <div className="h-full rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80] transition-[width] duration-700" style={{ width: `${(done / total) * 100}%` }} />
           </div>
         )}
       </div>
-      {allDay && <p className="border-b border-line bg-bg-subtle px-5 py-3 text-sm text-muted">{allDay.title}: all day, no study planned.</p>}
-      {off && !allDay && <p className="border-b border-line bg-bg-subtle px-5 py-3 text-sm text-muted">Day off. Only reviews for an exam or deadline today are planned.</p>}
+      {allDay && <p className="border-b border-line bg-bg-subtle px-5 py-3 text-sm text-muted">{fill(p.allDay, { title: allDay.title })}</p>}
+      {off && !allDay && <p className="border-b border-line bg-bg-subtle px-5 py-3 text-sm text-muted">{p.dayOff}</p>}
       {rows.length === 0 ? (
-        <EmptyState compact title="Nothing planned for this day" body="Add your own session below, or enjoy the free time." />
+        <EmptyState compact title={p.nothingTitle} body={p.nothingBody} />
       ) : (
         <ul className="space-y-1 p-2">
           {rows.map((r, i) =>
@@ -269,9 +276,9 @@ function Day(props: {
                 <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-surface ring-1 ring-line"><CalendarClock size={14} aria-hidden /></span>
                 <span className="min-w-0">
                   <span className="block font-mono text-[11px] sm:hidden">{r.b.start}–{r.b.end}</span>
-                  <span className="font-medium text-ink">{r.b.title}</span>
+                  <span className="font-medium text-ink"><bdi>{r.b.title}</bdi></span>
                 </span>
-                <span className="chip ml-auto bg-surface text-muted ring-1 ring-line">Class</span>
+                <span className="chip ms-auto bg-surface text-muted ring-1 ring-line">{t.dashboard.class}</span>
               </li>
             ) : (
               <Session key={r.it!.id} index={i} it={r.it!} past={date < plan.today || (isToday && toMin(r.it!.start) + r.it!.minutes <= plan.nowMinutes)} {...props} />
@@ -295,6 +302,9 @@ function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove
   onMove: (it: PlanItem, to: { date: string; start: string }) => void;
   onRemove: (it: PlanItem) => void;
 }) {
+  const { t, fill, parts } = useI18n();
+  const p = t.planner;
+  const kind = t.planner.kinds[it.kind] ?? it.kind;
   const end = fromMin(toMin(it.start) + it.minutes);
   const [moving, setMoving] = useState(false);
   const [toDate, setToDate] = useState(it.date);
@@ -306,7 +316,7 @@ function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove
         <DoneBox
           done={!!it.done}
           disabled={busy}
-          label={it.done ? `Mark "${it.title}" not done` : `Mark "${it.title}" done`}
+          label={fill(it.done ? t.dashboard.markNotDone : t.dashboard.markDone, { title: it.title })}
           onToggle={(el) => {
             if (!it.done) celebrate(el, { count: 18, power: 0.7 });
             onToggle(it);
@@ -314,29 +324,29 @@ function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove
         />
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[11px] text-muted sm:hidden">{it.start}–{end}</p>
-          <p className={`text-sm font-semibold text-ink ${it.done ? 'line-through decoration-2' : ''}`}>{it.title}</p>
+          <p className={`text-sm font-semibold text-ink ${it.done ? 'line-through decoration-2' : ''}`}><bdi>{it.title}</bdi></p>
           <p className="mt-0.5 text-xs text-muted">
-            {[courseName(it.courseId), it.why].filter(Boolean).join(' · ')}
-            {past && !it.done && it.source === 'auto' && <span className="font-medium text-warning"> · Not done yet: it moves to your next free slot when the plan updates</span>}
+            {parts([courseName(it.courseId), it.why])}
+            {past && !it.done && it.source === 'auto' && <span className="font-medium text-warning">{t.common.dot}{p.notDoneYet}</span>}
           </p>
-          <span className={`chip mt-1.5 sm:hidden ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>{KIND_LABEL[it.kind] ?? it.kind}</span>
+          <span className={`chip mt-1.5 sm:hidden ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>{kind}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <span className={`chip hidden sm:inline-flex ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>
-            {KIND_LABEL[it.kind] ?? it.kind}
+            {kind}
           </span>
           {it.locked && (
-            <button aria-label="Unlock: let the planner move it again" title="Locked where you put it. Click to let the planner move it." onClick={() => onUnlock(it)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink">
+            <button aria-label={p.unlock} title={p.lockedTitle} onClick={() => onUnlock(it)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink">
               <Lock size={14} />
             </button>
           )}
           {!it.done && (
-            <button aria-label={`Move "${it.title}"`} aria-expanded={moving} title="Move to another day or time" onClick={() => setMoving(!moving)} className={`rounded-lg p-1.5 transition-colors hover:bg-surface hover:text-ink ${moving ? 'bg-surface text-blue' : 'text-muted'}`}>
-              <MoveRight size={14} />
+            <button aria-label={fill(p.moveAria, { title: it.title })} aria-expanded={moving} title={p.moveTitle} onClick={() => setMoving(!moving)} className={`rounded-lg p-1.5 transition-colors hover:bg-surface hover:text-ink ${moving ? 'bg-surface text-blue' : 'text-muted'}`}>
+              <MoveRight size={14} className="rtl:-scale-x-100" />
             </button>
           )}
           {it.source === 'student' && (
-            <button aria-label={`Remove "${it.title}"`} onClick={() => onRemove(it)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error">
+            <button aria-label={fill(p.removeAria, { title: it.title })} onClick={() => onRemove(it)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error">
               <Trash2 size={14} />
             </button>
           )}
@@ -344,17 +354,17 @@ function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove
       </div>
       {moving && (
         <form
-          className="fade-in mt-3 flex flex-wrap items-center gap-2 sm:ml-28"
+          className="fade-in mt-3 flex flex-wrap items-center gap-2 sm:ms-28"
           onSubmit={(e) => {
             e.preventDefault();
             setMoving(false);
             onMove(it, { date: toDate, start: toStart });
           }}
         >
-          <input aria-label="New date" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="input py-1" />
-          <input aria-label="New start time" type="time" value={toStart} onChange={(e) => setToStart(e.target.value)} className="input py-1" />
-          <button disabled={busy} className="btn-primary py-1">Move</button>
-          {it.source === 'auto' && <span className="text-xs text-muted">It stays where you put it until you unlock it.</span>}
+          <input aria-label={p.newDate} type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="input py-1" />
+          <input aria-label={p.newStart} type="time" value={toStart} onChange={(e) => setToStart(e.target.value)} className="input py-1" />
+          <button disabled={busy} className="btn-primary py-1">{p.move}</button>
+          {it.source === 'auto' && <span className="text-xs text-muted">{p.staysPut}</span>}
         </form>
       )}
     </li>
@@ -362,6 +372,8 @@ function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove
 }
 
 function AddOwn({ date, busy, onAdd, defaultStart }: { date: string; busy: boolean; defaultStart: string; onAdd: (it: { date: string; start: string; minutes: number; title: string }) => void }) {
+  const { t, dur } = useI18n();
+  const p = t.planner;
   const [title, setTitle] = useState('');
   const [start, setStart] = useState(defaultStart);
   const [minutes, setMinutes] = useState(60);
@@ -375,12 +387,12 @@ function AddOwn({ date, busy, onAdd, defaultStart }: { date: string; busy: boole
         setTitle('');
       }}
     >
-      <input aria-label="Session title" placeholder="Add your own session, e.g. Group study" value={title} onChange={(e) => setTitle(e.target.value)} className="input min-w-48 flex-1" />
-      <input aria-label="Start" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="input w-28" />
-      <select aria-label="Length" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="input w-24">
-        {[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} min</option>)}
+      <input aria-label={p.sessionTitle} placeholder={p.addPlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input min-w-48 flex-1" />
+      <input aria-label={p.start} type="time" value={start} onChange={(e) => setStart(e.target.value)} className="input w-28" />
+      <select aria-label={p.length} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="input w-28">
+        {[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{dur(m)}</option>)}
       </select>
-      <button disabled={busy || !title.trim()} className="btn-primary"><Plus size={15} aria-hidden /> Add</button>
+      <button disabled={busy || !title.trim()} className="btn-primary"><Plus size={15} aria-hidden /> {t.common.add}</button>
     </form>
   );
 }
@@ -394,15 +406,17 @@ function Week({ days, plan, fixed, onPick, onMove }: {
   onPick: (d: string) => void;
   onMove: (id: string, date: string) => void;
 }) {
+  const { t, fill, day, dur } = useI18n();
+  const p = t.planner;
   const [over, setOver] = useState<string | null>(null);
   return (
     <>
-      <p className="mb-3 flex items-center gap-1.5 text-xs text-muted"><GripVertical size={13} aria-hidden /> Drag a session to another day to move it there at the same time. Open a day to change the time.</p>
+      <p className="mb-3 flex items-center gap-1.5 text-xs text-muted"><GripVertical size={13} aria-hidden className="shrink-0" /> {p.dragHint}</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
         {days.map((d, i) => {
           const items = plan.items.filter((x) => x.date === d);
           const blocks = fixedOn(fixed, d);
-          const mins = items.reduce((t, x) => t + x.minutes, 0);
+          const mins = items.reduce((s, x) => s + x.minutes, 0);
           const today = d === plan.today;
           return (
             <div
@@ -420,13 +434,13 @@ function Week({ days, plan, fixed, onPick, onMove }: {
               style={cssVars({ animationDelay: `${i * 50}ms` })}
             >
               {today && <span aria-hidden className="tone-navy absolute inset-x-0 top-0 h-1" />}
-              <button onClick={() => onPick(d)} className="mb-2 rounded-lg text-left transition-colors hover:text-blue" aria-label={`Open ${dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}>
-                <span className={`block text-xs font-bold uppercase tracking-wide ${today ? 'text-blue' : 'text-muted'}`}>{dayLabel(d, { weekday: 'short' })}</span>
-                <span className="block text-lg font-bold text-ink">{dayLabel(d, { day: 'numeric', month: 'short' })}</span>
-                <span className="block text-xs text-muted">{mins ? `${Math.round((mins / 60) * 10) / 10} h` : plan.settings.daysOff.includes(weekday(d)) ? 'Day off' : '—'}</span>
+              <button onClick={() => onPick(d)} className="mb-2 rounded-lg text-start transition-colors hover:text-blue" aria-label={fill(p.openDay, { date: day(d, { weekday: 'long', day: 'numeric', month: 'long' }) })}>
+                <span className={`block text-xs font-bold uppercase tracking-wide ${today ? 'text-blue' : 'text-muted'}`}>{day(d, { weekday: 'short' })}</span>
+                <span className="block text-lg font-bold text-ink">{day(d, { day: 'numeric', month: 'short' })}</span>
+                <span className="block text-xs text-muted">{mins ? dur(mins) : plan.settings.daysOff.includes(weekday(d)) ? p.dayOffShort : '—'}</span>
               </button>
               <ul className="space-y-1">
-                {blocks.map((b) => <li key={b.id} className="line-clamp-2 rounded-md bg-bg-subtle px-1.5 py-1 text-[11px] leading-snug text-muted">{b.start ?? 'All day'} {b.title}</li>)}
+                {blocks.map((b) => <li key={b.id} className="line-clamp-2 rounded-md bg-bg-subtle px-1.5 py-1 text-[11px] leading-snug text-muted">{b.start ?? p.allDayShort} {b.title}</li>)}
                 {items.map((x) => (
                   <li
                     key={x.id}
@@ -436,7 +450,7 @@ function Week({ days, plan, fixed, onPick, onMove }: {
                     className={`flex items-start gap-1 rounded-md px-1.5 py-1 text-[11px] leading-snug transition-transform ${x.done ? 'text-muted line-through' : `cursor-grab hover:-translate-y-px active:cursor-grabbing ${x.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(x.kind)}`}`}
                   >
                     {!x.done && <GripVertical size={10} className="mt-0.5 shrink-0 opacity-50" aria-hidden />}
-                    {x.locked && <Lock size={9} className="mt-0.5 shrink-0" aria-label="locked" />}
+                    {x.locked && <Lock size={9} className="mt-0.5 shrink-0" aria-label={p.locked} />}
                     <span className="line-clamp-2 break-words"><span className="font-mono">{x.start}</span> {x.title}</span>
                   </li>
                 ))}

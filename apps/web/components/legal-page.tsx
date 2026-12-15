@@ -1,9 +1,12 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Languages } from 'lucide-react';
 import Link from 'next/link';
+import { getI18n } from '@/lib/i18n/server';
+import { LanguageMenu } from './language-switcher';
 
 /** Who to write to about privacy and the terms. Set NEXT_PUBLIC_CONTACT_EMAIL where the website is built (Vercel). */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
-export const UPDATED = '9 December 2026';
+/** When the privacy policy and terms last changed. */
+export const UPDATED = '2026-12-09';
 export const MIN_AGE = 13;
 
 export function Contact() {
@@ -21,19 +24,22 @@ export function SiteBrand({ dark = false }: { dark?: boolean }) {
 }
 
 /** The top bar of the public pages. */
-export function SiteHeader({ dark = false }: { dark?: boolean }) {
+export async function SiteHeader({ dark = false }: { dark?: boolean }) {
+  const { t } = await getI18n();
   return (
     <header className={dark ? 'relative z-10' : 'sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur-xl'}>
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
         <SiteBrand dark={dark} />
-        <nav aria-label="Site" className="flex items-center gap-1 text-sm font-medium sm:gap-2">
-          <Link href="/#features" className={`hidden rounded-lg px-3 py-2 transition-colors sm:inline-block ${dark ? 'text-white/75 hover:text-white' : 'text-muted hover:text-ink'}`}>Features</Link>
-          <Link href="/#how" className={`hidden rounded-lg px-3 py-2 transition-colors sm:inline-block ${dark ? 'text-white/75 hover:text-white' : 'text-muted hover:text-ink'}`}>How it works</Link>
+        <nav aria-label={t.site.nav} className="flex items-center gap-1 text-sm font-medium sm:gap-2">
+          <Link href="/#features" className={`hidden rounded-lg px-3 py-2 transition-colors md:inline-block ${dark ? 'text-white/75 hover:text-white' : 'text-muted hover:text-ink'}`}>{t.site.features}</Link>
+          <Link href="/#how" className={`hidden rounded-lg px-3 py-2 transition-colors md:inline-block ${dark ? 'text-white/75 hover:text-white' : 'text-muted hover:text-ink'}`}>{t.site.how}</Link>
+          <LanguageMenu onDark={dark} className="hidden sm:flex" />
+          <LanguageMenu onDark={dark} iconOnly className="sm:hidden" />
           <Link
             href="/sign-in"
-            className={`group inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-semibold transition-colors ${dark ? 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20' : 'btn-primary'}`}
+            className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-semibold transition-colors ${dark ? 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20' : 'btn-primary'}`}
           >
-            Sign in <ArrowRight size={15} aria-hidden className="arrow-nudge" />
+            {t.site.signIn} <ArrowRight size={15} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
           </Link>
         </nav>
       </div>
@@ -41,21 +47,25 @@ export function SiteHeader({ dark = false }: { dark?: boolean }) {
   );
 }
 
-/** The foot of the public pages: the brand, the legal pages and the year. */
-export function SiteFooter() {
+/** The foot of the public pages: the brand, the legal pages, the language and the year. */
+export async function SiteFooter() {
+  const { t } = await getI18n();
   return (
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <SiteBrand />
-          <p className="mt-2 max-w-xs text-sm text-muted">Plan your week, keep your course work together, and get help when you’re stuck.</p>
+          <p className="mt-2 max-w-xs text-sm text-muted">{t.site.tagline}</p>
         </div>
-        <nav aria-label="Legal" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-          <Link href="/sign-in" className="hover:text-ink">Sign in</Link>
-          <Link href="/privacy" className="hover:text-ink">Privacy policy</Link>
-          <Link href="/terms" className="hover:text-ink">Terms of use</Link>
-          <span>© {new Date().getFullYear()} ZANORA</span>
-        </nav>
+        <div className="flex flex-col gap-4 sm:items-end">
+          <LanguageMenu className="w-fit" />
+          <nav aria-label={t.site.legal} className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+            <Link href="/sign-in" className="hover:text-ink">{t.site.signIn}</Link>
+            <Link href="/privacy" className="hover:text-ink">{t.site.privacy}</Link>
+            <Link href="/terms" className="hover:text-ink">{t.site.terms}</Link>
+            <span dir="ltr">© {new Date().getFullYear()} ZANORA</span>
+          </nav>
+        </div>
       </div>
     </footer>
   );
@@ -72,13 +82,21 @@ export function PublicFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
+/** A legal page. Its text is in English, the language it is written and kept up to date in; other languages say so. */
+export async function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
+  const { t, lang, fill, date } = await getI18n();
   return (
     <PublicFrame>
       <article className="card welcome-rise p-6 sm:p-10">
-        <p className="chip bg-blue-pale text-blue">Last updated {UPDATED}</p>
+        <p className="chip bg-blue-pale text-blue">{fill(t.site.updated, { date: date(`${UPDATED}T12:00:00Z`, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) })}</p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink">{title}</h1>
-        <div className="legal mt-6 space-y-4 text-sm leading-relaxed text-ink [&_a]:text-blue [&_h2]:mt-8 [&_h2]:text-base [&_h2]:font-semibold [&_li]:mt-1 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">{children}</div>
+        {lang !== 'en' && (
+          <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-bg-subtle px-3 py-2 text-sm text-muted">
+            <Languages size={16} aria-hidden className="mt-0.5 shrink-0" />
+            {t.site.englishOnly}
+          </p>
+        )}
+        <div lang="en" dir="ltr" className="legal mt-6 space-y-4 text-start text-sm leading-relaxed text-ink [&_a]:text-blue [&_h2]:mt-8 [&_h2]:text-base [&_h2]:font-semibold [&_li]:mt-1 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:ps-5">{children}</div>
       </article>
     </PublicFrame>
   );

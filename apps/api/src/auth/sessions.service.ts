@@ -12,7 +12,7 @@ const REFRESH_TTL_MS = 14 * 24 * 3600 * 1000;
 export interface IssuedSession {
   accessToken: string;
   expiresIn: number;
-  user: { id: string; email: string; displayName: string | null; isPlatformOwner: boolean };
+  user: { id: string; email: string; displayName: string | null; locale: string | null; isPlatformOwner: boolean };
 }
 
 /** Refresh tokens live in an httpOnly cookie and only as a hash in the database; access tokens last 15 minutes. */
@@ -78,7 +78,7 @@ export class SessionsService {
 
   private async issue(userId: string, mfa: boolean, sid: string): Promise<IssuedSession> {
     const user = await withContext(this.db.client, { userId }, (tx) =>
-      tx.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, displayName: true, isPlatformOwner: true } }),
+      tx.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, displayName: true, locale: true, isPlatformOwner: true } }),
     );
     const accessToken = await this.tokens.sign({ sub: user.id, email: user.email, mfa, sid });
     return { accessToken, expiresIn: ACCESS_TTL_SECONDS, user };

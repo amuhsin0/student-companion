@@ -1,3 +1,5 @@
+import type { Lang } from './phrases.js';
+
 /** A calendar date, `YYYY-MM-DD`, in the student's own time zone. */
 export type Ymd = string;
 /** A wall-clock time, `HH:MM` (24-hour), in the student's own time zone. */
@@ -124,6 +126,8 @@ export interface PlanInput {
   items: PlannerItem[];
   flashcardsDue: number;
   openMistakes: number;
+  /** The language session titles and reasons are written in. Default English. */
+  lang?: Lang;
 }
 
 export interface AtRisk {
