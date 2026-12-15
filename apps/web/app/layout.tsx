@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'ZANORA', statusBarStyle: 'default' },
   openGraph: { type: 'website', siteName: 'ZANORA', title: 'ZANORA · Study smarter, one week at a time', description: DESCRIPTION, url: '/' },
   twitter: { card: 'summary_large_image', title: 'ZANORA · Study smarter, one week at a time', description: DESCRIPTION },
+  // Proves to Google Search Console that we own the site, which Google's sign-in brand check needs. Keep it.
+  verification: { google: 'Poq3QB0KCosXrtklPMmIjpe3YHN_RgFQlF3y_wW2jZU' },
 };
 
 /** The phone's status bar matches the app's blue (the theme script switches it for dark mode). */
