@@ -393,6 +393,57 @@ describe('plan, exam eve and deadlines', () => {
   });
 });
 
+describe('plan, missed sessions and their tests', () => {
+  const quiz = (date: string, time?: string) => ({ id: 'q4', courseId: 'dsp', title: 'Signals quiz 4', type: 'quiz' as const, date, ...(time ? { time } : {}), topicIds: ['z'] });
+  const missed: PlannerItem = { id: 'm1', date: '2026-12-07', start: '17:00', minutes: 50, title: 'Practice: Z-transform', kind: 'practice', source: 'auto', courseId: 'dsp', assessmentId: 'q4', topicId: 'z' };
+  const moved = (r: PlanResult) => r.items.filter((x) => x.rescheduledFrom);
+
+  it('drops a missed session once its test is over', () => {
+    const mock: PlannerItem = { ...missed, title: 'Timed mock test: Signals quiz 4', kind: 'mock-test', topicId: undefined, date: '2026-12-06' };
+    // The quiz gone from the plan (only tests from today on are passed in), still listed but past, or marked done.
+    for (const assessments of [[], [quiz('2026-12-07', '10:00')], [{ ...quiz('2026-12-20'), done: true }]]) {
+      const r = run(base({ assessments, items: [mock] }));
+      expect(moved(r)).toEqual([]);
+      expect(r.unplaced).toEqual([]);
+    }
+    // A session an older plan had already moved past its test goes at the next replan.
+    expect(moved(run(base({ items: [{ ...mock, date: '2026-12-09', rescheduledFrom: '2026-12-06' }] })))).toEqual([]);
+  });
+
+  it('moves a missed session only to a time before its test', () => {
+    // Quiz at 19:00 today: the hour from 16:00 comes before it (the final review sits at 18:10).
+    expect(moved(run(base({ assessments: [quiz(TODAY, '19:00')], items: [missed] })))).toEqual([
+      expect.objectContaining({ date: TODAY, start: '16:00', title: 'Practice: Z-transform', rescheduledFrom: '2026-12-07' }),
+    ]);
+    // Quiz at 17:00 today: the first free hour is after it.
+    const r = run(base({ assessments: [quiz(TODAY, '17:00')], items: [missed] }));
+    expect(moved(r)).toEqual([]);
+    expect(r.unplaced).toEqual([]);
+  });
+
+  it('drops a missed session with no time left before its test, and warns about the test instead', () => {
+    const r = run(
+      base({
+        fixed: [
+          { id: 'trip1', title: 'Field trip', kind: 'university', date: TODAY },
+          { id: 'trip2', title: 'Field trip', kind: 'university', date: '2026-12-09' },
+        ],
+        assessments: [quiz('2026-12-10', '09:00')],
+        items: [missed],
+      }),
+    );
+    expect(moved(r)).toEqual([]);
+    expect(r.unplaced).toEqual([]);
+    expect(r.atRisk.map((a) => a.assessmentId)).toEqual(['q4']);
+  });
+
+  it('plans a missed final review again rather than moving it, so the test day has one', () => {
+    const review: PlannerItem = { id: 'r1', date: TODAY, start: '16:00', minutes: 30, title: 'Final review: Signals quiz 4', kind: 'final-review', source: 'auto', courseId: 'dsp', assessmentId: 'q4' };
+    const r = run(base({ nowMinutes: 17 * 60, assessments: [quiz(TODAY)], items: [review] }));
+    expect(r.items.filter((x) => x.kind === 'final-review').map((x) => [x.start, x.rescheduledFrom])).toEqual([['17:15', undefined]]);
+  });
+});
+
 describe('plan, in other languages', () => {
   const midterm = { id: 'mid', courseId: 'ec', title: 'Circuits midterm', type: 'midterm' as const, date: '2026-12-11', time: '10:00', topicIds: ['bjt', 'mos'] };
 
@@ -416,11 +467,11 @@ describe('plan, in other languages', () => {
     expect(r.items.find((x) => x.rescheduledFrom === '2026-12-07')).toMatchObject({ title: 'ڕاهێنان: BJT biasing', why: 'ژ دووشەمب 7 کانوونا ئێکێ هاتە گوهاستن (ب دوماهی نەهاتبوو)' });
   });
 
-  it('renames a moved session whose test has already passed, from the name in its old title', () => {
-    // The quiz was yesterday, so it is no longer among the assessments the planner is given.
-    const left: PlannerItem = { id: 'm2', date: '2026-12-07', start: '18:00', minutes: 50, title: 'Timed mock test: EE305 Quiz 2', kind: 'mock-test', source: 'auto', assessmentId: 'gone', rescheduledFrom: '2026-12-06' };
-    const r = run(base({ lang: 'ar', items: [left] }));
-    expect(r.items.find((x) => x.rescheduledFrom === '2026-12-06')).toMatchObject({ title: 'امتحان تجريبي بوقت محدد: EE305 Quiz 2' });
+  it('renames a done session whose test has already passed, from the name in its old title', () => {
+    // The quiz was last week, so it is no longer among the assessments the planner knows.
+    const done: PlannerItem = { id: 'm2', date: '2026-12-01', start: '18:00', minutes: 50, title: 'Timed mock test: EE305 Quiz 2', kind: 'mock-test', source: 'auto', assessmentId: 'gone', done: true };
+    const none = { assessment: () => undefined, topic: () => undefined };
+    expect(describeSession(done, none, 'ar')).toEqual({ title: 'امتحان تجريبي بوقت محدد: EE305 Quiz 2', why: null });
   });
 
   it('reads a title written in any language, and leaves words the planner did not write', () => {

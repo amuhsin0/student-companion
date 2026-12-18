@@ -138,7 +138,9 @@ export function describeSession(it: PlannerItem, find: SessionLookup, lang?: Lan
  *   break is kept around each one. An all-day calendar item means no study that day.
  * - Sessions the student added, done sessions and locked sessions are kept exactly where they are.
  *   All other future auto sessions are rebuilt.
- * - An unfinished auto session from an earlier day, or from earlier today, moves to the next free slot.
+ * - An unfinished auto session from an earlier day, or from earlier today, moves to the next free slot. One for a test
+ *   moves only to a time before that test, and is dropped once the test is over or no time is left before it. A missed
+ *   final review or final check is not moved: the review on the day of the test is planned again.
  * - The day of an exam gets a short final review before it starts; the day work is due gets a final
  *   check before the deadline. These may sit before the usual start time, never over a fixed event.
  * - The day before an exam is a timed mock test, then a review of its mistakes.
@@ -170,6 +172,15 @@ export function plan(input: PlanInput): PlanResult {
   const lookup: SessionLookup = { assessment: (id) => assessmentById.get(id), topic: (id) => topicById.get(id) };
   // A session moved forward is named again, so it reads in the student's current language.
   const retitle = (it: PlannerItem) => describeSession(it, lookup, lang).title;
+  // The latest a moved session may end on day d and still come before its test: no limit when it is not for a test, or
+  // its test is on a later day or has no time; -1 once the test is over (or gone from the plan, or done).
+  const latestEnd = (it: PlannerItem, d: Ymd): number => {
+    if (!it.assessmentId) return Infinity;
+    const a = assessmentById.get(it.assessmentId);
+    if (!a || a.done || a.date < d) return -1;
+    return a.date === d && a.time ? toMinutes(a.time) : Infinity;
+  };
+  const worthMoving = (it: PlannerItem) => it.kind !== 'final-review' && it.kind !== 'final-check' && latestEnd(it, today) >= 0;
 
   // 1. Keep what the planner must not touch; collect unfinished auto sessions to move.
   const out: PlannerItem[] = [];
@@ -177,16 +188,16 @@ export function plan(input: PlanInput): PlanResult {
   for (const it of input.items) {
     const auto = it.source === 'auto' && !it.done && !it.locked;
     if (it.date < today) {
-      if (auto) carry.push({ ...it, title: retitle(it) });
+      if (auto && worthMoving(it)) carry.push({ ...it, title: retitle(it) });
       continue;
     }
     if (!auto) {
       out.push(it);
       continue;
     }
-    // A session already moved once keeps its place in the queue (and its "Moved from" note)
-    // until it is done, so replanning never quietly drops it.
-    if (it.rescheduledFrom || (it.date === today && toMinutes(it.start) + it.minutes <= input.nowMinutes)) carry.push({ ...it, title: retitle(it) });
+    // A session already moved once keeps its place in the queue (and its "Moved from" note) until it is done, so
+    // replanning never quietly drops it, unless its test is over.
+    if ((it.rescheduledFrom || (it.date === today && toMinutes(it.start) + it.minutes <= input.nowMinutes)) && worthMoving(it)) carry.push({ ...it, title: retitle(it) });
     // Other future auto sessions are dropped and planned again below.
   }
   carry.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
@@ -274,13 +285,23 @@ export function plan(input: PlanInput): PlanResult {
     }
     if (dayOff) continue;
 
-    // 3. Unfinished sessions from earlier.
+    // 3. Unfinished sessions from earlier, in the order they were missed. One that does not fit today waits for the next
+    //    day; one for a test that would not end before the test starts is dropped.
     while (carry.length && cap >= 30) {
       const c = carry[0]!;
+      const by = latestEnd(c, d);
       const len = Math.min(c.minutes, cap);
-      const from = c.rescheduledFrom ?? c.date;
-      const { id: _old, date: _d, start: _s, minutes: _m, ...rest } = c;
-      if (!put(len, { ...rest, rescheduledFrom: from, why: P.moved(dayAndMonth(lang, from)) })) break;
+      const was = clock;
+      const st = by < 0 ? null : slot(len);
+      if (st !== null && st + len <= by) {
+        const from = c.rescheduledFrom ?? c.date;
+        const { id: _old, date: _d, start: _s, minutes: _m, ...rest } = c;
+        add(st, len, { ...rest, rescheduledFrom: from, why: P.moved(dayAndMonth(lang, from)) });
+        carry.shift();
+        continue;
+      }
+      clock = was; // the slot found, if any, stays free for what comes next
+      if (by === Infinity) break;
       carry.shift();
     }
 
@@ -382,5 +403,6 @@ export function plan(input: PlanInput): PlanResult {
   }
 
   out.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-  return { items: out, unplaced: carry, atRisk };
+  // A session left over whose test comes within the plan had no time before it: dropped, not reported.
+  return { items: out, unplaced: carry.filter((c) => latestEnd(c, end) >= 0), atRisk };
 }
