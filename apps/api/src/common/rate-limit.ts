@@ -40,6 +40,8 @@ export const RULES = {
   upload: { by: 'user', limit: 60, windowSec: 3600 },
   /** Entering authenticator or recovery codes: 10 tries in 5 minutes against a million possible codes. */
   mfa: { by: 'user', limit: 10, windowSec: 300 },
+  /** "Stop these emails" links, which work without signing in. */
+  emailOff: { by: 'ip', limit: 30, windowSec: 300 },
   /** Download my data. */
   export: { by: 'user', limit: 10, windowSec: 3600 },
 } as const satisfies Record<string, Rule>;

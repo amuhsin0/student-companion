@@ -13,12 +13,15 @@ import { getMe } from '@/lib/me';
 import { notificationsApi, type NotificationKind, type NotificationPrefs } from '@/lib/notifications';
 import { AiBudgetCard } from './ai-budget';
 import { DeleteAccount, ResetTwoStep } from './danger';
+import { EmailCard } from './email';
 import { PushCard } from './push';
 import { TwoStep } from './two-step';
 
 interface Me {
-  user: { id: string; email: string; displayName: string | null; isPlatformOwner: boolean; createdAt: string };
+  user: { id: string; email: string; displayName: string | null; emailDigest: boolean; isPlatformOwner: boolean; createdAt: string };
   signIn: { google: boolean; dev: boolean };
+  /** Whether this server can send the daily email at all. */
+  emailAvailable?: boolean;
   memberships: { role: string; university: { id: string; name: string; kind: 'university' | 'personal' } }[];
 }
 
@@ -50,6 +53,7 @@ export default function SettingsPage() {
           <Spaces me={me} />
           {me.memberships[0] && <Notifications uni={me.memberships[0].university.id} isAdmin={me.memberships[0].university.kind === 'university' && me.memberships[0].role === 'UNIVERSITY_ADMIN'} />}
           <PushCard />
+          {me.emailAvailable && <EmailCard email={me.user.email} on={me.user.emailDigest} />}
           {me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
           <Data me={me} />
           {me.user.isPlatformOwner && <ResetTwoStep />}

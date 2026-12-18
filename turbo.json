@@ -34,6 +34,11 @@
         "VAPID_PRIVATE_KEY",
         "VAPID_PUBLIC_KEY",
         "PUSH_CONTACT",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USER",
+        "SMTP_PASS",
+        "EMAIL_FROM",
         "WEB_ORIGIN"
       ]
     },

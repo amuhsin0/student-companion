@@ -98,6 +98,10 @@ model User {
   /// The app language they chose: en, ar, ckb (Kurdish Sorani) or kmr (Kurdish Badini). NULL means English.
   locale              String?
   isPlatformOwner     Boolean                  @default(false) @map("is_platform_owner")
+  /// Whether they get the daily email of notifications they have not read. Turned off in Settings or from any of the emails.
+  emailDigest         Boolean                  @default(true) @map("email_digest")
+  /// When their last daily email went out (see migration 20261218000000_email_digest).
+  emailDigestAt       DateTime?                @map("email_digest_at") @db.Timestamptz(3)
   createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
   memberships         Membership[]

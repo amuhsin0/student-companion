@@ -54,3 +54,8 @@ services:
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
+      # The daily email: a Gmail address and an app password from that Google account. Leave both empty to keep emails off.
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

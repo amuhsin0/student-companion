@@ -39,6 +39,8 @@ import { UniversityController } from './modules/university.controller.js';
 import { PushController } from './push/push.controller.js';
 import { CronController } from './modules/cron.controller.js';
 import { PushService } from './push/push.service.js';
+import { EmailController } from './email/email.controller.js';
+import { EmailService } from './email/email.service.js';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -64,6 +66,7 @@ export class AppModule implements NestModule {
         DocumentsController,
         TutorController,
         PushController,
+        EmailController,
         CronController,
       ],
       providers: [
@@ -83,6 +86,7 @@ export class AppModule implements NestModule {
         { provide: AiProvider, useClass: GeminiProvider },
         PlannerQueue,
         PushService,
+        EmailService,
         RateLimiter,
         // Global guards run in this order: limits per address, who you are, which university, what your role allows, limits per person and university.
         { provide: APP_GUARD, useClass: IpRateLimitGuard },

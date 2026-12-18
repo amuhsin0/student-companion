@@ -7,6 +7,7 @@ import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { EmailService } from '../email/email.service.js';
 
 /** Everything a person keeps in a university, for "Download my data". Each table is read as them (row-level security) and filtered to their own rows. */
 const EXPORT = [
@@ -20,6 +21,7 @@ export class MeController {
   constructor(
     private readonly db: DbService,
     private readonly sessions: SessionsService,
+    private readonly email: EmailService,
   ) {}
 
   /** The signed-in user, how they can sign in, and every university or personal space they belong to. */
@@ -29,7 +31,7 @@ export class MeController {
     return this.db.tx(async (tx) => {
       const row = await tx.user.findUniqueOrThrow({
         where: { id: ctx().userId },
-        select: { id: true, email: true, displayName: true, locale: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
+        select: { id: true, email: true, displayName: true, locale: true, emailDigest: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
       });
       const { authSubject, googleSubject, ...user } = row;
       const memberships = await tx.membership.findMany({
@@ -39,19 +41,24 @@ export class MeController {
       });
       // Subjects are identifiers at the provider; only whether each is linked is shown.
       const signIn = { google: !!googleSubject, dev: !!authSubject?.startsWith('dev|') };
-      return { user, signIn, memberships };
+      // emailAvailable: whether this server can send the daily email at all (Settings offers it only then).
+      return { user, signIn, memberships, emailAvailable: this.email.enabled };
     });
   }
 
-  /** Their name, and the app language their plans, reminders and AI Tutor answers are written in. */
+  /** Their name, the app language their plans, reminders and AI Tutor answers are written in, and whether they get the daily email. */
   @NoTenant()
   @Patch()
   update(@Body(new ZodPipe(ProfilePatch)) body: ProfilePatch) {
     return this.db.tx((tx) =>
       tx.user.update({
         where: { id: ctx().userId },
-        data: { ...(body.displayName !== undefined ? { displayName: body.displayName } : {}), ...(body.locale !== undefined ? { locale: body.locale } : {}) },
-        select: { id: true, email: true, displayName: true, locale: true },
+        data: {
+          ...(body.displayName !== undefined ? { displayName: body.displayName } : {}),
+          ...(body.locale !== undefined ? { locale: body.locale } : {}),
+          ...(body.emailDigest !== undefined ? { emailDigest: body.emailDigest } : {}),
+        },
+        select: { id: true, email: true, displayName: true, locale: true, emailDigest: true },
       }),
     );
   }

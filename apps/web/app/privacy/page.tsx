@@ -19,6 +19,7 @@ export default async function Privacy() {
         <li><b>What you add</b>: courses, topics, exams and deadlines, your study plan and free hours, notes, flashcards, quizzes, mistakes, topic progress, files you upload, and your AI Tutor conversations.</li>
         <li><b>Sign-in records</b>: for each device you sign in on, when you signed in, its IP address and browser name, so you can sign out everywhere and we can spot misuse.</li>
         <li><b>Phone notifications</b>: if you turn them on, the address your browser’s push service (Google, Apple, Mozilla or Microsoft) gave that device, so we can send it reminders and messages. Notifications pass through that service. Turning them off or signing out deletes it.</li>
+        <li><b>Daily email</b>: when you have notifications you haven’t read, we email a summary of them to the address you sign in with, at most once a day. It’s on unless you turn it off, in Settings or with the link in any of the emails. The emails are sent through Google’s Gmail.</li>
         <li><b>Admin actions</b>: when an admin or lecturer changes a course or membership, an audit log records who did it, when, and from which IP address.</li>
         <li><b>AI use</b>: how many AI tokens each question used, to keep costs within limits. Your IP address is also counted briefly to limit abuse.</li>
       </ul>
@@ -35,7 +36,7 @@ export default async function Privacy() {
         <li><b>In your personal study space</b>, only you.</li>
         <li><b>If a university adds you</b>, its admins and your lecturers can see that you are a member, which of its courses you are enrolled on, and the course content they publish. They cannot read your notes, flashcards, plan, progress or AI Tutor conversations.</li>
         <li>
-          <b>Services that run the app for us</b>: Google (sign-in, and the Gemini AI model that writes the tutor’s answers), Vercel (the website), Render (the server)
+          <b>Services that run the app for us</b>: Google (sign-in, Gmail for the daily email, and the Gemini AI model that writes the tutor’s answers), Vercel (the website), Render (the server)
           and Neon (the database). They handle data only to provide their service, and some may do so outside your country.
         </li>
       </ul>

@@ -13,6 +13,7 @@ export const en = {
     notFound: 'Page not found',
     privacy: 'Privacy policy',
     terms: 'Terms of use',
+    unsubscribe: 'Stop emails',
   },
 
   common: {
@@ -529,6 +530,10 @@ export const en = {
     turnOnPush: 'Turn on notifications',
     turningOff: 'Turning off…',
     turnOffPush: 'Turn off on this device',
+    emailTitle: 'Daily email',
+    emailHint: 'At most one email a day, around 7:00, with the notifications you haven’t read. Which kinds it includes follows the Notifications card.',
+    emailOn: 'On. We send it to {email}.',
+    emailOff: 'Off. You won’t get any emails from ZANORA.',
     twoStepTitle: 'Two-step sign-in',
     twoStepHint: 'A 6-digit code from an authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator.',
     twoStepAdmin: 'Admin actions need it.',
@@ -811,6 +816,19 @@ export const en = {
   errorPage: {
     title: 'Something went wrong on this screen',
     body: 'Your work is saved. Try again, and if it keeps happening, reload the page.',
+  },
+
+  unsubscribe: {
+    title: 'Stop the daily email?',
+    body: 'You won’t get ZANORA’s daily summary any more. Your notifications still show in the app.',
+    button: 'Stop emails',
+    busy: 'Stopping…',
+    doneTitle: 'Done. No more emails.',
+    doneBody: 'You can turn the daily email back on in Settings at any time.',
+    badTitle: 'This link doesn’t work',
+    badBody: 'Only part of it may have been copied. Open the link in the email again, or turn emails off in Settings.',
+    failed: 'Something went wrong. Please try again.',
+    settings: 'Open Settings',
   },
 
   notFound: {

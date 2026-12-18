@@ -55,6 +55,17 @@ const Env = z
     VAPID_PRIVATE_KEY: z.string().optional(),
     /** Who push services may contact about this app: a mailto: or https: address. Defaults to the first WEB_ORIGIN. */
     PUSH_CONTACT: z.string().optional(),
+    /**
+     * The daily email (a summary of unread notifications), sent through an SMTP server. For Gmail: SMTP_USER is the Gmail
+     * address and SMTP_PASS an app password from that Google account (Security › 2-Step Verification › App passwords).
+     * Without both, no emails are sent and Settings does not offer them.
+     */
+    SMTP_HOST: z.string().default('smtp.gmail.com'),
+    SMTP_PORT: z.coerce.number().int().default(465),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    /** Who the emails are from. Defaults to "ZANORA" <SMTP_USER>; Gmail only allows its own address or one of its verified aliases. */
+    EMAIL_FROM: z.string().optional(),
     /** On Vercel: the secret .github/workflows/tick.yml sends to POST /cron/tick every 15 minutes. Unset turns the route off. */
     CRON_SECRET: z.string().min(32).optional(),
   })
@@ -64,6 +75,9 @@ const Env = z
     if (prod && env.SSO_ALLOW_HTTP) ctx.addIssue({ code: 'custom', path: ['SSO_ALLOW_HTTP'], message: 'must be off in production' });
     if (!!env.VAPID_PUBLIC_KEY !== !!env.VAPID_PRIVATE_KEY) {
       ctx.addIssue({ code: 'custom', path: ['VAPID_PRIVATE_KEY'], message: 'set both VAPID keys, or neither' });
+    }
+    if (!!env.SMTP_USER !== !!env.SMTP_PASS) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_PASS'], message: 'set both SMTP_USER and SMTP_PASS, or neither' });
     }
     if (Buffer.from(env.SSO_SECRET_KEY, 'base64').length !== 32) {
       ctx.addIssue({ code: 'custom', path: ['SSO_SECRET_KEY'], message: 'must be 32 bytes, base64 encoded' });

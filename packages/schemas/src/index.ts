@@ -69,8 +69,8 @@ export type Locale = z.infer<typeof Locale>;
 
 /** Settings › Profile, and the app language. Either or both. */
 export const ProfilePatch = z
-  .object({ displayName: z.string().trim().min(1).max(120).optional(), locale: Locale.optional() })
-  .refine((p) => p.displayName !== undefined || p.locale !== undefined, { message: 'Nothing to change' });
+  .object({ displayName: z.string().trim().min(1).max(120).optional(), locale: Locale.optional(), emailDigest: z.boolean().optional() })
+  .refine((p) => p.displayName !== undefined || p.locale !== undefined || p.emailDigest !== undefined, { message: 'Nothing to change' });
 export type ProfilePatch = z.infer<typeof ProfilePatch>;
 
 /** A 6-digit authenticator code, or a recovery code such as "k7d2m-q9xpa". */
