@@ -4,6 +4,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { CONFIG, webOrigins, type Config } from '../config.js';
 import { DbService } from '../common/db.service.js';
 import { digestMail, type DigestItem } from './digest.js';
+import { SERVERLESS } from '../common/serverless.js';
 
 export interface DigestRow {
   user_id: string;
@@ -83,6 +84,8 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     if (this.config.NODE_ENV === 'test') return;
+    // On Vercel only POST /cron/tick runs this, and waits for it: a timer there can freeze halfway through a send.
+    if (SERVERLESS) return;
     this.timer = setInterval(() => void this.tick(), EVERY_MS);
     this.timer.unref();
   }
