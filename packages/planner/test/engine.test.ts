@@ -449,7 +449,7 @@ describe('plan, in other languages', () => {
 
   it('writes titles and reasons in Arabic', () => {
     const r = run(base({ lang: 'ar', assessments: [midterm] }));
-    expect(r.items.find((x) => x.date === TODAY && x.topicId === 'mos')).toMatchObject({ title: 'تعلّم: MOSFET amplifiers', why: 'امتحان نصف الفصل بعد 3 أيام · لم يُدرس بعد' });
+    expect(r.items.find((x) => x.date === TODAY && x.topicId === 'mos')).toMatchObject({ title: 'تعلم: MOSFET amplifiers', why: 'امتحان نصف الفصل بعد 3 أيام · لم يدرس بعد' });
     expect(r.items.find((x) => x.kind === 'final-review')).toMatchObject({
       title: 'مراجعة نهائية: Circuits midterm',
       why: 'امتحان نصف الفصل اليوم الساعة 10:00 · القوانين الأساسية ودفتر أخطائك، بلا مادة جديدة',

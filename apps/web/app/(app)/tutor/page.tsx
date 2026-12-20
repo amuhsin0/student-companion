@@ -184,7 +184,8 @@ function Tutor({ uni }: { uni: string }) {
               <TutorOrb />
               <p className="relative mt-5 text-xl font-extrabold text-white">{tu.emptyTitle}</p>
               <p className="relative mx-auto mt-1 max-w-md text-sm text-white/80">{tu.emptyBody}</p>
-              <div className="relative mt-6 grid gap-2 text-start sm:grid-cols-3">
+              <div className="@container relative mt-6">
+              <div className="grid gap-2 text-start @2xl:grid-cols-3">
                 {tu.suggestions.map((text, i) => {
                   const Icon = SUGGESTION_ICONS[i % SUGGESTION_ICONS.length]!;
                   return (
@@ -196,10 +197,11 @@ function Tutor({ uni }: { uni: string }) {
                       style={{ animationDelay: `${200 + i * 80}ms` }}
                     >
                       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/20 text-white"><Icon size={15} /></span>
-                      <span className="pt-0.5">{text}</span>
+                      <span className="min-w-0 flex-1 pt-0.5 text-start [overflow-wrap:anywhere]">{text}</span>
                     </button>
                   );
                 })}
+              </div>
               </div>
             </div>
           )}
@@ -212,7 +214,7 @@ function Tutor({ uni }: { uni: string }) {
               {draft ? (
                 <div className="flex gap-3">
                   <TutorAvatar />
-                  <div className="min-w-0 flex-1 rounded-2xl rounded-ss-md border border-line bg-surface px-4 py-3 shadow-sm" aria-busy="true">
+                  <div data-text className="min-w-0 flex-1 rounded-2xl rounded-ss-md border border-line bg-surface px-4 py-3 shadow-sm" aria-busy="true">
                     <Markdown text={draft} cite={() => undefined} onCite={() => {}} />
                     <span className="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-ai/70 align-middle" aria-hidden />
                   </div>
@@ -299,7 +301,7 @@ function Answer({ m, question, onCite, onSave }: { m: TutorMessage; question: st
   return (
     <div className="msg-in flex gap-3">
       <TutorAvatar />
-      <div className="min-w-0 flex-1 rounded-2xl rounded-ss-md border border-line bg-surface px-4 py-3 shadow-sm">
+      <div data-text className="min-w-0 flex-1 rounded-2xl rounded-ss-md border border-line bg-surface px-4 py-3 shadow-sm">
         <Markdown text={m.content} cite={(n) => byN.get(n)} onCite={onCite} />
         {m.citations.length > 0 ? (
           <div className="mt-3 flex flex-wrap gap-1.5">

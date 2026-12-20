@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
+import { JetBrains_Mono, Noto_Kufi_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
+import { ArabicMarks } from '@/components/arabic-marks';
 import { I18nProvider } from '@/components/i18n-provider';
 import { ServiceWorker } from '@/components/service-worker';
 import { LANG_INFO } from '@/lib/i18n/config';
@@ -13,8 +14,8 @@ const latin = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-latin' }
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' });
 // Arabic and Kurdish (Sorani and Badini) letters: Speda, by Rabar Arkan Design, used in ZANORA with the designer's permission.
 // The files are used exactly as supplied (no subsetting or changes). Speda only answers for Arabic-script characters, so
-// Latin letters and digits on Arabic-script pages stay in Plus Jakarta Sans. Speda has no short-vowel marks (harakat);
-// Noto Sans Arabic stands behind it for those and anything else it lacks.
+// Latin letters and digits on Arabic-script pages stay in Plus Jakarta Sans. Speda has no short-vowel marks (harakat),
+// so the app's own text goes without them, and other text that has them is shown whole in Noto Kufi Arabic (see ArabicMarks).
 const speda = localFont({
   src: [
     { path: './fonts/Speda.ttf', weight: '400', style: 'normal' },
@@ -25,7 +26,7 @@ const speda = localFont({
   adjustFontFallback: false,
   declarations: [{ prop: 'unicode-range', value: 'U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF' }],
 });
-const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-arabic', adjustFontFallback: false });
+const arabic = Noto_Kufi_Arabic({ subsets: ['arabic'], variable: '--font-arabic', adjustFontFallback: false });
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || 'https://studentcompanion-app.vercel.app';
 
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="font-sans antialiased">
         <I18nProvider lang={lang} messages={MESSAGES[lang]}>
           {children}
+          <ArabicMarks />
           <ServiceWorker />
         </I18nProvider>
       </body>

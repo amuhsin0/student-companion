@@ -104,28 +104,29 @@ const en: Phrases = {
   riskExam: 'No free study time found before this exam.',
 };
 
+// Written without vowel marks (تعلم, not تعلّم): the app's Arabic font, Speda, cannot draw them.
 const ar: Phrases = {
   types: { final: 'امتحان نهائي', midterm: 'امتحان نصف الفصل', quiz: 'اختبار قصير', lab: 'امتحان عملي', assignment: 'واجب', project: 'مشروع', report: 'تقرير' },
   sep: ' · ',
   finalCheck: (t) => `تحقق أخير وتسليم: ${t}`,
   finalReview: (t) => `مراجعة نهائية: ${t}`,
   dueToday: (type, time) => `${type} اليوم${time ? ` الساعة ${time}` : ''}`,
-  dueTodayWork: 'راجع المتطلبات ثم سلّم',
+  dueTodayWork: 'راجع المتطلبات ثم سلم',
   dueTodayExam: 'القوانين الأساسية ودفتر أخطائك، بلا مادة جديدة',
-  moved: (d) => `نُقلت من ${d} (لم تكتمل)`,
+  moved: (d) => `نقلت من ${d} (لم تكتمل)`,
   dueIn: (type, n) =>
-    n === 1 ? `${type} غدًا` : `${type} ${count('ar', n, { one: 'بعد يوم', two: 'بعد يومين', few: 'بعد {n} أيام', many: 'بعد {n} يومًا', other: 'بعد {n} يوم' })}`,
+    n === 1 ? `${type} غدا` : `${type} ${count('ar', n, { one: 'بعد يوم', two: 'بعد يومين', few: 'بعد {n} أيام', many: 'بعد {n} يوما', other: 'بعد {n} يوم' })}`,
   uses: (names) => `يستخدم ${names.join('، ')}`,
   workOn: (t) => `العمل على: ${t}`,
   mockTest: (t) => `امتحان تجريبي بوقت محدد: ${t}`,
   mockReview: (t) => `مراجعة أخطاء الامتحان التجريبي: ${t}`,
-  rehearse: 'تدرّب في ظروف الامتحان',
-  fixWrong: 'صحّح ما أخطأت فيه',
+  rehearse: 'تدرب في ظروف الامتحان',
+  fixWrong: 'صحح ما أخطأت فيه',
   studyFor: (t) => `دراسة: ${t}`,
-  topic: (k, t) => `${k === 'learn' ? 'تعلّم' : k === 'practice' ? 'تمرين' : 'مراجعة'}: ${t}`,
-  notStudied: 'لم يُدرس بعد',
-  notProven: 'دُرس، ولم يُثبت في اختبار بعد',
-  keepFresh: 'متقن، حافظ عليه حاضرًا',
+  topic: (k, t) => `${k === 'learn' ? 'تعلم' : k === 'practice' ? 'تمرين' : 'مراجعة'}: ${t}`,
+  notStudied: 'لم يدرس بعد',
+  notProven: 'درس، ولم يثبت في اختبار بعد',
+  keepFresh: 'متقن، حافظ عليه حاضرا',
   keepPace: 'مواكبة مقرر ليس فيه موعد نهائي في الأسابيع الثلاثة القادمة',
   flashcards: 'مراجعة البطاقات التعليمية',
   mistakes: 'مراجعة دفتر الأخطاء',
@@ -133,9 +134,9 @@ const ar: Phrases = {
     `${count('ar', n, { one: 'بطاقة واحدة مستحقة', two: 'بطاقتان مستحقتان', few: '{n} بطاقات مستحقة', many: '{n} بطاقة مستحقة', other: '{n} بطاقة مستحقة' })} · تكرار متباعد`,
   spaced: 'تكرار متباعد',
   openMistakes: (n) =>
-    count('ar', n, { one: 'خطأ واحد مفتوح للمراجعة', two: 'خطآن مفتوحان للمراجعة', few: '{n} أخطاء مفتوحة للمراجعة', many: '{n} خطأً مفتوحًا للمراجعة', other: '{n} خطأ مفتوح للمراجعة' }),
-  riskWork: 'لم يُعثر على وقت فارغ للعمل على هذا قبل موعد تسليمه.',
-  riskExam: 'لم يُعثر على وقت دراسة فارغ قبل هذا الامتحان.',
+    count('ar', n, { one: 'خطأ واحد مفتوح للمراجعة', two: 'خطآن مفتوحان للمراجعة', few: '{n} أخطاء مفتوحة للمراجعة', many: '{n} خطأ مفتوحا للمراجعة', other: '{n} خطأ مفتوح للمراجعة' }),
+  riskWork: 'لم يعثر على وقت فارغ للعمل على هذا قبل موعد تسليمه.',
+  riskExam: 'لم يعثر على وقت دراسة فارغ قبل هذا الامتحان.',
 };
 
 const ckb: Phrases = {
@@ -211,8 +212,10 @@ export type TitlePhrase = (P: Phrases) => (name: string) => string;
  * "Timed mock test: EE305 Quiz 2" and "امتحان تجريبي بوقت محدد: EE305 Quiz 2". Returns which of the given kinds of title
  * it was, or undefined for a title the planner did not write (one the student typed, say).
  */
-export function nameInTitle(title: string, phrases: TitlePhrase[]): { name: string; phrase: TitlePhrase } | undefined {
+export function nameInTitle(written: string, phrases: TitlePhrase[]): { name: string; phrase: TitlePhrase } | undefined {
   const mark = '\u0000';
+  // Plans made before 21 December 2026 wrote this one with a shadda.
+  const title = written.replace(/^تعل\u0651م: /, 'تعلم: ');
   for (const phrase of phrases) {
     for (const lang of LANGS) {
       const made = phrase(PHRASES[lang])(mark);

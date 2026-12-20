@@ -133,10 +133,10 @@ html, body {
 }
 
 /* ---------- Right-to-left languages (Arabic, Kurdish). ---------- */
-/* Latin text uses Plus Jakarta Sans and Arabic-script text Speda (Noto Sans Arabic behind it); on right-to-left pages the Arabic font comes first. */
-:root { --app-font: var(--font-latin), var(--font-speda), var(--font-arabic), ui-sans-serif, system-ui, sans-serif; --dir-x: 1; }
+/* Latin text uses Plus Jakarta Sans and Arabic-script text Speda (Noto Kufi Arabic behind it). The Arabic fonts come first in every
+   language: they answer only for Arabic script, while Plus Jakarta Sans brings a stand-in (Arial) that would draw Arabic itself. */
+:root { --app-font: var(--font-speda), var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif; --dir-x: 1; }
 [dir='rtl'] {
-  --app-font: var(--font-speda), var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
   /* Sideways motion runs the other way. */
   --dir-x: -1;
   /* Letter spacing pulls joined Arabic letters apart, so it is off. */
@@ -147,6 +147,8 @@ html, body {
   --tracking-wider: 0em;
   --tracking-widest: 0em;
 }
+/* Speda has no Arabic vowel marks, so a piece of text that has any (ArabicMarks finds them) is shown whole in Noto Kufi Arabic. */
+[data-marks] { font-family: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif; }
 /* Arabic script needs a little more height between lines than Latin. */
 [dir='rtl'] body { line-height: 1.6; }
 /* What people type takes the direction of its own words, so English typed on an Arabic or Kurdish page reads left to right. */

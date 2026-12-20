@@ -40,14 +40,14 @@ const NOTICES: Record<Lang, Notices> = {
   },
   ar: {
     reminder: (t, n) =>
-      `${t}: ${n === 0 ? 'اليوم' : n === 1 ? 'غدًا' : count('ar', n, { one: 'بعد يوم', two: 'بعد يومين', few: 'بعد {n} أيام', many: 'بعد {n} يومًا', other: 'بعد {n} يوم' })}`,
+      `${t}: ${n === 0 ? 'اليوم' : n === 1 ? 'غدا' : count('ar', n, { one: 'بعد يوم', two: 'بعد يومين', few: 'بعد {n} أيام', many: 'بعد {n} يوما', other: 'بعد {n} يوم' })}`,
     atRisk: (t) => `${t} في خطر`,
     newAssessment: (type, c, t) => `${typeName('ar', type)} جديد في ${c}: ${t}`,
-    moved: (c, t) => `تغيّر موعد ${c} ${t}`,
+    moved: (c, t) => `تغير موعد ${c} ${t}`,
     movedBody: (now, was) => `الموعد الجديد ${now} (كان ${was})`,
     enrolled: (code, t) => `تم تسجيلك في ${code} · ${t}`,
     enrolledLecturer: 'يمكنك الآن تعديل مواضيعه وامتحاناته وجدوله.',
-    enrolledStudent: 'صفوفه وامتحاناته الآن في مخطِّطك.',
+    enrolledStudent: 'صفوفه وامتحاناته الآن في مخططك.',
     newMaterial: (code, t) => `مادة جديدة في ${code}: ${t}`,
     pages: (n) => count('ar', n, { one: 'صفحة واحدة', two: 'صفحتان', few: '{n} صفحات', many: '{n} صفحة', other: '{n} صفحة' }),
   },
