@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, Brain, CalendarDays, CircleHelp, Clock, Flam
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, ProgressRing, Segmented, StatTile, Star, cssVars, type Tone } from '@/components/ui';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, ProgressRing, Segmented, StatTile, Star, cssVars, type Tone } from '@/components/ui';
 import { currentUniversity } from '@/lib/me';
 import { progressApi, type Progress, type ProgressCourse } from '@/lib/progress';
 
@@ -104,9 +104,9 @@ function Report({ uni }: { uni: string }) {
             <Activity key={`a${weeks}`} p={p} />
             <section className="card overflow-hidden">
               <Header icon={GraduationCap} tone="emerald" title={pr.byCourse} href="/courses" link={t.nav.items.courses.label} />
-              <ul className="divide-y divide-line">
+              <ul className="space-y-2 p-4">
                 {p.courses.map((c, i) => <CourseRow key={c.id} c={c} i={i} />)}
-                {!p.courses.length && <li className="px-5 py-6 text-sm text-muted">{pr.noCourses}</li>}
+                {!p.courses.length && <li className="px-1 py-2 text-sm text-muted">{pr.noCourses}</li>}
               </ul>
             </section>
           </div>
@@ -115,9 +115,9 @@ function Report({ uni }: { uni: string }) {
             <section className="card overflow-hidden">
               <Header icon={AlertTriangle} tone="rose" title={pr.needsAttention} href="/library" link={t.nav.items.library.label} />
               {p.weakTopics.length ? (
-                <ul className="space-y-2 p-3">
+                <ul className="space-y-2 p-4">
                   {p.weakTopics.map((w, i) => (
-                    <li key={w.topicId} className="msg-in relative overflow-hidden rounded-xl border border-line bg-surface py-2.5 ps-4 pe-3" style={{ animationDelay: `${i * 50}ms` }}>
+                    <li key={w.topicId} className="list-row msg-in relative block overflow-hidden ps-4" style={{ animationDelay: `${i * 50}ms` }}>
                       <span aria-hidden className="tone-amber absolute inset-y-0 start-0 w-1" />
                       <p className="text-sm font-semibold text-ink"><bdi>{w.title}</bdi></p>
                       <p className="text-xs text-muted"><bdi>{w.courseTitle}</bdi></p>
@@ -135,11 +135,11 @@ function Report({ uni }: { uni: string }) {
 
             <section className="card overflow-hidden">
               <Header icon={CircleHelp} tone="violet" title={pr.recentQuizzes} href="/library" link={pr.allQuizzes} />
-              <ul className="divide-y divide-line">
+              <ul className="space-y-2 p-4">
                 {p.recentQuizzes.map((q) => {
                   const [from, to] = RING[scoreTone(q.percent)]!;
                   return (
-                    <li key={q.id} className="flex items-center gap-3 px-5 py-3">
+                    <li key={q.id} className="list-row">
                       <ProgressRing value={q.percent / 100} size={44} stroke={5} track="var(--bg-subtle)" from={from} to={to} label={`${q.percent}%`}>
                         <span className="text-[10px] font-bold text-ink">{q.percent}%</span>
                       </ProgressRing>
@@ -151,7 +151,7 @@ function Report({ uni }: { uni: string }) {
                     </li>
                   );
                 })}
-                {!p.recentQuizzes.length && <li className="px-5 py-6 text-sm text-muted">{pr.noQuizzesTaken}</li>}
+                {!p.recentQuizzes.length && <li className="px-1 py-2 text-sm text-muted">{pr.noQuizzesTaken}</li>}
               </ul>
             </section>
           </div>
@@ -209,11 +209,8 @@ function WeeklyChart({ p }: { p: Progress }) {
   const last = p.weekly.length - 1;
   return (
     <section className="card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
-        <div className="flex items-center gap-3">
-          <IconTile icon={Clock} tone="blue" size="sm" />
-          <h2 className="font-semibold text-ink">{pr.chartTitle}</h2>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+        <PanelHead icon={Clock} title={pr.chartTitle} className="flex-1" />
         <span className="flex items-center gap-1.5 text-xs text-muted">
           <span className="inline-block w-4 border-t-2 border-dashed border-gold" aria-hidden />
           {fill(pr.target, { time: dur(p.weeklyTarget) })}
@@ -287,11 +284,8 @@ function Activity({ p }: { p: Progress }) {
   const labels = [names.daysShort[1], '', names.daysShort[3], '', names.daysShort[5], '', names.daysShort[0]];
   return (
     <section className="card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
-        <div className="flex items-center gap-3">
-          <IconTile icon={CalendarDays} tone="indigo" size="sm" />
-          <h2 className="font-semibold text-ink">{pr.studyDays}</h2>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+        <PanelHead icon={CalendarDays} title={pr.studyDays} className="flex-1" />
         <span className="flex items-center gap-1 text-xs text-muted">
           {pr.less}{LEVELS.map((c) => <span key={c} className={`h-2.5 w-2.5 rounded-sm ${c}`} aria-hidden />)}{pr.more}
         </span>
@@ -329,7 +323,7 @@ function CourseRow({ c, i }: { c: ProgressCourse; i: number }) {
     c.cards ? plural(pr.cardsLearned, c.cards, { learned: c.learnedCards }) : null,
   ].filter(Boolean);
   return (
-    <li className="px-5 py-3.5">
+    <li className="list-row msg-in block py-3" style={{ animationDelay: `${i * 50}ms` }}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <span dir="auto" className="truncate text-sm font-semibold text-ink">{c.title}</span>
@@ -348,14 +342,6 @@ function CourseRow({ c, i }: { c: ProgressCourse; i: number }) {
   );
 }
 
-function Header({ icon, tone, title, href, link }: { icon: LucideIcon; tone: Tone; title: string; href: string; link: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-      <div className="flex items-center gap-3">
-        <IconTile icon={icon} tone={tone} size="sm" />
-        <h2 className="font-semibold text-ink">{title}</h2>
-      </div>
-      <Link href={href} className="group inline-flex shrink-0 items-center gap-1 text-xs font-medium text-blue hover:underline">{link}<ArrowRight size={12} aria-hidden className="arrow-nudge rtl:-scale-x-100" /></Link>
-    </div>
-  );
+function Header({ icon, title, href, link }: { icon: LucideIcon; tone?: Tone; title: string; href: string; link: string }) {
+  return <PanelHead icon={icon} title={title} aside={link} href={href} className="px-5 pt-5" />;
 }

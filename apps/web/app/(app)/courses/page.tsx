@@ -7,7 +7,7 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Skeleton, Star, cssVars, type Tone } from '@/components/ui';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, Skeleton, Star, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { getMe } from '@/lib/me';
 import {
   coursesApi,
@@ -261,6 +261,9 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
   const studiedText = fill(co.studiedN, { n: studied });
   const kindName = (k: string) => co.kinds[k] ?? k;
   const studentCount = c.students?.length ?? 0;
+  const upcoming = c.assessments.filter((a) => daysUntil(a.date) >= 0).sort((x, y) => x.date.localeCompare(y.date));
+  const next = upcoming[0];
+  const nextIn = next ? daysUntil(next.date) : 0;
 
   return (
     <>
@@ -296,6 +299,15 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
       {c.archived && <p className="mb-4 rounded-2xl border border-warning/30 bg-gold-soft/60 px-4 py-3 text-sm text-ink">{co.archivedNote}</p>}
       {c.canEdit ? <Description c={c} client={client} run={run} busy={busy} /> : c.description && <p dir="auto" className="mb-6 max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink">{c.description}</p>}
 
+      <StatRow>
+        <StatTile icon={ListChecks} tone="emerald" label={co.topicsTitle} value={c.topics.length} hint={c.topics.length ? masteredText : co.noTopics} />
+        <StatTile icon={CalendarClock} tone="amber" label={co.examsTitle} value={upcoming.length} hint={next ? (nextIn === 0 ? t.calendar.today : nextIn === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, nextIn)) : co.nothingScheduled} warn={!!next && nextIn <= 2} />
+        <StatTile icon={Clock} tone="indigo" label={co.timetable} value={c.sessions.length} hint={c.sessions.length ? list([...new Set(c.sessions.map((x) => x.weekday))].sort().map((w) => names.daysShort[w])) : co.noClasses} />
+        {student
+          ? <StatTile icon={Check} tone="navy" label={co.legend.mastered} value={mastered} hint={studiedText} />
+          : <StatTile icon={Users} tone="violet" label={co.people} value={studentCount} hint={plural(co.students, studentCount)} />}
+      </StatRow>
+
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
         <Section icon={ListChecks} tone="emerald" title={co.topicsTitle} hint={student ? co.topicsHintStudent : co.topicsHintStaff}>
           <div className="flex flex-wrap gap-1.5 p-4">
@@ -326,13 +338,13 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
         </Section>
 
         <Section icon={CalendarClock} tone="amber" title={co.examsTitle} hint={student ? co.examsHintStudent : co.examsHintStaff}>
-          <ul className="divide-y divide-line">
+          <ul className="space-y-2 p-4">
             {c.assessments.map((a) => {
               const d = daysUntil(a.date);
               const tone: Tone = d < 0 ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'amber' : 'blue';
               const at = new Date(a.date + 'T00:00:00');
               return (
-                <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                <li key={a.id} className="list-row">
                   <span aria-hidden className={`tone-${tone} grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1 text-center text-white shadow-sm`}>
                     <span className="text-base font-bold leading-none">{at.getDate()}</span>
                     <span className="text-[10px] font-semibold uppercase leading-tight">{t.calendar.monthsShort[at.getMonth()]}</span>
@@ -349,7 +361,7 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
                 </li>
               );
             })}
-            {!c.assessments.length && <li className="px-4 py-3 text-sm text-muted">{co.nothingScheduled}</li>}
+            {!c.assessments.length && <li className="px-1 text-sm text-muted">{co.nothingScheduled}</li>}
           </ul>
           {c.canEdit && <AddAssessment c={c} client={client} run={run} busy={busy} />}
         </Section>
@@ -360,25 +372,25 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
         </Section>
 
         <Section icon={Clock} tone="indigo" title={co.timetable} hint={co.timetableHint}>
-          <ul className="divide-y divide-line">
+          <ul className="space-y-2 p-4">
             {c.sessions.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <li key={s.id} className="list-row text-sm">
                 <b className="min-w-11 shrink-0 rounded-lg bg-bg-subtle px-1.5 py-1 text-center text-xs font-semibold text-ink ring-1 ring-line">{names.daysShort[s.weekday]}</b>
                 <span className="font-mono text-xs text-muted">{s.start}–{s.end}</span>
                 <span className="flex-1 text-ink">{kindName(s.kind)}{s.location ? <span className="text-muted">{t.common.dot}{s.location}</span> : null}</span>
                 {c.canEdit && <button aria-label={fill(co.deleteSessionAria, { kind: kindName(s.kind), day: names.days[s.weekday] })} onClick={() => confirm(fill(co.deleteSessionConfirm, { kind: kindName(s.kind), day: names.days[s.weekday], time: s.start })) && run(() => client.removeSession(c.id, s.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>}
               </li>
             ))}
-            {!c.sessions.length && <li className="px-4 py-3 text-sm text-muted">{co.noClasses}</li>}
+            {!c.sessions.length && <li className="px-1 text-sm text-muted">{co.noClasses}</li>}
           </ul>
           {c.canEdit && <AddSession onAdd={(s) => run(() => client.addSession(c.id, s))} busy={busy} />}
         </Section>
 
         {c.students && !personal && (
           <Section icon={Users} tone="violet" title={`${co.people}${t.common.dot}${plural(co.students, c.students.length)}`} hint={c.canEnroll ? co.peopleHintAdmin : co.peopleHintOther}>
-            <ul className="max-h-72 divide-y divide-line overflow-y-auto">
+            <ul className="max-h-80 space-y-2 overflow-y-auto p-4">
               {[...c.lecturers.map((p) => ({ ...p, role: 'lecturer' as const })), ...c.students.map((p) => ({ ...p, role: 'student' as const }))].map((p) => (
-                <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                <li key={p.id} className="list-row text-sm">
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${p.role === 'lecturer' ? 'tone-amber' : 'tone-navy'}`}>{(p.displayName ?? p.email).slice(0, 1).toUpperCase()}</span>
                   <span className="min-w-0 flex-1 truncate text-ink"><bdi>{p.displayName ?? p.email}</bdi><span className="text-muted">{t.common.dot}<bdi>{p.email}</bdi></span></span>
                   <span className={`chip ${p.role === 'lecturer' ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{co.roleNames[p.role]}</span>
@@ -425,17 +437,11 @@ function Announce({ c, client, run, busy }: { c: CourseDetail; client: CoursesAp
   );
 }
 
-function Section({ icon, tone, title, hint, children }: { icon: LucideIcon; tone: Tone; title: string; hint?: string; children: React.ReactNode }) {
+function Section({ icon, title, hint, children }: { icon: LucideIcon; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <IconTile icon={icon} tone={tone} size="sm" />
-        <div className="min-w-0">
-          <h2 className="font-semibold text-ink">{title}</h2>
-          {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-        </div>
-      </div>
-      {children}
+      <PanelHead icon={icon} title={title} hint={hint} className="px-5 pt-5" />
+      <div className="mt-1">{children}</div>
     </section>
   );
 }
@@ -586,9 +592,9 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
 
   return (
     <>
-      <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+      <ul className="max-h-80 space-y-2 overflow-y-auto p-4">
         {list?.map((d) => (
-          <li key={d.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={d.id} className="list-row">
             <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${d.status === 'failed' ? 'bg-error/10 text-error' : 'bg-blue-pale text-blue'}`}><FileText size={16} /></span>
             <div className="min-w-0 flex-1">
               <p dir="auto" className="truncate text-sm font-medium text-ink">{d.title}</p>
@@ -612,7 +618,7 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
             {canEdit && <button aria-label={fill(t.setup.deleteAria, { title: d.title })} onClick={() => confirm(fill(co.deleteDocConfirm, { title: d.title })) && run(() => docs.remove(d.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={15} /></button>}
           </li>
         ))}
-        {list && !list.length && <li className="px-4 py-3 text-sm text-muted">{canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
+        {list && !list.length && <li className="px-1 text-sm text-muted">{canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
         {!list && <li className="space-y-2 px-4 py-3" role="status"><span className="sr-only">{co.loadingMaterials}</span><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /></li>}
       </ul>
       {canEdit && (

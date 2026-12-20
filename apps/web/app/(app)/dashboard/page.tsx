@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
-import { CountUp, EmptyState, ErrorNote, ProgressRing, Skeleton, Sparkline, Star, cssVars } from '@/components/ui';
+import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, Star, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
 import { currentUniversity } from '@/lib/me';
@@ -51,26 +51,6 @@ export default function Dashboard() {
     );
   }
   return <Today uni={uni} first={first} />;
-}
-
-/** A pane of glass on the dashboard's grid: a title line with an icon and something on the right, then its content. */
-function Panel({ icon: Icon, title, aside, href, className = '', children }: {
-  icon: LucideIcon; title: string; aside?: React.ReactNode; href?: string; className?: string; children: React.ReactNode;
-}) {
-  return (
-    <section className={`card flex min-w-0 flex-col p-5 ${className}`}>
-      <div className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <Icon size={18} aria-hidden className="shrink-0 text-blue" />
-        <h2 className="min-w-[8rem] flex-1 text-[15px] font-bold text-ink">{title}</h2>
-        {aside && (href ? (
-          <Link href={href} className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-bg-subtle hover:text-ink">
-            {aside}<ArrowRight size={12} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
-          </Link>
-        ) : <span className="shrink-0 text-xs font-semibold text-muted">{aside}</span>)}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 /** The greeting banner: the date, a greeting, a line about today, the way into the planner and the tutor, and today's ring. */
@@ -137,27 +117,6 @@ function DashboardLoading({ first }: { first: string }) {
       <Skeleton className="col-span-12 h-72 rounded-3xl lg:col-span-7" />
       <Skeleton className="col-span-12 h-72 rounded-3xl lg:col-span-5" />
     </div>
-  );
-}
-
-/** A number on the dashboard: the theme's gradient icon, a label, the value, a line under it and, where there is history, a sparkline. */
-function Stat({ icon: Icon, label, value, display, hint, spark, href, warn }: {
-  icon: LucideIcon; label: string; value?: number; display?: string; hint?: React.ReactNode; spark?: number[]; href: string; warn?: boolean;
-}) {
-  return (
-    <Link href={href} className="card sheen col-span-6 flex min-h-[8.5rem] min-w-0 flex-col gap-1.5 p-4 sm:p-5 lg:col-span-3">
-      <span aria-hidden className={`grid size-10 place-items-center rounded-xl text-white ${warn ? 'tone-amber tone-shadow' : 'tone-navy tone-shadow'}`}>
-        <Icon size={19} />
-      </span>
-      <span className="mt-1 line-clamp-1 text-xs font-semibold text-muted">{label}</span>
-      <span className="flex items-end justify-between gap-2">
-        <span className="min-w-0">
-          <span className="block text-2xl font-extrabold tracking-tight text-ink">{value !== undefined ? <CountUp value={value} /> : display}</span>
-          {hint && <span className={`line-clamp-2 block text-xs font-semibold ${warn ? 'text-warning' : 'text-muted'}`}>{hint}</span>}
-        </span>
-        {spark && spark.some((v) => v > 0) && <Sparkline values={spark} className="hidden h-9 w-20 shrink-0 sm:block" />}
-      </span>
-    </Link>
   );
 }
 
@@ -245,8 +204,10 @@ function Today({ uni, first }: { uni: string; first: string }) {
 
       {error && <div className="col-span-12"><ErrorNote text={error} /></div>}
 
-      <Stat icon={Clock} label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} spark={last8} href="/planner" />
-      <Stat
+      <StatTile tone="navy" className="col-span-6 lg:col-span-3" icon={Clock} label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} spark={last8} href="/planner" />
+      <StatTile
+        tone="navy"
+        className="col-span-6 lg:col-span-3"
         icon={Flame}
         label={t.progress.dayStreak}
         display={progress ? plural(t.progress.days, progress.totals.streak) : '–'}
@@ -254,8 +215,10 @@ function Today({ uni, first }: { uni: string; first: string }) {
         spark={last8}
         href="/progress"
       />
-      <Stat icon={Layers} label={d0.cardsDue} value={lib?.cardsDue ?? 0} hint={lib?.openMistakes ? plural(d0.mistakesToFix, lib.openMistakes) : d0.readyToReview} href="/library" warn={(lib?.openMistakes ?? 0) > 0} />
-      <Stat
+      <StatTile tone="navy" className="col-span-6 lg:col-span-3" icon={Layers} label={d0.cardsDue} value={lib?.cardsDue ?? 0} hint={lib?.openMistakes ? plural(d0.mistakesToFix, lib.openMistakes) : d0.readyToReview} href="/library" warn={(lib?.openMistakes ?? 0) > 0} />
+      <StatTile
+        tone="navy"
+        className="col-span-6 lg:col-span-3"
         icon={Trophy}
         label={t.progress.quizAverage}
         display={progress?.totals.quizPercent != null ? `${Math.round(progress.totals.quizPercent)}%` : '–'}

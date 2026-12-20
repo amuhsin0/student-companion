@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, cssVars, type Tone } from '@/components/ui';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { latinDigits } from '@/lib/i18n/format';
 import { currentUniversity } from '@/lib/me';
@@ -54,7 +54,7 @@ interface Ctx {
 }
 
 function Library({ uni }: { uni: string }) {
-  const { t, err } = useI18n();
+  const { t, plural, err } = useI18n();
   const tl = t.library;
   const lib = useMemo(() => libraryApi(uni), [uni]);
   const planner = useMemo(() => plannerApi(uni), [uni]);
@@ -117,6 +117,13 @@ function Library({ uni }: { uni: string }) {
   return (
     <>
       <PageHeader icon={BookOpen} tone="indigo" title={t.nav.items.library.label} subtitle={tl.subtitle} />
+
+      <StatRow>
+        <StatTile icon={RotateCcw} tone="navy" label={t.dashboard.cardsDue} value={summary?.cardsDue ?? 0} hint={summary?.cardsDue ? t.dashboard.readyToReview : tl.noDueTitle} onClick={() => go('review')} pressed={tab === 'review'} />
+        <StatTile icon={Layers} tone="violet" label={tl.tabs.cards} value={summary?.cards ?? 0} onClick={() => go('cards')} pressed={tab === 'cards'} />
+        <StatTile icon={CircleHelp} tone="emerald" label={tl.tabs.quizzes} value={summary?.quizzes ?? 0} onClick={() => go('quizzes')} pressed={tab === 'quizzes'} />
+        <StatTile icon={TriangleAlert} tone="blue" label={tl.tabs.mistakes} value={summary?.openMistakes ?? 0} hint={summary?.openMistakes ? plural(t.dashboard.mistakesToFix, summary.openMistakes) : undefined} warn={(summary?.openMistakes ?? 0) > 0} onClick={() => go('mistakes')} pressed={tab === 'mistakes'} />
+      </StatRow>
 
       <div className="mb-6">
         <Segmented
@@ -339,10 +346,10 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[22rem_1fr]">
       <Panel className="h-fit">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
           <div className="flex items-center gap-2.5">
             <IconTile icon={Plus} tone="violet" size="sm" />
-            <h2 className="font-semibold text-ink">{tl.addFlashcards}</h2>
+            <h2 className="text-[15px] font-bold text-ink">{tl.addFlashcards}</h2>
           </div>
           <Segmented size="sm" label={tl.howMany} value={mode} onChange={setMode} options={[{ id: 'one', label: tl.one }, { id: 'many', label: tl.many }]} />
         </div>
@@ -379,8 +386,8 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
       </Panel>
 
       <Panel>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-          <h2 className="font-semibold text-ink">{tl.allCards}</h2>
+        <div className="flex flex-wrap items-center gap-3 px-5 pb-2 pt-5">
+          <h2 className="text-[15px] font-bold text-ink">{tl.allCards}</h2>
           <span className="chip bg-bg-subtle text-muted">{cards?.length ?? 0}</span>
           {cards && cards.length > 5 && <SearchBox label={tl.searchCards} value={query} onChange={setQuery} className="w-full sm:ms-auto sm:w-56" />}
         </div>
@@ -393,9 +400,9 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
             body={cards.length ? tl.tryOtherWords : tl.noCardsBody}
           />
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="space-y-2 p-4">
             {shown.map((c, i) => (
-              <li key={c.id} className="msg-in flex items-start gap-3 px-5 py-3 transition-colors hover:bg-bg-subtle/60" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
+              <li key={c.id} className="list-row msg-in items-start" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
                 <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-ai/10 text-ai"><Layers size={15} /></span>
                 <div className="min-w-0 flex-1">
                   <p dir="auto" className="text-sm font-semibold text-ink">{c.front}</p>
@@ -440,10 +447,10 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const newQuiz = <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={15} aria-hidden />{tl.newQuiz}</button>;
   return (
     <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
         <div className="flex items-center gap-2.5">
           <IconTile icon={CircleHelp} tone="blue" size="sm" />
-          <h2 className="font-semibold text-ink">{tl.yourQuizzes}</h2>
+          <h2 className="text-[15px] font-bold text-ink">{tl.yourQuizzes}</h2>
         </div>
         {list && list.length > 0 && newQuiz}
       </div>
@@ -758,7 +765,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         >
           <div className="flex items-center gap-2.5">
             <IconTile icon={TriangleAlert} tone="rose" size="sm" />
-            <h2 className="font-semibold text-ink">{tl.logMistake}</h2>
+            <h2 className="text-[15px] font-bold text-ink">{tl.logMistake}</h2>
           </div>
           <textarea dir="auto" aria-label={tl.mQuestion} placeholder={tl.mQuestionPlaceholder} value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} rows={2} className="input w-full" />
           <input dir="auto" aria-label={tl.yourAnswer} placeholder={tl.yourAnswerPlaceholder} value={form.wrongAnswer} onChange={(e) => setForm({ ...form, wrongAnswer: e.target.value })} className="input w-full" />
@@ -771,8 +778,8 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
       </Panel>
 
       <Panel>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <h2 className="font-semibold text-ink">{tl.notebook}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
+          <h2 className="text-[15px] font-bold text-ink">{tl.notebook}</h2>
           <Segmented
             size="sm"
             label={tl.show}
@@ -790,9 +797,9 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
             body={resolved ? tl.nothingRightBody : tl.noOpenBody}
           />
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="space-y-2 p-4">
             {list.map((m, i) => (
-              <li key={m.id} className="msg-in flex flex-wrap items-start gap-3 px-5 py-4 sm:flex-nowrap" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
+              <li key={m.id} className="list-row msg-in flex-wrap items-start py-3.5 sm:flex-nowrap" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
                 <div className="min-w-0 flex-1">
                   <p dir="auto" className="text-sm font-semibold text-ink">{m.question}</p>
                   <div className="mt-2 grid gap-1.5 text-sm">

@@ -1,7 +1,7 @@
 'use client';
 
 import { KeyRound, Trash2 } from 'lucide-react';
-import { IconTile } from '@/components/ui';
+import { IconTile, PanelHead } from '@/components/ui';
 import { useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
@@ -20,15 +20,15 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-error/30 bg-surface shadow-[var(--shadow-sm)] lg:col-span-2">
-      <div className="flex items-start gap-3 border-b border-error/20 px-4 py-3">
+    <section className="card overflow-hidden !border-error/30 lg:col-span-2">
+      <div className="flex items-start gap-3 px-5 pt-5">
         <IconTile icon={Trash2} tone="rose" size="sm" />
         <div>
-          <h2 className="font-semibold text-ink">{ts.deleteTitle}</h2>
+          <h2 className="text-[15px] font-bold text-ink">{ts.deleteTitle}</h2>
           <p className="mt-0.5 text-xs text-muted">{ts.deleteHint}</p>
         </div>
       </div>
-      <div className="p-4">
+      <div className="px-5 pb-5 pt-4">
         {!open ? (
           <button onClick={() => setOpen(true)} className="rounded-lg border border-error/40 px-3 py-1.5 text-sm font-medium text-error hover:bg-error/5">{ts.deleteOpen}</button>
         ) : (
@@ -80,15 +80,9 @@ export function ResetTwoStep() {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   return (
     <section className="overflow-hidden card">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <IconTile icon={KeyRound} tone="amber" size="sm" />
-        <div>
-          <h2 className="font-semibold text-ink">{ts.resetTitle}</h2>
-          <p className="mt-0.5 text-xs text-muted">{ts.resetHint}</p>
-        </div>
-      </div>
+      <PanelHead icon={KeyRound} title={ts.resetTitle} hint={ts.resetHint} className="px-5 pt-5" />
       <form
-        className="space-y-3 p-4"
+        className="space-y-3 px-5 pb-5 pt-4"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);

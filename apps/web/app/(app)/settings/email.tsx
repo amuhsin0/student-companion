@@ -3,7 +3,7 @@
 import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { IconTile } from '@/components/ui';
+import { PanelHead } from '@/components/ui';
 import { api } from '@/lib/auth';
 import { rich } from '@/lib/i18n/rich';
 import { getMe } from '@/lib/me';
@@ -35,14 +35,8 @@ export function EmailCard({ email, on: initial }: { email: string; on: boolean }
 
   return (
     <section className="overflow-hidden card">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <IconTile icon={Mail} tone="amber" size="sm" />
-        <div>
-          <h2 className="font-semibold text-ink">{ts.emailTitle}</h2>
-          <p className="mt-0.5 text-xs text-muted">{ts.emailHint}</p>
-        </div>
-      </div>
-      <div className="space-y-3 p-4">
+      <PanelHead icon={Mail} title={ts.emailTitle} hint={ts.emailHint} className="px-5 pt-5" />
+      <div className="space-y-3 px-5 pb-5 pt-4">
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 break-words text-sm text-ink">
             {on ? rich(ts.emailOn, { email: <bdi className="font-medium">{email}</bdi> }) : ts.emailOff}

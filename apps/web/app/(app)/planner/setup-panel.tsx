@@ -3,7 +3,7 @@
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { IconTile } from '@/components/ui';
+import { PanelHead } from '@/components/ui';
 import { type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
 
 type Tab = 'courses' | 'deadlines' | 'timetable' | 'hours';
@@ -29,21 +29,15 @@ export function SetupPanel(props: Props) {
   const [tab, setTab] = useState<Tab>(props.courses.length ? 'deadlines' : 'courses');
   return (
     <aside className="h-fit card overflow-hidden" aria-label={u.aria}>
-      <div className="flex items-center gap-3 px-4 pb-2 pt-4">
-        <IconTile icon={SlidersHorizontal} tone="slate" size="sm" />
-        <div>
-          <h2 className="text-sm font-semibold text-ink">{u.title}</h2>
-          <p className="text-xs text-muted">{u.sub}</p>
-        </div>
-      </div>
-      <div role="tablist" className="flex overflow-x-auto border-b border-line px-2 text-sm">
+      <PanelHead icon={SlidersHorizontal} title={u.title} hint={u.sub} className="px-5 pt-5" />
+      <div role="tablist" className="mx-4 mt-3 flex gap-1 overflow-x-auto rounded-2xl bg-bg-subtle p-1 text-sm ring-1 ring-line">
         {TABS.map((id) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`-mb-px shrink-0 border-b-2 px-2.5 py-2.5 font-semibold transition-colors ${tab === id ? 'border-blue text-blue' : 'border-transparent text-muted hover:text-ink'}`}
+            className={`flex-1 shrink-0 rounded-xl px-2.5 py-1.5 font-semibold transition-colors ${tab === id ? 'bg-surface-solid text-blue shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink'}`}
           >
             {u.tabs[id]}
           </button>

@@ -1,12 +1,12 @@
 'use client';
 
 import {
-  AlertTriangle, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, GraduationCap, GripVertical, Lock, MoveRight, Plus,
-  RefreshCw, Trash2,
+  AlertTriangle, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, GraduationCap, GripVertical, ListChecks,
+  Lock, MoveRight, Plus, RefreshCw, Target, Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { DoneBox, EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, cssVars } from '@/components/ui';
+import { DoneBox, EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, StatRow, StatTile, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { kindTone } from '@/lib/kind-style';
 import { currentUniversity } from '@/lib/me';
@@ -33,7 +33,7 @@ export default function PlannerPage() {
 }
 
 function Planner({ client }: { client: PlannerApi }) {
-  const { t, fill, day, time, err } = useI18n();
+  const { t, fill, day, time, dur, err } = useI18n();
   const p = t.planner;
   const [view, setView] = useState<View>('day');
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -109,6 +109,12 @@ function Planner({ client }: { client: PlannerApi }) {
   const step = view === 'day' ? 1 : 7;
   const days = view === 'day' ? [anchor] : Array.from({ length: 7 }, (_, i) => addDays(weekStart(anchor), i));
   const courseName = (id?: string) => courses.find((c) => c.id === id)?.title;
+  const shown = plan.items.filter((x) => days.includes(x.date));
+  const totalMin = shown.reduce((s, x) => s + x.minutes, 0);
+  const doneMin = shown.filter((x) => x.done).reduce((s, x) => s + x.minutes, 0);
+  const doneCount = shown.filter((x) => x.done).length;
+  const ahead = assessments.filter((a) => !a.done && a.date >= plan.today).sort((a, b) => a.date.localeCompare(b.date));
+  const classes = days.reduce((n, d) => n + fixedOn(fixed, d).length, 0);
 
   return (
     <>
@@ -134,6 +140,13 @@ function Planner({ client }: { client: PlannerApi }) {
           <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} aria-hidden /> {p.replan}
         </button>
       </PageHeader>
+
+      <StatRow>
+        <StatTile icon={Clock} tone="navy" label={p.statPlanned} display={dur(totalMin)} hint={fill(p.statDoneHint, { time: dur(doneMin) })} />
+        <StatTile icon={ListChecks} tone="emerald" label={p.statSessions} value={shown.length} hint={shown.length ? fill(p.percentDone, { n: Math.round((doneCount / shown.length) * 100) }) : p.nothingTitle} />
+        <StatTile icon={Target} tone="violet" label={p.statDeadlines} value={ahead.length} hint={ahead[0] ? fill(p.statNext, { date: day(ahead[0].date, { day: 'numeric', month: 'short' }) }) : p.statNoDeadlines} warn={plan.atRisk.length > 0} />
+        <StatTile icon={CalendarCheck} tone="blue" label={p.statClasses} value={classes} hint={view === 'day' ? p.statThisDay : p.thisWeek} />
+      </StatRow>
 
       {error && <div className="mb-4"><ErrorNote text={error} /></div>}
 
@@ -246,33 +259,34 @@ function Day(props: {
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-        <span className={`grid min-w-12 shrink-0 place-items-center rounded-xl px-1 py-1.5 text-center ${isToday ? 'tone-navy text-white shadow-md' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
+      <div className="flex flex-wrap items-center gap-3 px-5 pb-2 pt-5">
+        <span className={`grid min-w-14 shrink-0 place-items-center rounded-2xl px-1.5 py-2 text-center ${isToday ? 'tone-navy tone-shadow text-white' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
           <span className="whitespace-nowrap px-0.5 text-[10px] font-semibold uppercase opacity-80">{day(date, { weekday: 'short' })}</span>
-          <span className="text-lg font-bold leading-none">{Number(date.slice(8, 10))}</span>
+          <span className="text-xl font-extrabold leading-none">{Number(date.slice(8, 10))}</span>
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-ink">
+          <h2 className="text-[15px] font-bold text-ink">
             {isToday ? fill(p.todayAnd, { date: day(date, { weekday: 'long', day: 'numeric', month: 'long' }) }) : day(date, { weekday: 'long', day: 'numeric', month: 'long' })}
           </h2>
           <p className="text-xs text-muted">{parts([fill(p.planned, { time: dur(total) }), total ? fill(p.percentDone, { n: pct }) : ''])}</p>
         </div>
         {total > 0 && (
-          <div className="h-2 w-full overflow-hidden rounded-full bg-bg-subtle sm:w-28" role="img" aria-label={fill(p.dayDoneAria, { n: pct })}>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-bg-subtle ring-1 ring-inset ring-line sm:w-32" role="img" aria-label={fill(p.dayDoneAria, { n: pct })}>
             <div className="h-full rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80] transition-[width] duration-700" style={{ width: `${(done / total) * 100}%` }} />
           </div>
         )}
       </div>
-      {allDay && <p className="border-b border-line bg-bg-subtle px-5 py-3 text-sm text-muted">{fill(p.allDay, { title: allDay.title })}</p>}
-      {off && !allDay && <p className="border-b border-line bg-bg-subtle px-5 py-3 text-sm text-muted">{p.dayOff}</p>}
+      {allDay && <p className="mx-5 mt-2 rounded-2xl bg-bg-subtle px-4 py-3 text-sm text-muted ring-1 ring-line">{fill(p.allDay, { title: allDay.title })}</p>}
+      {off && !allDay && <p className="mx-5 mt-2 rounded-2xl bg-bg-subtle px-4 py-3 text-sm text-muted ring-1 ring-line">{p.dayOff}</p>}
       {rows.length === 0 ? (
         <EmptyState compact title={p.nothingTitle} body={p.nothingBody} />
       ) : (
-        <ul className="space-y-1 p-2">
+        <ul className="space-y-2 p-4 pt-3">
           {rows.map((r, i) =>
             r.b ? (
-              <li key={'f' + r.b.id} className="msg-in flex items-center gap-3 rounded-xl bg-bg-subtle/70 px-3 py-3 text-sm text-muted sm:gap-4" style={{ animationDelay: `${80 + i * 40}ms` }}>
-                <span className="hidden w-24 shrink-0 font-mono text-xs sm:block">{r.b.start}–{r.b.end}</span>
+              <li key={'f' + r.b.id} className="list-row msg-in text-sm text-muted sm:gap-4" style={{ animationDelay: `${80 + i * 40}ms` }}>
+                <span className="hidden w-24 shrink-0 font-mono text-xs font-bold sm:block">{r.b.start}–{r.b.end}</span>
+                <span aria-hidden className="w-1 self-stretch rounded-full bg-[#94a3b8]" />
                 <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-surface ring-1 ring-line"><CalendarClock size={14} aria-hidden /></span>
                 <span className="min-w-0">
                   <span className="block font-mono text-[11px] sm:hidden">{r.b.start}–{r.b.end}</span>
@@ -281,7 +295,7 @@ function Day(props: {
                 <span className="chip ms-auto bg-surface text-muted ring-1 ring-line">{t.dashboard.class}</span>
               </li>
             ) : (
-              <Session key={r.it!.id} index={i} it={r.it!} past={date < plan.today || (isToday && toMin(r.it!.start) + r.it!.minutes <= plan.nowMinutes)} {...props} />
+              <Session key={r.it!.id} index={i} it={r.it!} past={date < plan.today || (isToday && toMin(r.it!.start) + r.it!.minutes <= plan.nowMinutes)} now={isToday && toMin(r.it!.start) <= plan.nowMinutes && plan.nowMinutes < toMin(r.it!.start) + r.it!.minutes} {...props} />
             ),
           )}
         </ul>
@@ -291,10 +305,11 @@ function Day(props: {
   );
 }
 
-function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove, onRemove }: {
+function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, onMove, onRemove }: {
   it: PlanItem;
   index: number;
   past: boolean;
+  now?: boolean;
   courseName: (id?: string) => string | undefined;
   busy: boolean;
   onToggle: (it: PlanItem) => void;
@@ -310,9 +325,10 @@ function Session({ it, index, past, courseName, busy, onToggle, onUnlock, onMove
   const [toDate, setToDate] = useState(it.date);
   const [toStart, setToStart] = useState(it.start);
   return (
-    <li className={`msg-in rounded-xl px-3 py-3 transition-colors hover:bg-bg-subtle ${it.done ? 'opacity-60' : ''}`} style={{ animationDelay: `${80 + index * 40}ms` }}>
+    <li className={`list-row msg-in block ${now && !it.done ? 'list-row-now' : ''} ${it.done ? 'opacity-60' : ''}`} style={{ animationDelay: `${80 + index * 40}ms` }}>
       <div className="flex items-start gap-3 sm:gap-4">
-        <span className="hidden w-24 shrink-0 pt-1 font-mono text-xs text-muted sm:block">{it.start}–{end}</span>
+        <span className="hidden w-24 shrink-0 pt-1 font-mono text-xs font-bold text-muted sm:block">{it.start}–{end}</span>
+        <span aria-hidden className={`w-1 self-stretch rounded-full ${it.done ? 'bg-success-fill' : now ? 'tone-navy' : 'bg-spark'}`} />
         <DoneBox
           done={!!it.done}
           disabled={busy}
@@ -379,7 +395,7 @@ function AddOwn({ date, busy, onAdd, defaultStart }: { date: string; busy: boole
   const [minutes, setMinutes] = useState(60);
   return (
     <form
-      className="flex flex-wrap items-center gap-2 border-t border-line bg-bg-subtle/60 px-5 py-3"
+      className="mx-4 mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-line bg-bg-subtle/60 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) return;
@@ -430,7 +446,7 @@ function Week({ days, plan, fixed, onPick, onMove }: {
                 const it = plan.items.find((x) => x.id === id);
                 if (it && it.date !== d) onMove(id, d);
               }}
-              className={`msg-in relative flex min-h-44 flex-col overflow-hidden rounded-2xl border bg-surface p-3 shadow-sm transition-all duration-200 ${over === d ? 'scale-[1.02] border-blue ring-4 ring-blue/15' : today ? 'border-blue/50' : 'border-line'}`}
+              className={`card msg-in relative flex min-h-48 flex-col overflow-hidden p-3 transition-all duration-200 ${over === d ? 'scale-[1.02] !border-blue ring-4 ring-blue/15' : today ? '!border-blue/50 shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.12)]' : ''}`}
               style={cssVars({ animationDelay: `${i * 50}ms` })}
             >
               {today && <span aria-hidden className="tone-navy absolute inset-x-0 top-0 h-1" />}
@@ -440,14 +456,14 @@ function Week({ days, plan, fixed, onPick, onMove }: {
                 <span className="block text-xs text-muted">{mins ? dur(mins) : plan.settings.daysOff.includes(weekday(d)) ? p.dayOffShort : '—'}</span>
               </button>
               <ul className="space-y-1">
-                {blocks.map((b) => <li key={b.id} className="line-clamp-2 rounded-md bg-bg-subtle px-1.5 py-1 text-[11px] leading-snug text-muted">{b.start ?? p.allDayShort} {b.title}</li>)}
+                {blocks.map((b) => <li key={b.id} className="line-clamp-2 rounded-lg bg-bg-subtle px-2 py-1 text-[11px] leading-snug text-muted ring-1 ring-line">{b.start ?? p.allDayShort} {b.title}</li>)}
                 {items.map((x) => (
                   <li
                     key={x.id}
                     draggable={!x.done}
                     onDragStart={(e) => { e.dataTransfer.setData('text/plain', x.id); e.dataTransfer.effectAllowed = 'move'; }}
                     title={x.title}
-                    className={`flex items-start gap-1 rounded-md px-1.5 py-1 text-[11px] leading-snug transition-transform ${x.done ? 'text-muted line-through' : `cursor-grab hover:-translate-y-px active:cursor-grabbing ${x.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(x.kind)}`}`}
+                    className={`flex items-start gap-1 rounded-lg px-2 py-1 text-[11px] leading-snug transition-transform ${x.done ? 'text-muted line-through' : `cursor-grab hover:-translate-y-px active:cursor-grabbing ${x.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(x.kind)}`}`}
                   >
                     {!x.done && <GripVertical size={10} className="mt-0.5 shrink-0 opacity-50" aria-hidden />}
                     {x.locked && <Lock size={9} className="mt-0.5 shrink-0" aria-label={p.locked} />}

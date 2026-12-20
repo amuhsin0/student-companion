@@ -1,6 +1,6 @@
 'use client';
 
-import type { LucideIcon } from 'lucide-react';
+import { ArrowRight, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from './i18n-provider';
@@ -107,26 +107,73 @@ export function ProgressRing({ value, size = 112, stroke = 10, label, children, 
   );
 }
 
-/** A number card at the top of a screen: coloured icon, label, value, and where it leads. */
-export function StatTile({ icon, tone, label, value, format, display, hint, href, warn }: {
-  icon: LucideIcon; tone: Tone; label: string; value?: number; format?: (n: number) => string; display?: string; hint?: ReactNode; href?: string; warn?: boolean;
+/** A number card at the top of a screen: coloured icon, label, value, a small trend line if given, and where it leads. */
+export function StatTile({ icon: Icon, tone, label, value, format, display, hint, href, warn, spark, className = '', onClick, pressed }: {
+  icon: LucideIcon; tone: Tone; label: string; value?: number; format?: (n: number) => string; display?: string; hint?: ReactNode;
+  href?: string; warn?: boolean; spark?: number[]; className?: string; onClick?: () => void; pressed?: boolean;
 }) {
   const body = (
     <>
-      <div className="flex items-center gap-3">
-        <IconTile icon={icon} tone={warn ? 'amber' : tone} size="sm" />
-        <p className="line-clamp-2 min-w-0 flex-1 text-xs font-medium leading-snug text-muted">{label}</p>
-      </div>
-      <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-        {value !== undefined ? <CountUp value={value} format={format} /> : display}
-      </p>
-      {hint && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{hint}</p>}
+      <span aria-hidden className={`tone-${warn ? 'amber' : tone} tone-shadow grid size-10 place-items-center rounded-xl text-white`}>
+        <Icon size={19} />
+      </span>
+      <span className="mt-1 line-clamp-1 text-xs font-semibold text-muted">{label}</span>
+      <span className="flex items-end justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block text-2xl font-extrabold tracking-tight text-ink">{value !== undefined ? <CountUp value={value} format={format} /> : display}</span>
+          {hint && <span className={`line-clamp-2 block text-xs font-semibold ${warn ? 'text-warning' : 'text-muted'}`}>{hint}</span>}
+        </span>
+        {spark && spark.some((v) => v > 0) && <Sparkline values={spark} className="hidden h-9 w-20 shrink-0 sm:block" />}
+      </span>
     </>
   );
-  return href ? (
-    <Link href={href} className="card sheen block px-4 py-3.5">{body}</Link>
-  ) : (
-    <div className="card px-4 py-3.5">{body}</div>
+  const cls = `card flex min-h-[8.5rem] min-w-0 flex-col gap-1.5 p-4 sm:p-5 ${className}`;
+  if (href) return <Link href={href} className={`sheen ${cls}`}>{body}</Link>;
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-pressed={pressed} className={`sheen text-start ${cls} ${pressed ? '!border-blue/50 shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.14)]' : ''}`}>{body}</button>
+    );
+  }
+  return <div className={cls}>{body}</div>;
+}
+
+/** A row of number cards: two across on phones, four on computers. */
+export function StatRow({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4 [&>*]:min-w-0 ${className}`}>{children}</div>;
+}
+
+/** The head of a glass panel: the theme-coloured icon, a bold title, a line under it, and a link or note on the far side. */
+export function PanelHead({ icon: Icon, title, hint, aside, href, as: H = 'h2', className = '' }: {
+  icon: LucideIcon; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; as?: 'h2' | 'h3'; className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${className}`}>
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-pale text-blue ring-1 ring-blue/15">
+        <Icon size={17} />
+      </span>
+      <div className="min-w-[8rem] flex-1">
+        <H className="text-[15px] font-bold leading-9 text-ink">{title}</H>
+        {hint && <p className="-mt-1 text-xs text-muted">{hint}</p>}
+      </div>
+      {aside && (href ? (
+        <Link href={href} className="group mt-1.5 inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-bg-subtle hover:text-ink">
+          {aside}<ArrowRight size={12} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
+        </Link>
+      ) : <span className="mt-2.5 shrink-0 text-xs font-semibold text-muted">{aside}</span>)}
+    </div>
+  );
+}
+
+/** A glass panel with a head, the way the dashboard lays out its parts. Without padding the body sits edge to edge. */
+export function Panel({ icon, title, hint, aside, href, className = '', bodyClassName = 'mt-4', flush = false, children }: {
+  icon: LucideIcon; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; className?: string; bodyClassName?: string;
+  flush?: boolean; children: ReactNode;
+}) {
+  return (
+    <section className={`card flex min-w-0 flex-col ${flush ? 'overflow-hidden' : 'p-5'} ${className}`}>
+      <PanelHead icon={icon} title={title} hint={hint} aside={aside} href={href} className={flush ? 'px-5 pt-5' : ''} />
+      <div className={bodyClassName}>{children}</div>
+    </section>
   );
 }
 

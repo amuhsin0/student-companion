@@ -178,12 +178,12 @@ function Tutor({ uni }: { uni: string }) {
 
         <div className="flex-1 space-y-5 pb-4" aria-live="polite" aria-busy={!!pending}>
           {!messages.length && !pending && (
-            <div className="card relative overflow-hidden px-6 py-10 text-center">
-              <span aria-hidden className="pointer-events-none absolute -start-16 -top-16 size-56 rounded-full bg-ai/10 blur-3xl" />
-              <span aria-hidden className="pointer-events-none absolute -bottom-20 -end-10 size-56 rounded-full bg-blue/10 blur-3xl" />
+            <div className="brand-panel brand-card relative overflow-hidden rounded-[28px] px-6 py-10 text-center">
+              <span aria-hidden className="pointer-events-none absolute -start-16 -top-16 size-56 rounded-full bg-white/10 blur-3xl" />
+              <span aria-hidden className="pointer-events-none absolute -bottom-20 -end-10 size-56 rounded-full bg-white/10 blur-3xl" />
               <TutorOrb />
-              <p className="relative mt-5 text-lg font-bold text-ink">{tu.emptyTitle}</p>
-              <p className="relative mx-auto mt-1 max-w-md text-sm text-muted">{tu.emptyBody}</p>
+              <p className="relative mt-5 text-xl font-extrabold text-white">{tu.emptyTitle}</p>
+              <p className="relative mx-auto mt-1 max-w-md text-sm text-white/80">{tu.emptyBody}</p>
               <div className="relative mt-6 grid gap-2 text-start sm:grid-cols-3">
                 {tu.suggestions.map((text, i) => {
                   const Icon = SUGGESTION_ICONS[i % SUGGESTION_ICONS.length]!;
@@ -192,10 +192,10 @@ function Tutor({ uni }: { uni: string }) {
                       key={text}
                       disabled={!ready}
                       onClick={() => ask(text)}
-                      className="msg-in app-lift flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3 text-sm font-medium text-ink hover:border-ai/40 hover:shadow-md disabled:pointer-events-none disabled:opacity-50"
+                      className="msg-in app-lift flex items-start gap-2.5 rounded-2xl border border-white/20 bg-white/10 p-3 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/20 disabled:pointer-events-none disabled:opacity-50"
                       style={{ animationDelay: `${200 + i * 80}ms` }}
                     >
-                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-ai/10 text-ai"><Icon size={15} /></span>
+                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/20 text-white"><Icon size={15} /></span>
                       <span className="pt-0.5">{text}</span>
                     </button>
                   );
@@ -460,8 +460,8 @@ function TutorAvatar() {
 function TutorOrb() {
   return (
     <div aria-hidden className="relative mx-auto grid size-24 place-items-center">
-      <span className="absolute inset-0 rounded-full bg-ai/15 blur-xl" />
-      <span className="app-float tone-violet relative grid size-16 place-items-center rounded-3xl text-white shadow-lg">
+      <span className="absolute inset-0 rounded-full bg-white/20 blur-xl" />
+      <span className="app-float relative grid size-16 place-items-center rounded-3xl bg-white/15 text-white shadow-lg ring-1 ring-white/30">
         <Sparkles size={28} />
       </span>
       <span className="orbit absolute left-1/2 top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full bg-gold shadow" style={cssVars({ '--r': '48px', '--t': '7s' })} />

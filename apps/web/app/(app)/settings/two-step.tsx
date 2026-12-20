@@ -1,7 +1,7 @@
 'use client';
 
 import { Copy, Download, ShieldCheck, Smartphone } from 'lucide-react';
-import { IconTile } from '@/components/ui';
+import { PanelHead } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { latinDigits } from '@/lib/i18n/format';
@@ -53,16 +53,8 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <section id="two-step" className="scroll-mt-6 overflow-hidden card">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <IconTile icon={ShieldCheck} tone="emerald" size="sm" />
-        <div>
-          <h2 className="font-semibold text-ink">{ts.twoStepTitle}</h2>
-          <p className="mt-0.5 text-xs text-muted">
-            {ts.twoStepHint} {isAdmin ? ts.twoStepAdmin : ts.twoStepStudent}
-          </p>
-        </div>
-      </div>
-      <div className="space-y-4 p-4">
+      <PanelHead icon={ShieldCheck} title={ts.twoStepTitle} hint={<>{ts.twoStepHint} {isAdmin ? ts.twoStepAdmin : ts.twoStepStudent}</>} className="px-5 pt-5" />
+      <div className="space-y-4 px-5 pb-5 pt-4">
         {!status && <p className="text-sm text-muted" role="status">{t.common.loading}</p>}
 
         {codes && (

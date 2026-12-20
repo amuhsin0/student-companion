@@ -4,7 +4,7 @@ import { AlertTriangle, Bell, Bot, CalendarClock, CheckCheck, GraduationCap, Mai
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, Skeleton, type Tone } from '@/components/ui';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, Segmented, Skeleton, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { currentUniversity } from '@/lib/me';
 import {
@@ -132,7 +132,8 @@ function Inbox({ uni }: { uni: string }) {
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-3">
       <section className="min-w-0 overflow-hidden card lg:col-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <PanelHead icon={Bell} title={t.nav.items.notifications.label} aside={unread ? plural(tn.unreadCount, unread) : undefined} className="px-5 pt-5" />
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-3">
           <Segmented
             size="sm"
             label={tn.show}
@@ -144,7 +145,7 @@ function Inbox({ uni }: { uni: string }) {
             <CheckCheck size={14} aria-hidden />{tn.markAllRead}
           </button>
         </div>
-        {error && <div className="border-b border-line p-3"><ErrorNote text={error} onRetry={() => void load()} /></div>}
+        {error && <div className="px-5 pt-3"><ErrorNote text={error} onRetry={() => void load()} /></div>}
         {items === null ? (
           <div role="status" className="space-y-3 p-5">
             <span className="sr-only">{tn.loading}</span>
@@ -155,12 +156,12 @@ function Inbox({ uni }: { uni: string }) {
         ) : (
           groups.map((g) => (
             <div key={g.label}>
-              <h2 className="border-b border-line bg-bg-subtle/70 px-5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">{tn.groups[g.label]}</h2>
-              <ul className="divide-y divide-line">
+              <h3 className="px-5 pb-2 pt-4 text-[11px] font-bold uppercase tracking-wider text-muted">{tn.groups[g.label]}</h3>
+              <ul className="space-y-2 px-4 pb-1">
                 {g.rows.map((n, i) => {
                   const { icon, tone } = ICON[n.kind];
                   return (
-                    <li key={n.id} className={`msg-in group relative flex items-start gap-3 px-4 py-3.5 transition-colors sm:px-5 ${n.read ? 'hover:bg-bg-subtle/60' : 'bg-blue-pale/40 hover:bg-blue-pale/60'}`} style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
+                    <li key={n.id} className={`list-row msg-in group relative items-start overflow-hidden py-3 ${n.read ? '' : '!border-blue/35 !bg-blue-pale/60'}`} style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
                       {!n.read && <span aria-hidden className="tone-navy absolute inset-y-2 start-0 w-1 rounded-e-full" />}
                       <IconTile icon={icon} tone={tone} size="sm" className={n.read ? 'opacity-70 saturate-50' : ''} />
                       <button type="button" onClick={() => open(n)} className="min-w-0 flex-1 text-start">
@@ -189,7 +190,7 @@ function Inbox({ uni }: { uni: string }) {
           ))
         )}
         {more && (
-          <div className="border-t border-line px-5 py-3 text-center">
+          <div className="px-5 py-4 text-center">
             <button type="button" onClick={loadMore} className="btn-ghost">{tn.showOlder}</button>
           </div>
         )}
@@ -221,21 +222,15 @@ function Preferences({ client, onChange }: { client: ReturnType<typeof notificat
 
   return (
     <section className="h-fit min-w-0 overflow-hidden card">
-      <div className="flex items-start gap-3 border-b border-line px-5 py-3">
-        <IconTile icon={SlidersHorizontal} tone="slate" size="sm" />
-        <div>
-          <h2 className="font-semibold text-ink">{tn.prefsTitle}</h2>
-          <p className="mt-0.5 text-xs text-muted">{tn.prefsSub}</p>
-        </div>
-      </div>
+      <PanelHead icon={SlidersHorizontal} title={tn.prefsTitle} hint={tn.prefsSub} className="px-5 pt-5" />
       {error && <div className="p-3"><ErrorNote text={error} /></div>}
       {!p && !error && <div role="status" className="space-y-3 p-5"><span className="sr-only">{t.common.loading}</span><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /></div>}
-      <ul className="divide-y divide-line">
+      <ul className="space-y-2 p-4">
         {(p?.kinds ?? []).map((k) => {
           const on = !p!.muted.includes(k);
           const { icon, tone } = ICON[k];
           return (
-            <li key={k} className="flex items-start gap-3 px-5 py-3">
+            <li key={k} className="list-row items-start">
               <IconTile icon={icon} tone={tone} size="sm" className={on ? '' : 'opacity-50 saturate-0'} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-ink" id={`pref-${k}`}>{tn.kinds[k].label}</p>

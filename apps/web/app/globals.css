@@ -133,10 +133,10 @@ html, body {
 }
 
 /* ---------- Right-to-left languages (Arabic, Kurdish). ---------- */
-/* Latin text uses Plus Jakarta Sans and Arabic-script text Noto Sans Arabic; on right-to-left pages the Arabic font comes first. */
-:root { --app-font: var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif; --dir-x: 1; }
+/* Latin text uses Plus Jakarta Sans and Arabic-script text Speda (Noto Sans Arabic behind it); on right-to-left pages the Arabic font comes first. */
+:root { --app-font: var(--font-latin), var(--font-speda), var(--font-arabic), ui-sans-serif, system-ui, sans-serif; --dir-x: 1; }
 [dir='rtl'] {
-  --app-font: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
+  --app-font: var(--font-speda), var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
   /* Sideways motion runs the other way. */
   --dir-x: -1;
   /* Letter spacing pulls joined Arabic letters apart, so it is off. */
@@ -229,6 +229,13 @@ html, body {
     @apply inline-flex items-center justify-center gap-1 rounded-xl border border-line bg-surface px-2 text-muted hover:border-blue/40 hover:text-ink disabled:opacity-50;
     transition: color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
   }
+  /* A row in a list (a session, a notification, a card): a rounded glass strip that lifts a little under the pointer. */
+  .list-row {
+    @apply flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle px-3 py-2.5;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  }
+  .list-row:hover { border-color: rgb(var(--accent-rgb) / 0.3); }
+  .list-row-now { border-color: rgb(var(--accent-rgb) / 0.5); background: var(--blue-pale); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.14); }
   .chip {
     @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
   }

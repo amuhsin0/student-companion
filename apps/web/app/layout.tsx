@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import { I18nProvider } from '@/components/i18n-provider';
 import { ServiceWorker } from '@/components/service-worker';
 import { LANG_INFO } from '@/lib/i18n/config';
@@ -10,7 +11,20 @@ import './globals.css';
 
 const latin = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-latin' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' });
-// Arabic and Kurdish letters. No look-alike fallback face, so Latin letters and digits on Arabic-script pages stay in Plus Jakarta Sans.
+// Arabic and Kurdish (Sorani and Badini) letters: Speda, by Rabar Arkan Design, used in ZANORA with the designer's permission.
+// The files are used exactly as supplied (no subsetting or changes). Speda only answers for Arabic-script characters, so
+// Latin letters and digits on Arabic-script pages stay in Plus Jakarta Sans. Speda has no short-vowel marks (harakat);
+// Noto Sans Arabic stands behind it for those and anything else it lacks.
+const speda = localFont({
+  src: [
+    { path: './fonts/Speda.ttf', weight: '400', style: 'normal' },
+    { path: './fonts/Speda-Bold.ttf', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-speda',
+  display: 'swap',
+  adjustFontFallback: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF' }],
+});
 const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-arabic', adjustFontFallback: false });
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || 'https://studentcompanion-app.vercel.app';
@@ -38,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const info = LANG_INFO[lang];
   return (
     // The theme script sets data-theme and a class before React loads, so React is told not to mind the difference.
-    <html lang={info.html} dir={info.dir} className={`${latin.variable} ${mono.variable} ${arabic.variable}`} suppressHydrationWarning>
+    <html lang={info.html} dir={info.dir} className={`${latin.variable} ${mono.variable} ${speda.variable} ${arabic.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

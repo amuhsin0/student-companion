@@ -6,7 +6,7 @@ import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
 import { LanguageCards } from '@/components/language-switcher';
 import { AccentPicker, ThemeToggle } from '@/components/theme-toggle';
-import { EmptyState, IconTile, LoadingBlock, PageHeader, Skeleton, type Tone } from '@/components/ui';
+import { EmptyState, IconTile, LoadingBlock, PageHeader, PanelHead, Skeleton, type Tone } from '@/components/ui';
 import { api, apiResponse } from '@/lib/auth';
 import { rich } from '@/lib/i18n/rich';
 import { getMe } from '@/lib/me';
@@ -43,6 +43,7 @@ export default function SettingsPage() {
           action={<button onClick={() => { setMe(undefined); void load(true); }} className="btn-primary">{t.common.tryAgain}</button>}
         />
       )}
+      {me && <Hero me={me} />}
       {me && (
         <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
           <Profile me={me} onSaved={() => load(true)} />
@@ -69,17 +70,34 @@ export default function SettingsPage() {
   );
 }
 
-function Card({ icon, tone = 'blue', title, hint, children }: { icon: LucideIcon; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
+/** Who is signed in: a banner like the dashboard's, with the account's initial, name, email and spaces. */
+function Hero({ me }: { me: Me }) {
+  const { t, fill, date, list } = useI18n();
+  const ts = t.settings;
+  const spaces = me.memberships.map((m) => m.university.name);
+  return (
+    <section className="brand-panel brand-card relative mb-6 flex flex-wrap items-center gap-5 overflow-hidden rounded-[28px] p-6 sm:p-7">
+      <span aria-hidden className="pointer-events-none absolute -end-10 -top-16 size-56 rounded-full bg-white/10 blur-2xl" />
+      <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-3xl bg-white/15 text-2xl font-extrabold text-white ring-1 ring-white/30">
+        {(me.user.displayName || me.user.email).slice(0, 1).toUpperCase()}
+      </span>
+      <div className="relative min-w-0 flex-1">
+        <p dir="auto" className="truncate text-2xl font-extrabold text-white">{me.user.displayName || ts.noName}</p>
+        <p className="truncate text-sm text-white/80"><bdi>{me.user.email}</bdi></p>
+        <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-white">
+          <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25">{fill(ts.memberSince, { date: date(me.user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
+          {spaces.length > 0 && <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25"><bdi>{list(spaces)}</bdi></span>}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Card({ icon, title, hint, children }: { icon: LucideIcon; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <IconTile icon={icon} tone={tone} size="sm" />
-        <div className="min-w-0">
-          <h2 className="font-semibold text-ink">{title}</h2>
-          {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
+      <PanelHead icon={icon} title={title} hint={hint} className="px-5 pt-5" />
+      <div className="px-5 pb-5 pt-4">{children}</div>
     </section>
   );
 }

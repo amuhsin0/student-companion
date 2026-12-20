@@ -1,7 +1,7 @@
 'use client';
 
 import { BellRing } from 'lucide-react';
-import { IconTile } from '@/components/ui';
+import { PanelHead } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { pushState, turnPushOff, turnPushOn, type PushState } from '@/lib/push';
@@ -32,14 +32,8 @@ export function PushCard() {
 
   return (
     <section className="overflow-hidden card">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <IconTile icon={BellRing} tone="blue" size="sm" />
-        <div>
-          <h2 className="font-semibold text-ink">{ts.pushTitle}</h2>
-          <p className="mt-0.5 text-xs text-muted">{ts.pushHint}</p>
-        </div>
-      </div>
-      <div className="space-y-3 p-4">
+      <PanelHead icon={BellRing} title={ts.pushTitle} hint={ts.pushHint} className="px-5 pt-5" />
+      <div className="space-y-3 px-5 pb-5 pt-4">
         {state === 'loading' ? (
           <p className="text-sm text-muted" role="status">{t.common.loading}</p>
         ) : (
