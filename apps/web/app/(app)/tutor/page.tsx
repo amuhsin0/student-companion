@@ -223,7 +223,7 @@ function Tutor({ uni }: { uni: string }) {
 
         <form
           onSubmit={(e) => { e.preventDefault(); ask(); }}
-          className="card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] p-3 shadow-[var(--shadow-md)] ring-1 ring-ai/10 md:bottom-4"
+          className="glass-panel sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] rounded-3xl p-3 ring-1 ring-ai/10 md:bottom-4"
         >
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="tutor-course">{t.setup.course}</label>
@@ -408,7 +408,7 @@ function SourcePanel({ c, docs, onClose }: { c: Citation; docs: ReturnType<typeo
 
   return (
     <div className="fade-in fixed inset-0 z-50 flex justify-end bg-[#0b1433]/40 backdrop-blur-[2px]" onClick={onClose}>
-      <aside role="dialog" aria-modal="true" aria-label={fill(tu.sourceN, { n: c.n })} onClick={(e) => e.stopPropagation()} className="sheet-in flex h-full w-full max-w-md flex-col bg-surface shadow-2xl">
+      <aside role="dialog" aria-modal="true" aria-label={fill(tu.sourceN, { n: c.n })} onClick={(e) => e.stopPropagation()} className="sheet-in flex h-full w-full max-w-md flex-col bg-surface-solid shadow-2xl">
         <div className="flex items-start gap-3 border-b border-line p-4">
           <span aria-hidden className="tone-blue grid size-9 shrink-0 place-items-center rounded-xl text-white"><BookOpen size={17} /></span>
           <div className="min-w-0 flex-1">

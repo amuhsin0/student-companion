@@ -27,7 +27,7 @@ export function SiteBrand({ dark = false }: { dark?: boolean }) {
 export async function SiteHeader({ dark = false }: { dark?: boolean }) {
   const { t } = await getI18n();
   return (
-    <header className={dark ? 'relative z-10' : 'sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur-xl'}>
+    <header className={dark ? 'relative z-10' : 'sticky top-0 z-20 border-b border-line bg-surface-solid/80 backdrop-blur-xl'}>
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
         <SiteBrand dark={dark} />
         <nav aria-label={t.site.nav} className="flex items-center gap-1 text-sm font-medium sm:gap-2">

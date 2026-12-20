@@ -638,7 +638,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
         <div className="flex items-center gap-3 text-xs text-muted">
           <span>{fill(tl.answeredOf, { n: answered, total: quiz.questions.length })}</span>
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-subtle ring-1 ring-line">
-            <div className="tone-blue h-full rounded-full transition-[width] duration-300" style={{ width: `${(answered / Math.max(1, quiz.questions.length)) * 100}%` }} />
+            <div className="tone-navy h-full rounded-full transition-[width] duration-300" style={{ width: `${(answered / Math.max(1, quiz.questions.length)) * 100}%` }} />
           </div>
         </div>
       )}

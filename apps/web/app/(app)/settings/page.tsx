@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
 import { LanguageCards } from '@/components/language-switcher';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { AccentPicker, ThemeToggle } from '@/components/theme-toggle';
 import { EmptyState, IconTile, LoadingBlock, PageHeader, Skeleton, type Tone } from '@/components/ui';
 import { api, apiResponse } from '@/lib/auth';
 import { rich } from '@/lib/i18n/rich';
@@ -147,7 +147,10 @@ function Appearance() {
   return (
     <Card icon={SunMoon} tone="amber" title={t.theme.label} hint={t.settings.appearanceHint}>
       <ThemeToggle wide />
-      <p className="mt-3 text-xs text-muted">{t.settings.motionNote}</p>
+      <h3 className="mt-5 text-sm font-semibold text-ink">{t.theme.accent}</h3>
+      <p className="mb-2.5 mt-0.5 text-xs text-muted">{t.theme.accentHint}</p>
+      <AccentPicker />
+      <p className="mt-4 text-xs text-muted">{t.settings.motionNote}</p>
     </Card>
   );
 }

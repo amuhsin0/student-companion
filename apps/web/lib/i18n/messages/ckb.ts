@@ -779,6 +779,9 @@ export const ckb: Messages = {
     light: 'ڕووناک',
     dark: 'تاریک',
     device: 'ئامێر',
+    accent: 'ڕەنگ',
+    accentHint: 'ڕەنگی دوگمەکان، دیارکردنەکان و ڕووناکییەکەی پشت شاشەکان.',
+    accents: { sapphire: 'شین', aquamarine: 'فیرۆزەیی', rubellite: 'پەمەیی', onyx: 'خۆڵەمێشی تۆخ' },
   },
 
   nav: {
@@ -787,6 +790,8 @@ export const ckb: Messages = {
     studyCompanion: 'هاوڕێی خوێندن',
     goHome: 'ZANORA، بڕۆ بۆ داشبۆردەکەت',
     ai: 'AI',
+    collapse: 'پێچانەوەی مێنیو',
+    expand: 'کردنەوەی مێنیو',
     unread: '{n} نەخوێندراوە',
     labelUnread: '{label}، {n} نەخوێندراوە',
     items: {

@@ -779,6 +779,9 @@ export const kmr: Messages = {
     light: 'ڕۆن',
     dark: 'تاری',
     device: 'ئامیر',
+    accent: 'ڕەنگ',
+    accentHint: 'ڕەنگێ دوگمان، نیشانکرنان و ڕۆناهیا پشت شاشەیان.',
+    accents: { sapphire: 'شین', aquamarine: 'فیرۆزەیی', rubellite: 'پەمبەیی', onyx: 'خۆلەمێشیێ تاری' },
   },
 
   nav: {
@@ -787,6 +790,8 @@ export const kmr: Messages = {
     studyCompanion: 'هەڤالێ خواندنێ',
     goHome: 'ZANORA، بچە داشبۆردا خۆ',
     ai: 'AI',
+    collapse: 'پێچانا مێنیوێ',
+    expand: 'ڤەکرنا مێنیوێ',
     unread: '{n} نەخواندی',
     labelUnread: '{label}، {n} نەخواندی',
     items: {

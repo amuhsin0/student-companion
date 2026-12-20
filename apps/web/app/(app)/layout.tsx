@@ -9,8 +9,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Sidebar />
         <div className="min-w-0 flex-1">
           <TopBar />
-          <main className="px-4 pb-24 pt-6 md:px-10 md:pb-10 md:pt-10">
-            <div className="mx-auto max-w-5xl">
+          <main className="px-4 pb-32 pt-5 md:px-8 md:pb-10 md:pt-8 lg:px-10">
+            <div className="mx-auto max-w-6xl">
               <PageTransition>{children}</PageTransition>
             </div>
           </main>

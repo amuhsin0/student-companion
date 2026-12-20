@@ -32,12 +32,12 @@ export default async function Home() {
   const { t, fill } = await getI18n();
   const l = t.landing;
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-bg">
+    <div className="app-shell min-h-dvh overflow-x-hidden">
       <RevealObserver />
 
       {/* ---------------- Hero ---------------- */}
-      <section className="brand-panel relative overflow-hidden pb-40">
-        <div aria-hidden className="welcome-drift pointer-events-none absolute -right-32 -top-32 size-[30rem] rounded-full bg-[#38bdf8]/20 blur-3xl" />
+      <section className="brand-panel brand-card relative m-2 overflow-hidden rounded-[28px] pb-24 sm:m-3 sm:rounded-[36px] sm:pb-28">
+        <div aria-hidden className="welcome-drift pointer-events-none absolute -right-32 -top-32 size-[30rem] rounded-full bg-spark/25 blur-3xl" />
         <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-40 -left-24 size-[32rem] rounded-full bg-[#7c3aed]/30 blur-3xl" style={v({ '--t': '26s' })} />
         <div aria-hidden className="welcome-drift pointer-events-none absolute left-1/2 top-1/3 size-80 rounded-full bg-[#f59e0b]/10 blur-3xl" style={v({ '--t': '32s' })} />
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
@@ -86,10 +86,6 @@ export default async function Home() {
           <HeroPreview p={l.preview} />
         </div>
 
-        {/* A soft wave down into the page */}
-        <svg aria-hidden viewBox="0 0 1440 90" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-16 w-full text-bg sm:h-24">
-          <path fill="currentColor" d="M0 60c180 28 360 36 560 18S960 10 1160 22s220 40 280 48v20H0z" />
-        </svg>
       </section>
 
       {/* ---------------- Features ---------------- */}
@@ -158,7 +154,7 @@ export default async function Home() {
 
       {/* ---------------- Call to action ---------------- */}
       <section className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="reveal brand-panel relative overflow-hidden rounded-[2rem] px-6 py-14 text-center sm:px-12">
+        <div className="reveal brand-panel brand-card relative overflow-hidden rounded-[2rem] px-6 py-14 text-center sm:px-12">
           <div aria-hidden className="welcome-drift pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[#38bdf8]/25 blur-3xl" />
           <Star className="sparkle absolute left-[10%] top-10 size-6 text-gold" />
           <Star className="sparkle absolute bottom-10 right-[12%] size-5 text-[#fde68a]" style={v({ '--d': '-1.5s' })} />

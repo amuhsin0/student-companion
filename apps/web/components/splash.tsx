@@ -14,7 +14,7 @@ export function Splash({ label }: { label?: string }) {
         </div>
         <p className="mt-6 text-lg font-bold tracking-[0.2em] text-ink" dir="ltr">ZANORA</p>
         <div aria-hidden className="mt-4 h-1 w-40 overflow-hidden rounded-full bg-line">
-          <div className="splash-bar h-full w-1/3 rounded-full bg-gradient-to-r from-blue via-[#38bdf8] to-gold" />
+          <div className="splash-bar h-full w-1/3 rounded-full bg-gradient-to-r from-blue-fill via-fill-2 to-gold" />
         </div>
         <span className="sr-only">{label ?? t.account.opening}</span>
       </div>

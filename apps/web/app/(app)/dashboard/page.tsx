@@ -60,8 +60,8 @@ function Hero({ first, summary, done = 0, planned = 0, next, now = 0, children }
   const greet = t.dashboard[word];
   const share = planned ? done / planned : 0;
   return (
-    <section className="brand-panel relative mb-6 overflow-hidden rounded-3xl px-6 py-7 shadow-[0_24px_50px_-28px_rgb(23_37_84/0.8)] sm:px-8">
-      <div aria-hidden className="welcome-drift pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[#38bdf8]/25 blur-3xl" />
+    <section className="brand-panel brand-card relative mb-6 overflow-hidden rounded-[28px] px-6 py-7 sm:px-8">
+      <div aria-hidden className="welcome-drift pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-spark/30 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
       <Star className="sparkle absolute right-[36%] top-5 size-4 text-gold" />
       <Star className="sparkle absolute bottom-6 right-[44%] size-2.5 text-[#fde68a]" style={cssVars({ '--d': '-1.6s' })} />
@@ -316,7 +316,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
                     </div>
                     <div className="bar-reveal flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-bg-subtle" style={cssVars({ '--d': `${250 + i * 120}ms` })} role="img" aria-label={fill(d0.topicsAria, { m, n, s })}>
                       <div className="rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80]" style={{ width: `${(m / n) * 100}%` }} />
-                      <div className="rounded-full bg-gradient-to-r from-[#2563eb] to-[#60a5fa]" style={{ width: `${(s / n) * 100}%` }} />
+                      <div className="rounded-full bg-gradient-to-r from-blue-fill to-fill-2" style={{ width: `${(s / n) * 100}%` }} />
                     </div>
                     <p className="mt-1 text-[11px] text-muted">{fill(d0.topicsLine, { m, s, k: n - m - s })}</p>
                   </li>

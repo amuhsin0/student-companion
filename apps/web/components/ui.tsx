@@ -178,12 +178,12 @@ export function EmptyArt({ className = '' }: { className?: string }) {
   const id = 'ea-' + useId().replace(/:/g, '');
   return (
     <div aria-hidden className={`relative mx-auto h-28 w-36 ${className}`}>
-      <div className="absolute inset-x-4 bottom-1 h-3 rounded-full bg-blue/10 blur-md" />
+      <div className="absolute inset-x-4 bottom-1 h-3 rounded-full bg-blue-fill/20 blur-md" />
       <svg viewBox="0 0 144 112" className="app-float absolute inset-0 h-full w-full">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#60a5fa" />
-            <stop offset="1" stopColor="#2563eb" />
+            <stop offset="0" style={{ stopColor: 'var(--spark)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--fill-1)' }} />
           </linearGradient>
         </defs>
         <path d="M18 70c18-8 36-8 54 4 18-12 36-12 54-4v24c-18-8-36-8-54 4-18-12-36-12-54-4z" fill={`url(#${id})`} />
@@ -247,10 +247,10 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
     return () => watch.disconnect();
   }, [value, options.length]);
   return (
-    <div ref={box} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} className="relative inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-sm">
+    <div ref={box} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} className="relative inline-flex max-w-full overflow-x-auto rounded-2xl border border-line bg-surface p-1 shadow-sm">
       <span
         aria-hidden
-        className="app-indicator tone-navy absolute inset-y-1 left-0 rounded-lg shadow-[0_6px_14px_-6px_rgb(37_99_235/0.8)]"
+        className="app-indicator tone-navy absolute inset-y-1 left-0 rounded-xl shadow-[0_8px_18px_-8px_rgb(var(--accent-rgb)/0.9)]"
         style={{ transform: `translateX(${at?.left ?? 0}px)`, width: at?.width ?? 0, opacity: at ? 1 : 0, transition: 'transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1), width 0.35s ease, opacity 0.2s ease' }}
       />
       {options.map((o) => {
@@ -263,7 +263,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
             role={tabs ? 'tab' : 'radio'}
             {...(tabs ? { 'aria-selected': on } : { 'aria-checked': on })}
             onClick={() => onChange(o.id)}
-            className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors ${size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm'} ${on ? 'text-white' : 'text-muted hover:text-ink'}`}
+            className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition-colors ${size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm'} ${on ? 'text-white' : 'text-muted hover:text-ink'}`}
           >
             {o.icon && <o.icon size={size === 'sm' ? 13 : 15} aria-hidden />}
             {o.label}
@@ -289,7 +289,7 @@ export function DoneBox({ done, label, disabled, onToggle, size = 'md' }: {
       disabled={disabled}
       onClick={(e) => onToggle(e.currentTarget)}
       className={`relative z-10 grid shrink-0 place-items-center rounded-lg border-2 transition-all duration-200 active:scale-90 disabled:cursor-wait ${size === 'sm' ? 'size-5' : 'size-6'} ${
-        done ? 'border-success-fill bg-success-fill text-white' : 'border-line bg-surface hover:border-blue hover:shadow-[0_0_0_4px_rgb(37_99_235/0.12)]'
+        done ? 'border-success-fill bg-success-fill text-white' : 'border-line bg-surface hover:border-blue hover:shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.14)]'
       }`}
     >
       {done && (

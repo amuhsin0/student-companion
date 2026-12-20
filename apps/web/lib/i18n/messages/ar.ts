@@ -779,6 +779,9 @@ export const ar: Messages = {
     light: 'فاتح',
     dark: 'داكن',
     device: 'الجهاز',
+    accent: 'اللون',
+    accentHint: 'لون الأزرار والتمييز والتوهّج خلف الشاشات.',
+    accents: { sapphire: 'أزرق', aquamarine: 'فيروزي', rubellite: 'وردي', onyx: 'رمادي داكن' },
   },
 
   nav: {
@@ -787,6 +790,8 @@ export const ar: Messages = {
     studyCompanion: 'رفيق الدراسة',
     goHome: 'ZANORA، الذهاب إلى لوحة التحكم',
     ai: 'AI',
+    collapse: 'طيّ القائمة',
+    expand: 'فتح القائمة',
     unread: '{n} غير مقروءة',
     labelUnread: '{label}، {n} غير مقروءة',
     items: {

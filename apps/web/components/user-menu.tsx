@@ -10,12 +10,12 @@ export function UserMenu() {
   const { user, signOut } = useAuth();
   const name = user.displayName ?? user.email;
   return (
-    <div className="flex items-center gap-3 card p-2.5 shadow-sm">
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-fill to-[#38bdf8] text-sm font-bold text-white ring-2 ring-surface">
+    <div className="nav-user flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-2.5">
+      <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-fill to-fill-2 text-sm font-bold text-white ring-2 ring-surface-solid">
         {name.slice(0, 1).toUpperCase()}
-        <span aria-hidden className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface" />
+        <span aria-hidden className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface-solid" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="nav-label min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-ink">{name}</p>
         <p className="truncate text-xs text-muted" dir="ltr">{user.email}</p>
       </div>

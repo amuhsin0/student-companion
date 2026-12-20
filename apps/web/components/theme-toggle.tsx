@@ -1,7 +1,7 @@
 'use client';
 
-import { Monitor, Moon, Sun } from 'lucide-react';
-import { useTheme, type ThemeChoice } from '@/lib/theme';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { ACCENTS, useAccent, useTheme, type Accent, type ThemeChoice } from '@/lib/theme';
 import { useI18n } from './i18n-provider';
 
 const OPTIONS: { id: ThemeChoice; key: 'light' | 'dark' | 'device'; icon: typeof Sun }[] = [
@@ -19,7 +19,7 @@ export function ThemeToggle({ wide = false }: { wide?: boolean }) {
     <div role="radiogroup" aria-label={t.theme.label} className={`relative grid grid-cols-3 rounded-xl border border-line bg-bg-subtle p-1 ${wide ? 'max-w-sm' : ''}`}>
       <span
         aria-hidden
-        className="app-indicator absolute inset-y-1 start-1 rounded-lg bg-surface shadow-sm ring-1 ring-line"
+        className="app-indicator absolute inset-y-1 start-1 rounded-lg bg-surface-solid shadow-sm ring-1 ring-line"
         style={{ width: 'calc((100% - 0.5rem) / 3)', transform: `translateX(${at * 100 * (dir === 'rtl' ? -1 : 1)}%)` }}
       />
       {OPTIONS.map((o) => {
@@ -35,6 +35,42 @@ export function ThemeToggle({ wide = false }: { wide?: boolean }) {
           >
             <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}><o.icon size={14} aria-hidden /></span>
             {t.theme[o.key]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The swatch for each colour theme: the gradient its buttons and highlights use. */
+const SWATCH: Record<Accent, string> = {
+  sapphire: 'linear-gradient(135deg, #2f5bea, #7c3aed)',
+  aquamarine: 'linear-gradient(135deg, #0f766e, #22d3ee)',
+  rubellite: 'linear-gradient(135deg, #be185d, #f472b6)',
+  onyx: 'linear-gradient(135deg, #1c1917, #a8a29e)',
+};
+
+/** The colour theme: four round swatches; the chosen one has a ring and a tick. */
+export function AccentPicker() {
+  const { t } = useI18n();
+  const { accent, set } = useAccent();
+  return (
+    <div role="radiogroup" aria-label={t.theme.accent} className="flex flex-wrap gap-2">
+      {ACCENTS.map((a) => {
+        const on = a === accent;
+        return (
+          <button
+            key={a}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => set(a)}
+            className={`group flex items-center gap-2 rounded-2xl border py-1.5 ps-1.5 pe-3 text-xs font-semibold transition-colors ${on ? 'border-blue/50 bg-blue-pale text-ink' : 'border-line bg-surface text-muted hover:text-ink'}`}
+          >
+            <span aria-hidden className={`grid size-7 place-items-center rounded-full text-white transition-transform group-hover:scale-105 ${on ? 'ring-2 ring-blue ring-offset-2 ring-offset-surface-solid' : ''}`} style={{ backgroundImage: SWATCH[a] }}>
+              {on && <Check size={14} strokeWidth={3} />}
+            </span>
+            {t.theme.accents[a]}
           </button>
         );
       })}

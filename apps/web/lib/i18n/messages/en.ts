@@ -786,6 +786,9 @@ export const en = {
     light: 'Light',
     dark: 'Dark',
     device: 'Device',
+    accent: 'Colour',
+    accentHint: 'The colour of buttons, highlights and the glow behind the screens.',
+    accents: { sapphire: 'Sapphire', aquamarine: 'Aquamarine', rubellite: 'Rubellite', onyx: 'Onyx' },
   },
 
   nav: {
@@ -794,6 +797,8 @@ export const en = {
     studyCompanion: 'Study companion',
     goHome: 'ZANORA, go to your dashboard',
     ai: 'AI',
+    collapse: 'Fold the menu',
+    expand: 'Unfold the menu',
     unread: '{n} unread',
     labelUnread: '{label}, {n} unread',
     items: {

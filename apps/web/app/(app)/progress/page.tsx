@@ -175,7 +175,7 @@ function ThisWeek({ p }: { p: Progress }) {
       ? fill(pr.weekMet, { target: dur(p.weeklyTarget) })
       : fill(pr.weekSome, { time: dur(now.minutes), n: pct, target: dur(p.weeklyTarget) });
   return (
-    <section className="brand-panel relative mb-6 overflow-hidden rounded-3xl p-5 sm:p-6">
+    <section className="brand-panel brand-card relative mb-6 overflow-hidden rounded-[28px] p-5 sm:p-6">
       <Star className="sparkle absolute end-4 top-3 size-3 text-gold" style={cssVars({ '--t': '3s' })} />
       <Star className="sparkle absolute bottom-3 end-10 hidden size-4 text-white/60 sm:block" style={cssVars({ '--t': '3.6s', '--d': '-1s' })} />
       <div className="relative flex flex-wrap items-center gap-5">
@@ -237,11 +237,11 @@ function WeeklyChart({ p }: { p: Progress }) {
                     <span className="fade-in absolute -translate-y-1 whitespace-nowrap text-[11px] font-semibold text-ink" style={{ bottom: `${(w.minutes / top) * 100}%` }}>{dur(w.minutes)}</span>
                   )}
                   <div
-                    className={`grow-up w-full max-w-10 rounded-t-md bg-gradient-to-t transition-[filter] ${met ? 'from-[#059669] to-[#34d399]' : i === last ? 'from-[#1d4ed8] to-[#60a5fa]' : 'from-[#2563eb]/55 to-[#60a5fa]/55'} ${hover === i ? 'brightness-110' : ''}`}
+                    className={`grow-up w-full max-w-10 rounded-t-md bg-gradient-to-t transition-[filter] ${met ? 'from-[#059669] to-[#34d399]' : i === last ? 'from-blue-fill to-fill-2' : 'from-blue-fill/45 to-fill-2/45'} ${hover === i ? 'brightness-110' : ''}`}
                     style={cssVars({ height: `${(w.minutes / top) * 100}%`, minHeight: w.minutes ? 3 : 0, '--i': i })}
                   />
                   {hover === i && (
-                    <div className={`fade-in pointer-events-none absolute top-0 z-10 w-max rounded-xl ${i >= p.weekly.length - 2 ? 'end-0' : i <= 1 ? 'start-0' : 'left-1/2 -translate-x-1/2'} border border-line bg-surface px-3 py-2 text-xs shadow-lg`}>
+                    <div className={`fade-in pointer-events-none absolute top-0 z-10 w-max rounded-xl ${i >= p.weekly.length - 2 ? 'end-0' : i <= 1 ? 'start-0' : 'left-1/2 -translate-x-1/2'} border border-line bg-surface-solid px-3 py-2 text-xs shadow-lg`}>
                       <p className="font-semibold text-ink">{fill(pr.weekOf, { date: short(w.weekStart) })}</p>
                       <p className="text-muted">{parts([fill(pr.studied, { time: dur(w.minutes) }), met ? pr.targetMet : ''])}</p>
                       <p className="text-muted">{w.quizzes ? `${plural(pr.quizzes, w.quizzes)}${t.common.dot}${w.quizPercent}%` : pr.noQuizzes}</p>
@@ -263,7 +263,7 @@ function WeeklyChart({ p }: { p: Progress }) {
         </div>
         <p className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted" aria-hidden>
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-[#34d399]" />{pr.legendMet}</span>
-          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-[#60a5fa]" />{pr.legendBelow}</span>
+          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-blue-fill/60" />{pr.legendBelow}</span>
         </p>
         <table className="sr-only">
           <caption>{pr.chartTitle}</caption>
@@ -340,7 +340,7 @@ function CourseRow({ c, i }: { c: ProgressCourse; i: number }) {
       {n > 0 && (
         <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-bg-subtle" role="img" aria-label={fill(pr.topicsAria, { m, n, s, fresh: n - m - s })}>
           {m > 0 && <div className="bar-reveal rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80]" style={cssVars({ width: `${(m / n) * 100}%`, '--d': `${200 + i * 80}ms` })} />}
-          {s > 0 && <div className="bar-reveal rounded-full bg-gradient-to-r from-[#2563eb] to-[#60a5fa]" style={cssVars({ width: `${(s / n) * 100}%`, '--d': `${320 + i * 80}ms` })} />}
+          {s > 0 && <div className="bar-reveal rounded-full bg-gradient-to-r from-blue-fill to-fill-2" style={cssVars({ width: `${(s / n) * 100}%`, '--d': `${320 + i * 80}ms` })} />}
         </div>
       )}
       <p className="mt-1.5 text-xs text-muted">{parts(stats)}</p>
