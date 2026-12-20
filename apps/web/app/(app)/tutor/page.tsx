@@ -13,7 +13,7 @@ import { EmptyState, ErrorNote, LoadingBlock, PageHeader, Star, cssVars } from '
 import { libraryApi } from '@/lib/library';
 import { currentUniversity } from '@/lib/me';
 import {
-  documentsApi, MODES, tutorApi,
+  documentsApi, MODES, TUTOR_DRAFT_KEY, tutorApi,
   type Citation, type DocumentText, type TutorMessage, type TutorMode, type TutorThread,
 } from '@/lib/tutor';
 
@@ -51,6 +51,18 @@ function Tutor({ uni }: { uni: string }) {
   const [source, setSource] = useState<Citation | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
+  // A question asked from the dashboard arrives filled in, ready to send.
+  useEffect(() => {
+    try {
+      const draft = sessionStorage.getItem(TUTOR_DRAFT_KEY);
+      if (draft) {
+        sessionStorage.removeItem(TUTOR_DRAFT_KEY);
+        setQuestion(draft);
+      }
+    } catch {
+      // Storage refused: nothing to fill in.
+    }
+  }, []);
   const loadThreads = useCallback(() => client.threads().then(setThreads).catch(() => {}), [client]);
   useEffect(() => {
     client.status().then((s) => setReady(s.ready)).catch(() => setReady(false));

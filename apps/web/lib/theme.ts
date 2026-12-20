@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = 'zanora-theme';
+const THEME_EVENT = 'zanora-theme-change';
 
 /** The colour themes: the colour of buttons, highlights and the glow behind the screens. Sapphire is the default. */
 export const ACCENTS = ['sapphire', 'aquamarine', 'rubellite', 'onyx'] as const;
@@ -63,7 +64,13 @@ export function useTheme() {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => stored() === 'system' && apply('system');
     media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
+    // Another switch on the screen (the top bar's, the sidebar's or Settings') changed it: show the same choice here.
+    const onSet = () => setChoice(stored());
+    window.addEventListener(THEME_EVENT, onSet);
+    return () => {
+      media.removeEventListener('change', onChange);
+      window.removeEventListener(THEME_EVENT, onSet);
+    };
   }, []);
   const set = (next: ThemeChoice) => {
     try {
@@ -74,6 +81,7 @@ export function useTheme() {
     }
     setChoice(next);
     apply(next);
+    window.dispatchEvent(new Event(THEME_EVENT));
   };
   return { choice, set };
 }

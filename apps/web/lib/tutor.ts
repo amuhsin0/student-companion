@@ -15,6 +15,9 @@ export type TutorMode = 'explain' | 'simple' | 'steps' | 'hints';
 /** The ways the tutor can explain; their names are in the app's messages (tutor.modes). */
 export const MODES: TutorMode[] = ['explain', 'simple', 'steps', 'hints'];
 
+/** A question typed on the dashboard, handed to the AI Tutor screen to fill in (kept for this tab only). */
+export const TUTOR_DRAFT_KEY = 'zanora-tutor-draft';
+
 /** An error shaped like the API's, so the screen can show it in the reader's language. */
 const fail = (message: string) => Object.assign(new Error(message), { body: { message } });
 

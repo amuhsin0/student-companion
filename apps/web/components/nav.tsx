@@ -1,20 +1,22 @@
 'use client';
 
 import {
-  Bell, BookOpen, CalendarDays, ChevronsLeft, GraduationCap, LayoutDashboard, LineChart, Settings, Sparkles, type LucideIcon,
+  Bell, BookOpen, CalendarDays, ChevronsLeft, Flame, GraduationCap, LayoutDashboard, LineChart, Settings, Sparkles, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { NAV } from '@/lib/nav';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { NAV, type NavSlug } from '@/lib/nav';
 import { useUnread } from '@/lib/notifications';
+import { currentUniversity } from '@/lib/me';
+import { useProgress } from '@/lib/progress';
 import { useNavMini } from '@/lib/theme';
 import { useI18n } from './i18n-provider';
 import { LanguageMenu } from './language-switcher';
 import { ThemeToggle } from './theme-toggle';
 import { UserMenu } from './user-menu';
 
-const ICONS: Record<string, LucideIcon> = {
+export const NAV_ICONS: Record<NavSlug, LucideIcon> = {
   dashboard: LayoutDashboard,
   planner: CalendarDays,
   courses: GraduationCap,
@@ -103,7 +105,7 @@ export function Sidebar() {
             style={{ transform: `translateY(${at?.top ?? 0}px)`, height: at?.height ?? 0, opacity: at ? 1 : 0 }}
           />
           {NAV.map((item) => {
-            const Icon = ICONS[item.slug];
+            const Icon = NAV_ICONS[item.slug];
             const on = active(item.slug);
             const tutor = item.slug === 'tutor';
             const name = t.nav.items[item.slug].label;
@@ -130,6 +132,7 @@ export function Sidebar() {
           })}
         </div>
         <div className="mt-auto space-y-3 pt-4">
+          <StreakCard />
           <div className="nav-wide space-y-3">
             <ThemeToggle />
             <LanguageMenu />
@@ -141,6 +144,29 @@ export function Sidebar() {
         </div>
       </nav>
     </div>
+  );
+}
+
+/** The study streak, at the foot of the sidebar: days in a row with study, and a nudge to keep it (or start one). */
+function StreakCard() {
+  const { t, plural } = useI18n();
+  const [uni, setUni] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    currentUniversity().then(setUni);
+  }, []);
+  const p = useProgress(uni);
+  if (!p) return null;
+  const n = p.totals.streak;
+  return (
+    <Link href="/progress" title={plural(t.progress.streak, n)} className="nav-user group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-2.5 transition-colors hover:border-blue/30">
+      <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl text-white ${n ? 'bg-gradient-to-br from-[#fb923c] to-[#f43f5e] shadow-[0_8px_18px_-8px_#f43f5e]' : 'bg-gradient-to-br from-[#94a3b8] to-[#64748b]'}`}>
+        <Flame size={18} className={n ? 'app-float' : undefined} />
+      </span>
+      <span className="nav-label min-w-0 flex-1 leading-tight">
+        <span className="block text-sm font-bold text-ink">{n ? plural(t.progress.streak, n) : t.progress.dayStreak}</span>
+        <span className="block truncate text-xs text-muted">{n ? t.dashboard.streakKeep : t.dashboard.streakStart}</span>
+      </span>
+    </Link>
   );
 }
 
@@ -160,7 +186,7 @@ export function BottomBar() {
         <span className="tone-navy mt-2 h-8 w-14 rounded-full shadow-[0_8px_18px_-8px_rgb(var(--accent-rgb)/0.9)]" />
       </span>
       {items.map((item) => {
-        const Icon = ICONS[item.slug];
+        const Icon = NAV_ICONS[item.slug];
         const on = active(item.slug);
         return (
           <Link
@@ -193,7 +219,7 @@ export function TopBar() {
         <Brand small />
       </span>
       {items.map((item) => {
-        const Icon = ICONS[item.slug];
+        const Icon = NAV_ICONS[item.slug];
         const on = active(item.slug);
         const name = t.nav.items[item.slug].label;
         const label = item.slug === 'notifications' && unread ? fill(t.nav.labelUnread, { label: name, n: unread }) : name;

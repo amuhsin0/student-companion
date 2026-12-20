@@ -1,22 +1,24 @@
 'use client';
 
 import {
-  AlertTriangle, ArrowRight, CalendarClock, CalendarDays, Clock, GraduationCap, Layers, Moon, NotebookPen,
-  Sparkles, Sun, Sunrise, Target, type LucideIcon,
+  AlertTriangle, ArrowRight, ArrowUp, BarChart3, CalendarDays, Check, Clock, Flame, GraduationCap, Layers, ListChecks,
+  MessageCircle, Moon, Sparkles, Sun, Sunrise, Target, Trophy, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, ProgressRing, Skeleton, StatTile, Star, cssVars } from '@/components/ui';
+import { CountUp, EmptyState, ErrorNote, ProgressRing, Skeleton, Sparkline, Star, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
-import { kindTone } from '@/lib/kind-style';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
 import { currentUniversity } from '@/lib/me';
 import {
   addDays, fromMin, plannerApi, toMin, weekday,
   type Assessment, type Course, type FixedEvent, type Plan, type PlanItem,
 } from '@/lib/planner';
+import { loadProgress, useProgress, type Progress } from '@/lib/progress';
+import { TUTOR_DRAFT_KEY } from '@/lib/tutor';
 
 interface Data { plan: Plan; courses: Course[]; assessments: Assessment[]; fixed: FixedEvent[]; library: LibrarySummary | null }
 type Row = { key: string; start: string; end: string; title: string; sub?: string; item?: PlanItem; cls?: boolean };
@@ -43,7 +45,7 @@ export default function Dashboard() {
   if (uni === null) {
     return (
       <>
-        <Hero first={first} summary={t.dashboard.welcomeNoUni} />
+        <div className="mb-5"><Hero first={first} summary={t.dashboard.welcomeNoUni} /></div>
         <EmptyState title={t.dashboard.emptyTitle} body={t.dashboard.emptyBody} />
       </>
     );
@@ -51,77 +53,120 @@ export default function Dashboard() {
   return <Today uni={uni} first={first} />;
 }
 
-/** The greeting banner: the time of day, a line about today, and a ring of how much of today's study is done. */
-function Hero({ first, summary, done = 0, planned = 0, next, now = 0, children }: {
-  first: string; summary: React.ReactNode; done?: number; planned?: number; next?: Row; now?: number; children?: React.ReactNode;
+/** A pane of glass on the dashboard's grid: a title line with an icon and something on the right, then its content. */
+function Panel({ icon: Icon, title, aside, href, className = '', children }: {
+  icon: LucideIcon; title: string; aside?: React.ReactNode; href?: string; className?: string; children: React.ReactNode;
+}) {
+  return (
+    <section className={`card flex min-w-0 flex-col p-5 ${className}`}>
+      <div className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <Icon size={18} aria-hidden className="shrink-0 text-blue" />
+        <h2 className="min-w-[8rem] flex-1 text-[15px] font-bold text-ink">{title}</h2>
+        {aside && (href ? (
+          <Link href={href} className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-bg-subtle hover:text-ink">
+            {aside}<ArrowRight size={12} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
+          </Link>
+        ) : <span className="shrink-0 text-xs font-semibold text-muted">{aside}</span>)}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** The greeting banner: the date, a greeting, a line about today, the way into the planner and the tutor, and today's ring. */
+function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className = '' }: {
+  first: string; summary: React.ReactNode; done?: number; planned?: number; next?: Row; now?: number; className?: string;
 }) {
   const { t, fill, date, dur } = useI18n();
   const { word, icon: Icon } = greeting();
   const greet = t.dashboard[word];
   const share = planned ? done / planned : 0;
   return (
-    <section className="brand-panel brand-card relative mb-6 overflow-hidden rounded-[28px] px-6 py-7 sm:px-8">
-      <div aria-hidden className="welcome-drift pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-spark/30 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
-      <Star className="sparkle absolute right-[36%] top-5 size-4 text-gold" />
-      <Star className="sparkle absolute bottom-6 right-[44%] size-2.5 text-[#fde68a]" style={cssVars({ '--d': '-1.6s' })} />
-      <div className="relative flex flex-wrap items-center gap-6">
+    <section className={`brand-panel brand-card relative flex min-h-[15rem] overflow-hidden rounded-[28px] px-6 py-7 sm:px-8 ${className}`}>
+      <div aria-hidden className="pointer-events-none absolute -end-24 -top-32 size-[22rem] rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.24),transparent_65%)]" />
+      <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-24 start-1/4 size-72 rounded-full bg-spark/25 blur-3xl" />
+      <Star className="sparkle absolute end-[34%] top-6 size-4 text-gold" />
+      <Star className="sparkle absolute bottom-7 end-[42%] size-2.5 text-[#fde68a]" style={cssVars({ '--d': '-1.6s' })} />
+      <div className="relative flex w-full flex-wrap items-center gap-6">
         {/* The words keep at least 15rem: on a phone the ring moves under them rather than squeezing them into a narrow column. */}
-        <div className="min-w-0 flex-[1_1_15rem]">
-          <p className="flex items-center gap-2 text-sm font-medium text-white/75">
-            <Icon size={16} aria-hidden className="text-gold" />
+        <div className={`min-w-0 flex-[1_1_15rem] ${planned > 0 ? 'max-sm:pe-24' : ''}`}>
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+            <Icon size={14} aria-hidden className="text-[#fde68a]" />
             {date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{first ? fill(t.dashboard.greetName, { word: greet, name: first }) : greet}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">{summary}</p>
-          {(next || children) && (
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              {children}
-              {next && (
-                <span className="inline-flex max-w-full items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm ring-1 ring-white/20 backdrop-blur">
-                  <span className="pulse-dot size-2 shrink-0 rounded-full bg-[#86efac]" aria-hidden />
-                  <span className="line-clamp-2">{fill(t.dashboard.nextLine, { when: toMin(next.start) <= now ? t.dashboard.now : t.dashboard.next, title: next.title, time: next.start })}</span>
-                </span>
-              )}
-            </div>
+          <h1 className="mt-3.5 text-3xl font-extrabold tracking-tight sm:text-[2.1rem]">{first ? fill(t.dashboard.greetName, { word: greet, name: first }) : greet}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-[15px]">{summary}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Link href="/planner" className="group inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0f1424] shadow-[0_12px_26px_-12px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-0.5">
+              <CalendarDays size={16} aria-hidden /> {t.dashboard.openPlanner}
+            </Link>
+            <Link href="/tutor" className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+              <Sparkles size={16} aria-hidden /> {t.nav.items.tutor.label}
+            </Link>
+          </div>
+          {next && (
+            <p className="mt-3 inline-flex max-w-full items-center gap-2 text-sm text-white/85">
+              <span className="pulse-dot size-2 shrink-0 rounded-full bg-[#86efac]" aria-hidden />
+              <span className="line-clamp-2">{fill(t.dashboard.nextLine, { when: toMin(next.start) <= now ? t.dashboard.now : t.dashboard.next, title: next.title, time: next.start })}</span>
+            </p>
           )}
         </div>
         {planned > 0 && (
-          <ProgressRing value={share} size={124} label={fill(t.dashboard.ringLabel, { done: dur(done), planned: dur(planned) })}>
+          <div className="max-sm:absolute max-sm:-end-4 max-sm:-top-5 max-sm:origin-top-right max-sm:scale-[0.6] max-sm:rtl:origin-top-left">
+          <ProgressRing value={share} size={148} stroke={12} from="#ffffff" to="#ffffff99" track="rgb(255 255 255 / 0.18)" label={fill(t.dashboard.ringLabel, { done: dur(done), planned: dur(planned) })}>
             <div>
-              <p className="text-2xl font-bold" dir="ltr">{Math.round(share * 100)}%</p>
-              <p className="text-[11px] text-white/70">{t.dashboard.ofToday}</p>
+              <p className="text-3xl font-extrabold" dir="ltr">{Math.round(share * 100)}%</p>
+              <p className="text-xs text-white/75">{t.dashboard.ofToday}</p>
             </div>
           </ProgressRing>
+          </div>
         )}
       </div>
     </section>
   );
 }
 
-
 function DashboardLoading({ first }: { first: string }) {
   const { t } = useI18n();
   return (
-    <div role="status">
+    <div role="status" className="grid grid-cols-12 gap-4 lg:gap-5">
       <span className="sr-only">{t.dashboard.loading}</span>
-      <Hero first={first} summary={<span className="inline-block h-4 w-64 max-w-full animate-pulse rounded bg-white/20" />} />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[6.5rem] rounded-2xl" />)}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Skeleton className="h-80 rounded-2xl lg:col-span-3" />
-        <Skeleton className="h-80 rounded-2xl lg:col-span-2" />
-      </div>
+      <Hero first={first} summary={<span className="inline-block h-4 w-64 max-w-full animate-pulse rounded bg-white/20" />} className="col-span-12 lg:col-span-8" />
+      <Skeleton className="col-span-12 h-60 rounded-3xl lg:col-span-4" />
+      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="col-span-6 h-32 rounded-3xl lg:col-span-3" />)}
+      <Skeleton className="col-span-12 h-72 rounded-3xl lg:col-span-7" />
+      <Skeleton className="col-span-12 h-72 rounded-3xl lg:col-span-5" />
     </div>
   );
 }
 
+/** A number on the dashboard: the theme's gradient icon, a label, the value, a line under it and, where there is history, a sparkline. */
+function Stat({ icon: Icon, label, value, display, hint, spark, href, warn }: {
+  icon: LucideIcon; label: string; value?: number; display?: string; hint?: React.ReactNode; spark?: number[]; href: string; warn?: boolean;
+}) {
+  return (
+    <Link href={href} className="card sheen col-span-6 flex min-h-[8.5rem] min-w-0 flex-col gap-1.5 p-4 sm:p-5 lg:col-span-3">
+      <span aria-hidden className={`grid size-10 place-items-center rounded-xl text-white ${warn ? 'tone-amber tone-shadow' : 'tone-navy tone-shadow'}`}>
+        <Icon size={19} />
+      </span>
+      <span className="mt-1 line-clamp-1 text-xs font-semibold text-muted">{label}</span>
+      <span className="flex items-end justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block text-2xl font-extrabold tracking-tight text-ink">{value !== undefined ? <CountUp value={value} /> : display}</span>
+          {hint && <span className={`line-clamp-2 block text-xs font-semibold ${warn ? 'text-warning' : 'text-muted'}`}>{hint}</span>}
+        </span>
+        {spark && spark.some((v) => v > 0) && <Sparkline values={spark} className="hidden h-9 w-20 shrink-0 sm:block" />}
+      </span>
+    </Link>
+  );
+}
+
 function Today({ uni, first }: { uni: string; first: string }) {
-  const { t, fill, plural, day, dur, err, list, parts } = useI18n();
+  const { t, fill, plural, dur, err, list, parts } = useI18n();
   const d0 = t.dashboard;
   const planner = useMemo(() => plannerApi(uni), [uni]);
   const library = useMemo(() => libraryApi(uni), [uni]);
+  const progress = useProgress(uni);
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,6 +192,8 @@ function Today({ uni, first }: { uni: string; first: string }) {
       setD((x) => (x ? { ...x, plan } : x));
       if (!it.done) celebrate(button, { count: 18, power: 0.7 });
       library.summary().then((lib) => setD((x) => (x ? { ...x, library: lib } : x))).catch(() => {});
+      // Ticking a session off adds to today's study time, the chart and the streak.
+      loadProgress(uni, true).catch(() => {});
     } catch (e) {
       setError(err(e));
     } finally {
@@ -154,7 +201,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
     }
   };
 
-  if (error && !d) return <><Hero first={first} summary={d0.loadFailed} /><ErrorNote text={error} onRetry={() => void load()} /></>;
+  if (error && !d) return <><div className="mb-5"><Hero first={first} summary={d0.loadFailed} /></div><ErrorNote text={error} onRetry={() => void load()} /></>;
   if (!d) return <DashboardLoading first={first} />;
 
   const { plan, courses, assessments, fixed, library: lib } = d;
@@ -188,171 +235,327 @@ function Today({ uni, first }: { uni: string; first: string }) {
           thisWeek ? plural(d0.dueThisWeek, thisWeek) : '',
         ].filter(Boolean).join(' ');
 
+  const last8 = progress?.days.slice(-8).map((x) => x.minutes);
+  const quizSpark = progress?.recentQuizzes.slice(0, 8).reverse().map((q) => q.percent);
+
   return (
-    <>
-      <Hero first={first} summary={summary} done={done} planned={planned} next={next} now={plan.nowMinutes}>
-        <Link href="/planner" className="group inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-navy shadow-lg transition-transform hover:-translate-y-0.5">
-          {d0.openPlanner} <ArrowRight size={15} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
-        </Link>
-      </Hero>
+    <div className="grid grid-cols-12 gap-4 lg:gap-5">
+      <Hero first={first} summary={summary} done={done} planned={planned} next={next} now={plan.nowMinutes} className="col-span-12 lg:col-span-8" />
+      <NextExam upcoming={upcoming} courses={courses} plan={plan} risk={risk} className="col-span-12 lg:col-span-4" />
 
-      {error && <div className="mb-4"><ErrorNote text={error} /></div>}
+      {error && <div className="col-span-12"><ErrorNote text={error} /></div>}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile icon={Clock} tone="blue" label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} href="/planner" />
-        <StatTile icon={CalendarDays} tone="amber" label={d0.deadlinesWeek} value={thisWeek} hint={plan.atRisk.length ? plural(d0.needMoreTime, plan.atRisk.length) : d0.next7} href="/planner" warn={plan.atRisk.length > 0} />
-        <StatTile icon={Layers} tone="violet" label={d0.cardsDue} value={lib?.cardsDue ?? 0} hint={d0.readyToReview} href="/library" />
-        <StatTile icon={NotebookPen} tone="rose" label={d0.mistakes} value={lib?.openMistakes ?? 0} hint={d0.toPutRight} href="/library" />
-      </div>
+      <Stat icon={Clock} label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} spark={last8} href="/planner" />
+      <Stat
+        icon={Flame}
+        label={t.progress.dayStreak}
+        display={progress ? plural(t.progress.days, progress.totals.streak) : '–'}
+        hint={progress ? (progress.totals.streak ? d0.streakKeep : d0.streakStart) : undefined}
+        spark={last8}
+        href="/progress"
+      />
+      <Stat icon={Layers} label={d0.cardsDue} value={lib?.cardsDue ?? 0} hint={lib?.openMistakes ? plural(d0.mistakesToFix, lib.openMistakes) : d0.readyToReview} href="/library" warn={(lib?.openMistakes ?? 0) > 0} />
+      <Stat
+        icon={Trophy}
+        label={t.progress.quizAverage}
+        display={progress?.totals.quizPercent != null ? `${Math.round(progress.totals.quizPercent)}%` : '–'}
+        hint={progress ? (progress.totals.quizzes ? plural(t.progress.quizzes, progress.totals.quizzes) : t.progress.noQuizzesYet) : undefined}
+        spark={quizSpark}
+        href="/progress"
+      />
 
-      <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-5">
-        <section className="card overflow-hidden lg:col-span-3">
-          <Header icon={CalendarClock} tone="blue" title={d0.today} sub={day(today, { weekday: 'long', day: 'numeric', month: 'long' })} href="/planner" link={t.nav.items.planner.label} />
-          {rows.length === 0 ? (
-            <EmptyState compact title={d0.freeDay} body={courses.length ? d0.freeDayCourses : d0.freeDayNoCourses} />
-          ) : (
-            <ol className="relative px-3 py-3 sm:px-4">
-              {/* The day's timeline: a rail with a dot or tick box for each item. */}
-              <span aria-hidden className="absolute bottom-6 top-6 start-[5.5rem] w-px bg-gradient-to-b from-line via-blue/30 to-line sm:start-[8.75rem]" />
-              {rows.map((r, i) => {
-                const isNext = r === next;
-                const past = toMin(r.end) <= plan.nowMinutes;
-                const dim = r.item?.done || (r.cls && past);
-                return (
-                  <li
-                    key={r.key}
-                    className={`msg-in relative flex items-start gap-3 rounded-xl px-2 py-2.5 sm:gap-4 ${isNext ? 'bg-blue-pale ring-1 ring-blue/20' : 'hover:bg-bg-subtle'} ${dim ? 'opacity-60' : ''}`}
-                    style={{ animationDelay: `${120 + i * 50}ms` }}
-                  >
-                    <span className="w-11 shrink-0 pt-1 text-end font-mono text-xs text-muted sm:w-[5.5rem]">{r.start}<span className="hidden sm:inline">–{r.end}</span></span>
-                    {r.item ? (
-                      <button
-                        aria-label={fill(r.item.done ? d0.markNotDone : d0.markDone, { title: r.title })}
-                        aria-pressed={!!r.item.done}
-                        disabled={busy}
-                        onClick={(e) => toggle(r.item!, e.currentTarget)}
-                        className={`relative z-10 mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg border-2 transition-all duration-200 active:scale-90 ${
-                          r.item.done ? 'border-success-fill bg-success-fill text-white' : 'border-line bg-surface hover:border-blue hover:shadow-[0_0_0_4px_rgb(37_99_235/0.12)]'
-                        }`}
-                      >
-                        {r.item.done && (
-                          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="check-draw" /></svg>
-                        )}
-                      </button>
-                    ) : (
-                      <span className="relative z-10 mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-bg-subtle text-muted ring-1 ring-line" aria-label={d0.class}>
-                        <GraduationCap size={14} aria-hidden />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold text-ink ${r.item?.done ? 'line-through decoration-2' : ''}`}>
-                        <bdi>{r.title}</bdi>
-                        {isNext && (
-                          <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-blue-fill px-2 py-0.5 align-middle text-[11px] font-bold text-white">
-                            <span className="pulse-dot size-1.5 rounded-full bg-white" aria-hidden />
-                            {toMin(r.start) <= plan.nowMinutes ? d0.now : d0.next}
-                          </span>
-                        )}
-                      </p>
-                      {r.sub && <p className="mt-0.5 text-xs text-muted">{r.sub}</p>}
-                    </div>
-                    <span className={`chip hidden shrink-0 sm:inline-flex ${r.cls ? 'bg-bg-subtle text-muted' : kindTone(r.item!.kind)}`}>{r.cls ? d0.class : t.planner.kinds[r.item!.kind] ?? r.item!.kind}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          {plan.unplaced.length > 0 && (
-            <p className="flex items-center gap-2 border-t border-line bg-gold-soft/50 px-5 py-3 text-xs font-medium text-warning">
-              <AlertTriangle size={14} aria-hidden />
-              {plural(d0.didNotFit, plan.unplaced.length)}
-            </p>
-          )}
-        </section>
+      <WeekChart progress={progress} className="col-span-12 lg:col-span-7" />
 
-        <div className="space-y-6 lg:col-span-2">
-          <section className="card overflow-hidden">
-            <Header icon={Target} tone="amber" title={d0.comingUp} sub={d0.nextThreeWeeks} href="/planner" link={d0.all} />
-            <ul className="space-y-1 p-2">
-              {upcoming.slice(0, 6).map((a) => {
-                const n = daysTo(today, a.date);
-                const why = risk.get(a.id);
-                const urgent = n <= 2;
-                const soon = n <= 7;
-                const [, month, dayOfMonth] = a.date.split('-');
-                return (
-                  <li key={a.id} className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-bg-subtle">
-                    <span className={`grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1.5 text-center ${urgent ? 'tone-rose text-white' : soon ? 'tone-amber text-white' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
-                      <span className="text-base font-bold leading-none">{Number(dayOfMonth)}</span>
-                      <span className="mt-0.5 text-[10px] font-semibold uppercase leading-tight opacity-80">{t.calendar.monthsShort[Number(month) - 1]}</span>
+      <Panel icon={ListChecks} title={d0.today} aside={t.nav.items.planner.label} href="/planner" className="col-span-12 lg:col-span-5">
+        {rows.length === 0 ? (
+          <EmptyState compact title={d0.freeDay} body={courses.length ? d0.freeDayCourses : d0.freeDayNoCourses} />
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {rows.map((r, i) => {
+              const isNext = r === next;
+              const past = toMin(r.end) <= plan.nowMinutes;
+              const finished = r.item?.done;
+              const dim = finished || (r.cls && past);
+              const stripe = finished ? 'bg-success-fill' : r.cls ? 'bg-[#94a3b8]' : isNext ? 'tone-navy' : 'bg-spark';
+              return (
+                <li
+                  key={r.key}
+                  className={`msg-in flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${isNext ? 'border-blue/50 bg-blue-pale shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.14)]' : 'border-line bg-bg-subtle'} ${dim ? 'opacity-60' : ''}`}
+                  style={{ animationDelay: `${120 + i * 50}ms` }}
+                >
+                  <span className="w-11 shrink-0 font-mono text-xs font-bold text-muted">{r.start}</span>
+                  <span aria-hidden className={`w-1 self-stretch rounded-full ${stripe}`} />
+                  {r.item ? (
+                    <button
+                      aria-label={fill(r.item.done ? d0.markNotDone : d0.markDone, { title: r.title })}
+                      aria-pressed={!!r.item.done}
+                      disabled={busy}
+                      onClick={(e) => toggle(r.item!, e.currentTarget)}
+                      className={`grid size-6 shrink-0 place-items-center rounded-full border-2 transition-all duration-200 active:scale-90 ${
+                        r.item.done ? 'border-success-fill bg-success-fill text-white' : 'border-line bg-surface-solid hover:border-blue hover:shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.14)]'
+                      }`}
+                    >
+                      {r.item.done && (
+                        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="check-draw" /></svg>
+                      )}
+                    </button>
+                  ) : (
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-solid text-muted ring-1 ring-line" aria-label={d0.class}>
+                      <GraduationCap size={13} aria-hidden />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p dir="auto" className="truncate text-sm font-semibold text-ink">{a.title}</p>
-                      <p className="line-clamp-2 text-xs text-muted">
-                        {parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? `${a.weightPercent}%` : '', courseName(a.courseId) ?? ''])}
-                      </p>
-                      {why && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle size={12} aria-hidden />{why}</p>}
-                    </div>
-                    <span className={`shrink-0 text-xs font-bold ${urgent ? 'text-error' : soon ? 'text-warning' : 'text-muted'}`}>{n === 0 ? t.calendar.today : n === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, n)}{a.time ? <span className="block text-end font-normal text-muted">{a.time}</span> : null}</span>
-                  </li>
-                );
-              })}
-              {!upcoming.length && <li className="px-3 py-6 text-center text-sm text-muted">{d0.noDeadlines}</li>}
-            </ul>
-          </section>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className={`line-clamp-2 text-sm font-bold text-ink ${finished ? 'line-through decoration-2' : ''}`}><bdi>{r.title}</bdi></p>
+                    {r.sub && <p className="line-clamp-1 text-xs text-muted">{r.sub}</p>}
+                  </div>
+                  {finished ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-success"><Check size={13} aria-hidden />{d0.done}</span>
+                  ) : isNext ? (
+                    <span className="tone-navy inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold text-white">
+                      <span className="pulse-dot size-1.5 rounded-full bg-white" aria-hidden />
+                      {toMin(r.start) <= plan.nowMinutes ? d0.now : d0.next}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-xs font-bold text-muted">{r.cls ? d0.class : d0.later}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {plan.unplaced.length > 0 && (
+          <p className="mt-3 flex items-center gap-2 rounded-xl bg-gold-soft/60 px-3 py-2 text-xs font-medium text-warning">
+            <AlertTriangle size={14} aria-hidden />
+            {plural(d0.didNotFit, plan.unplaced.length)}
+          </p>
+        )}
+      </Panel>
 
-          <section className="card overflow-hidden">
-            <Header icon={GraduationCap} tone="emerald" title={d0.topicsByCourse} href="/courses" link={d0.courses} />
-            <ul className="space-y-4 px-5 py-4">
-              {courses.filter((c) => c.topics.length).map((c, i) => {
-                const n = c.topics.length;
-                const m = c.topics.filter((x) => x.status === 'mastered').length;
-                const s = c.topics.filter((x) => x.status === 'studied').length;
-                return (
-                  <li key={c.id}>
-                    <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-                      <span dir="auto" className="truncate font-semibold text-ink">{c.title}</span>
-                      <span className="shrink-0 text-xs font-medium text-muted" dir="ltr">{Math.round(((m + s * 0.5) / n) * 100)}%</span>
-                    </div>
-                    <div className="bar-reveal flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-bg-subtle" style={cssVars({ '--d': `${250 + i * 120}ms` })} role="img" aria-label={fill(d0.topicsAria, { m, n, s })}>
-                      <div className="rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80]" style={{ width: `${(m / n) * 100}%` }} />
-                      <div className="rounded-full bg-gradient-to-r from-blue-fill to-fill-2" style={{ width: `${(s / n) * 100}%` }} />
-                    </div>
-                    <p className="mt-1 text-[11px] text-muted">{fill(d0.topicsLine, { m, s, k: n - m - s })}</p>
-                  </li>
-                );
-              })}
-              {!courses.some((c) => c.topics.length) && <li className="text-sm text-muted">{d0.addTopics}</li>}
-            </ul>
-          </section>
+      <AskTutor className="col-span-12 lg:col-span-7" />
+      <StudyDays progress={progress} className="col-span-12 lg:col-span-5" />
 
-          {lib && lib.cardsDue + lib.openMistakes > 0 && (
-            <Link href="/library" className="card sheen group flex items-center gap-3 px-5 py-4">
-              <IconTile icon={Sparkles} tone="violet" size="sm" />
-              <span className="flex-1 text-sm font-medium text-ink">
-                {list([lib.cardsDue ? plural(d0.cardsToReview, lib.cardsDue) : '', lib.openMistakes ? plural(d0.mistakesToFix, lib.openMistakes) : ''].filter(Boolean))}
-              </span>
-              <ArrowRight size={16} className="arrow-nudge text-muted rtl:-scale-x-100" aria-hidden />
-            </Link>
-          )}
-        </div>
-      </div>
-    </>
+      {courses.some((c) => c.topics.length) && (
+        <Panel icon={GraduationCap} title={d0.topicsByCourse} aside={d0.courses} href="/courses" className="col-span-12">
+          <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+            {courses.filter((c) => c.topics.length).map((c, i) => {
+              const n = c.topics.length;
+              const m = c.topics.filter((x) => x.status === 'mastered').length;
+              const s = c.topics.filter((x) => x.status === 'studied').length;
+              return (
+                <li key={c.id}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span dir="auto" className="truncate font-semibold text-ink">{c.title}</span>
+                    <span className="shrink-0 text-xs font-bold text-ink" dir="ltr">{Math.round(((m + s * 0.5) / n) * 100)}%</span>
+                  </div>
+                  <div className="bar-reveal flex h-2.5 gap-0.5 overflow-hidden rounded-full border border-line bg-bg-subtle" style={cssVars({ '--d': `${250 + i * 120}ms` })} role="img" aria-label={fill(d0.topicsAria, { m, n, s })}>
+                    <div className="rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80]" style={{ width: `${(m / n) * 100}%` }} />
+                    <div className="rounded-full bg-gradient-to-r from-blue-fill to-fill-2" style={{ width: `${(s / n) * 100}%` }} />
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">{fill(d0.topicsLine, { m, s, k: n - m - s })}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+      )}
+    </div>
   );
 }
 
-function Header({ icon, tone, title, sub, href, link }: { icon: LucideIcon; tone: 'blue' | 'amber' | 'emerald'; title: string; sub?: string; href: string; link: string }) {
+/** The next exam or deadline: how long until it, how ready you are (its topics mastered or studied), and what follows it. */
+function NextExam({ upcoming, courses, plan, risk, className }: {
+  upcoming: Assessment[]; courses: Course[]; plan: Plan; risk: Map<string, string>; className: string;
+}) {
+  const { t, fill, plural, day, parts } = useI18n();
+  const d0 = t.dashboard;
+  const a = upcoming[0];
+  if (!a) {
+    return (
+      <Panel icon={Target} title={d0.nextExam} className={className}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 py-4 text-center">
+          <span aria-hidden className="tone-emerald tone-shadow grid size-12 place-items-center rounded-2xl text-white"><Check size={22} /></span>
+          <p className="max-w-56 text-sm text-muted">{d0.noExam}</p>
+        </div>
+      </Panel>
+    );
+  }
+  const course = courses.find((c) => c.id === a.courseId);
+  const topics = (course?.topics ?? []).filter((x) => a.topicIds.includes(x.id));
+  const ready = topics.length ? (topics.filter((x) => x.status === 'mastered').length + topics.filter((x) => x.status === 'studied').length * 0.5) / topics.length : null;
+  const left = Math.max(0, daysTo(plan.today, a.date) * 1440 + toMin(a.time ?? '09:00') - plan.nowMinutes);
+  const days = Math.floor(left / 1440);
+  const hours = Math.floor((left % 1440) / 60);
+  const why = risk.get(a.id);
+  const urgent = days <= 2;
   return (
-    <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-      <IconTile icon={icon} tone={tone} size="sm" />
-      <div className="min-w-0 flex-1">
-        <h2 className="font-semibold text-ink">{title}</h2>
-        {sub && <p className="truncate text-xs text-muted">{sub}</p>}
+    <Panel icon={Target} title={d0.nextExam} aside={d0.all} href="/planner" className={className}>
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className={`text-4xl font-extrabold leading-none tracking-tight ${urgent ? 'text-error' : 'text-ink'}`}>{days ? plural(t.progress.days, days) : fill(d0.hoursShort, { n: hours })}</span>
+        {days > 0 && <span className="text-base font-semibold text-muted">{fill(d0.hoursShort, { n: hours })}</span>}
+      </p>
+      <p dir="auto" className="mt-3 truncate font-bold text-ink">{a.title}</p>
+      <p className="truncate text-xs text-muted">{parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? `${a.weightPercent}%` : '', course?.title, `${day(a.date)}${a.time ? ` · ${a.time}` : ''}`])}</p>
+      {ready !== null ? (
+        <>
+          <div className="mt-4 h-2.5 overflow-hidden rounded-full border border-line bg-bg-subtle" role="img" aria-label={`${d0.readiness} ${Math.round(ready * 100)}%`}>
+            <div className="bar-reveal h-full rounded-full bg-gradient-to-r from-blue-fill to-fill-2" style={{ width: `${Math.max(4, ready * 100)}%` }} />
+          </div>
+          <p className="mt-1.5 flex justify-between text-xs text-muted"><span>{d0.readiness}</span><b className="text-ink" dir="ltr">{Math.round(ready * 100)}%</b></p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {topics.slice(0, 4).map((x) => (
+              <span key={x.id} dir="auto" className="max-w-full truncate rounded-lg border border-line bg-bg-subtle px-2 py-1 text-xs font-semibold text-muted">{x.title}</span>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="mt-3 text-xs text-muted">{d0.noExamTopics}</p>
+      )}
+      {why && <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-warning"><AlertTriangle size={13} aria-hidden />{why}</p>}
+      {upcoming.length > 1 && (
+        <div className="mt-auto pt-4">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{d0.afterThat}</p>
+          <ul className="space-y-1">
+            {upcoming.slice(1, 3).map((x) => {
+              const n = daysTo(plan.today, x.date);
+              return (
+                <li key={x.id} className="flex items-center gap-2 text-sm">
+                  <span dir="auto" className="min-w-0 flex-1 truncate font-medium text-ink">{x.title}</span>
+                  <span className={`shrink-0 text-xs font-bold ${n <= 7 ? 'text-warning' : 'text-muted'}`}>{n === 0 ? t.calendar.today : n === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, n)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/** Minutes studied on each of the last seven days, today's column lit and labelled. */
+function WeekChart({ progress, className }: { progress: Progress | null; className: string }) {
+  const { t, fill, day, dur } = useI18n();
+  const d0 = t.dashboard;
+  if (!progress) return <Skeleton className={`h-72 rounded-3xl ${className}`} />;
+  const week = progress.days.slice(-7);
+  const total = week.reduce((s, x) => s + x.minutes, 0);
+  const daily = progress.weeklyTarget / 7;
+  const top = Math.max(daily, ...week.map((x) => x.minutes), 30);
+  return (
+    <Panel icon={BarChart3} title={d0.studyWeek} aside={fill(d0.ofTarget, { done: dur(total), target: dur(progress.weeklyTarget) })} href="/progress" className={className}>
+      <div role="img" aria-label={week.map((x) => fill(t.progress.dayTitle, { date: day(x.date, { weekday: 'long' }), time: x.minutes ? dur(x.minutes) : t.progress.noStudy })).join('. ')}>
+        <div className="relative mt-6 flex h-40 items-end gap-2 sm:gap-3.5">
+          {daily > 0 && <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-blue/40" style={{ bottom: `${(daily / top) * 100}%` }} />}
+          {week.map((x, i) => {
+            const isToday = i === week.length - 1;
+            const h = x.minutes ? Math.max(6, (x.minutes / top) * 100) : 3;
+            return (
+              <div key={x.date} className="relative flex h-full min-w-0 flex-1 items-end justify-center">
+                <div
+                  title={fill(t.progress.dayTitle, { date: day(x.date, { weekday: 'long', day: 'numeric', month: 'long' }), time: x.minutes ? dur(x.minutes) : t.progress.noStudy })}
+                  className={`grow-up relative w-full max-w-11 rounded-b-md rounded-t-xl ${isToday ? 'bg-gradient-to-t from-blue-fill to-fill-2 shadow-[0_0_30px_-4px_rgb(var(--accent-rgb)/0.9)]' : 'bg-gradient-to-t from-blue-fill/25 to-fill-2/70'}`}
+                  style={{ height: `${h}%`, ...cssVars({ '--i': i }) }}
+                >
+                  {isToday && x.minutes > 0 && (
+                    <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-0.5 text-[11px] font-bold text-bg">{dur(x.minutes)}</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div aria-hidden className="mt-2 flex gap-2 sm:gap-3.5">
+          {week.map((x, i) => (
+            <span key={x.date} className={`min-w-0 flex-1 truncate text-center text-xs font-semibold ${i === week.length - 1 ? 'text-ink' : 'text-muted'}`}>
+              <span className="sm:hidden" dir="ltr">{Number(x.date.slice(8))}</span>
+              <span className="hidden sm:inline">{day(x.date, { weekday: 'short' })}</span>
+            </span>
+          ))}
+        </div>
       </div>
-      <Link href={href} className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-blue hover:bg-blue-pale">
-        {link}<ArrowRight size={12} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
-      </Link>
-    </div>
+    </Panel>
+  );
+}
+
+/** Ask the AI Tutor straight from the dashboard: the question (or a suggestion) opens the tutor with it filled in. */
+function AskTutor({ className }: { className: string }) {
+  const { t } = useI18n();
+  const d0 = t.dashboard;
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  const open = (text: string) => {
+    try {
+      if (text.trim()) sessionStorage.setItem(TUTOR_DRAFT_KEY, text.trim());
+    } catch {
+      // Storage refused: the tutor still opens, empty.
+    }
+    router.push('/tutor');
+  };
+  return (
+    <Panel icon={Sparkles} title={t.nav.items.tutor.label} aside={d0.usesMaterials} className={className}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          open(q);
+        }}
+        className="flex items-center gap-2 rounded-2xl border border-line bg-bg-subtle p-1.5 ps-4 transition-colors focus-within:border-blue/50"
+      >
+        <MessageCircle size={19} aria-hidden className="shrink-0 text-blue" />
+        <input
+          dir="auto"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={d0.askPlaceholder}
+          aria-label={t.tutor.question}
+          maxLength={4000}
+          className="min-w-0 flex-1 bg-transparent py-2 text-sm text-ink outline-none placeholder:text-muted"
+        />
+        <button type="submit" aria-label={t.nav.items.tutor.label} className="btn-primary size-10 shrink-0 rounded-xl p-0">
+          <ArrowUp size={17} aria-hidden />
+        </button>
+      </form>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {t.tutor.suggestions.map((s) => (
+          <button key={s} type="button" onClick={() => open(s)} className="rounded-xl border border-line bg-bg-subtle px-3 py-2 text-xs font-semibold text-muted transition-colors hover:border-blue/50 hover:text-ink">
+            {s}
+          </button>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/** The last six weeks, one square a day, darker the more was studied. */
+function StudyDays({ progress, className }: { progress: Progress | null; className: string }) {
+  const { t, fill, day, dur } = useI18n();
+  const d0 = t.dashboard;
+  if (!progress) return <Skeleton className={`h-56 rounded-3xl ${className}`} />;
+  const cells = progress.days.slice(-42);
+  const active = cells.filter((x) => x.minutes > 0 || x.quizzes > 0).length;
+  const level = (m: number) => (m <= 0 ? 'border border-line bg-bg-subtle' : m < 30 ? 'bg-blue-fill/30' : m < 60 ? 'bg-blue-fill/60' : 'bg-blue-fill shadow-[0_0_12px_-3px_rgb(var(--accent-rgb)/0.9)]');
+  return (
+    <Panel icon={CalendarDays} title={t.progress.studyDays} aside={d0.lastSixWeeks} href="/progress" className={className}>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
+        {cells.map((x, i) => (
+          <span
+            key={x.date}
+            title={fill(t.progress.dayTitle, { date: day(x.date, { weekday: 'short', day: 'numeric', month: 'short' }), time: x.minutes ? dur(x.minutes) : t.progress.noStudy })}
+            className={`pop-in aspect-square rounded-md ${level(x.minutes)}`}
+            style={cssVars({ '--i': i })}
+          />
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted">
+        <span>{fill(d0.daysOf, { n: active, total: cells.length })}</span>
+        <span className="flex items-center gap-1">
+          {t.progress.less}
+          <span aria-hidden className="size-2.5 rounded-sm border border-line bg-bg-subtle" />
+          <span aria-hidden className="size-2.5 rounded-sm bg-blue-fill/30" />
+          <span aria-hidden className="size-2.5 rounded-sm bg-blue-fill/60" />
+          <span aria-hidden className="size-2.5 rounded-sm bg-blue-fill" />
+          {t.progress.more}
+        </span>
+      </div>
+    </Panel>
   );
 }
 

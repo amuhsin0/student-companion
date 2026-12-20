@@ -23,16 +23,20 @@ export function IconTile({ icon: Icon, tone = 'blue', size = 'md', className = '
   );
 }
 
-/** The title of a screen: its coloured icon, the name, a line about it, and any buttons on the right. */
+/**
+ * The title of a screen: its coloured icon, the name, a line about it, and any buttons on the right. On computers the glass
+ * bar at the top already shows the name and icon, so here only the line about the screen and the buttons show (the name
+ * stays for screen readers).
+ */
 export function PageHeader({ icon, title, subtitle, tone = 'blue', children }: {
   icon: LucideIcon; title: ReactNode; subtitle?: ReactNode; tone?: Tone; children?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-      <IconTile icon={icon} tone={tone} size="lg" className="page-icon" />
+    <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 md:mb-5">
+      <IconTile icon={icon} tone={tone} size="lg" className="page-icon md:hidden" />
       <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem]">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem] md:sr-only">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-muted md:mt-0 md:max-w-3xl md:text-[15px] md:leading-relaxed">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
@@ -123,6 +127,20 @@ export function StatTile({ icon, tone, label, value, format, display, hint, href
     <Link href={href} className="card sheen block px-4 py-3.5">{body}</Link>
   ) : (
     <div className="card px-4 py-3.5">{body}</div>
+  );
+}
+
+/** A small line of recent values (the last days' study minutes, say), drawn in the theme's colour. Decoration: the numbers are in the text. */
+export function Sparkline({ values, className = '' }: { values: number[]; className?: string }) {
+  const w = 86;
+  const h = 34;
+  const top = Math.max(...values, 1);
+  const step = values.length > 1 ? (w - 4) / (values.length - 1) : 0;
+  const d = values.map((v, i) => `${i ? 'L' : 'M'}${(2 + i * step).toFixed(1)} ${(h - 3 - (v / top) * (h - 8)).toFixed(1)}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden className={className} preserveAspectRatio="none">
+      <path d={d} fill="none" stroke="var(--blue)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="spark-draw" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 

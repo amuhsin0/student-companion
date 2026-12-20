@@ -450,6 +450,10 @@ html, body {
   from { opacity: 0; transform: scale(0.4); }
   to { opacity: 1; transform: none; }
 }
+@keyframes spark-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
 @keyframes ring-in {
   from { stroke-dashoffset: var(--c); }
 }
@@ -557,6 +561,7 @@ a.card:hover, button.card:hover, a.rounded-2xl:hover, button.rounded-2xl:hover, 
 .pop-in { animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 9ms + 100ms); }
 .ring-in { animation: ring-in 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; transition: stroke-dashoffset 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .pulse-dot { animation: pulse-dot 1.8s ease-out infinite; }
+.spark-draw { stroke-dasharray: 1; animation: spark-draw 1.4s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .check-draw { stroke-dasharray: 22; animation: check-draw 0.35s ease-out both; }
 .sparkle { animation: sparkle var(--t, 3s) ease-in-out infinite; animation-delay: var(--d, 0s); transform-origin: center; }
 .msg-in { animation: msg-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
@@ -585,7 +590,7 @@ html.js .reveal.is-in { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell::before, .app-page, .app-page > * > *, .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
-  .ring-in, .pulse-dot, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
+  .ring-in, .pulse-dot, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
     animation: none !important;
   }
   .app-indicator, .app-nav-link svg, a.card, button.card, a.rounded-2xl, button.rounded-2xl, a.rounded-xl, .app-lift, .btn-primary, .btn-ghost, .flip-inner, .input {
