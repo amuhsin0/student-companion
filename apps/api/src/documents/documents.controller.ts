@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { DocumentFields, DocumentPatch, DocumentSearch } from '@sc/schemas';
+import { DocumentFields, DocumentFromUpload, DocumentPatch, DocumentSearch } from '@sc/schemas';
 import { memoryStorage } from 'multer';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -27,6 +27,13 @@ export class DocumentsController {
     return this.docs.upload(courseId, file, fields);
   }
 
+  /** A file too big for one request: sent in parts first (POST /files, kind "upload"). */
+  @Post('courses/:id/documents/from-upload')
+  @RateLimit('upload')
+  fromUpload(@Param('id', uuid) courseId: string, @Body(new ZodPipe(DocumentFromUpload)) body: DocumentFromUpload) {
+    return this.docs.fromUpload(courseId, body);
+  }
+
   @Get('documents/search')
   search(@Query(new ZodPipe(DocumentSearch)) q: DocumentSearch) {
     return this.docs.search(q.q, q.courseId);
@@ -50,6 +57,13 @@ export class DocumentsController {
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.filename)}`,
       length: f.bytes.length,
     });
+  }
+
+  /** The file in parts of 3 MB, for one too big for a single response. */
+  @Get('documents/:id/parts/:n')
+  async part(@Param('id', uuid) id: string, @Param('n', ParseIntPipe) n: number) {
+    const bytes = await this.docs.part(id, n);
+    return new StreamableFile(bytes, { type: 'application/octet-stream', disposition: 'attachment', length: bytes.length });
   }
 
   @Patch('documents/:id')

@@ -14,13 +14,21 @@ export type CourseTutorMode = z.infer<typeof CourseTutorMode>;
 export const SESSION_KINDS = ['lecture', 'lab', 'tutorial', 'seminar'] as const;
 export const ENROLLMENT_ROLES = ['STUDENT', 'LECTURER'] as const;
 
+/** The cover colours a course can have. The website draws each as a gradient. */
+export const COURSE_COLORS = ['blue', 'indigo', 'violet', 'purple', 'pink', 'rose', 'red', 'orange', 'amber', 'lime', 'emerald', 'teal', 'cyan', 'brown', 'slate', 'black'] as const;
+export type CourseColor = (typeof COURSE_COLORS)[number];
+/** A cover photo, which the website makes smaller before sending. */
+export const COVER_MAX_BYTES = 2 * 1024 * 1024;
+
 const courseFields = {
-  code: z.string().trim().min(1).max(32).transform((s) => s.toUpperCase()),
+  /** Optional: an empty code means none. */
+  code: z.string().trim().max(32).nullish().transform((s) => (s === undefined ? undefined : s ? s.toUpperCase() : null)),
   title,
   term: z.string().trim().min(1).max(32),
   description: z.string().trim().max(5000),
   difficulty: z.number().int().min(1).max(5),
   departmentId: z.uuid().nullish(),
+  color: z.enum(COURSE_COLORS).nullish(),
 };
 export const CourseInput = z.object({ ...courseFields, description: courseFields.description.default(''), difficulty: courseFields.difficulty.default(3) });
 export type CourseInput = z.infer<typeof CourseInput>;

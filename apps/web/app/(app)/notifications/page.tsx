@@ -156,7 +156,7 @@ function Inbox({ uni }: { uni: string }) {
         ) : (
           groups.map((g) => (
             <div key={g.label}>
-              <h3 className="px-5 pb-2 pt-4 text-[11px] font-bold uppercase tracking-wider text-muted">{tn.groups[g.label]}</h3>
+              <h3 className="px-5 pb-2 pt-4 text-2xs font-bold uppercase tracking-wider text-muted">{tn.groups[g.label]}</h3>
               <ul className="space-y-2 px-4 pb-1">
                 {g.rows.map((n, i) => {
                   const { icon, tone } = ICON[n.kind];

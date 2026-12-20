@@ -1,6 +1,8 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   AnnouncementInput,
+  COVER_MAX_BYTES,
   CourseAssessmentInput,
   CourseAssessmentPatch,
   CourseInput,
@@ -11,6 +13,7 @@ import {
   CourseTopicPatch,
   EnrollInput,
 } from '@sc/schemas';
+import { memoryStorage } from 'multer';
 import { Roles } from '../auth/decorators.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { CoursesService } from './courses.service.js';
@@ -41,6 +44,22 @@ export class CoursesController {
   @Patch(':id')
   update(@Param('id', uuid) id: string, @Body(new ZodPipe(CoursePatch)) body: CoursePatch) {
     return this.courses.update(id, body);
+  }
+
+  /** The cover photo: multipart/form-data with a "file" field. */
+  @Put(':id/cover')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: COVER_MAX_BYTES + 1, files: 1, fields: 0 } }))
+  setCover(@Param('id', uuid) id: string, @UploadedFile() file: Express.Multer.File | undefined) {
+    return this.courses.setCover(id, file);
+  }
+  @Delete(':id/cover')
+  removeCover(@Param('id', uuid) id: string) {
+    return this.courses.removeCover(id);
+  }
+  @Get(':id/cover')
+  async cover(@Param('id', uuid) id: string) {
+    const c = await this.courses.cover(id);
+    return new StreamableFile(c.bytes, { type: c.mime, length: c.bytes.length });
   }
 
   @Post(':id/topics')

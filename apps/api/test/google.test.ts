@@ -177,18 +177,8 @@ describe('Settings', () => {
     expect((await as(token).patch('/me', {})).status).toBe(400);
   });
 
-  it('downloads their data as a file, with their rows only', async () => {
-    await as(token, space).post('/library/notes', { title: 'Algebra', body: 'x + 2 = 5' });
-    const r = await as(token, space).get('/me/export');
-    expect(r.status).toBe(200);
-    expect(r.headers['content-disposition']).toMatch(/attachment; filename="my-study-data-\d{4}-\d{2}-\d{2}\.json"/);
-    const data = r.body;
-    expect(data.user.displayName).toBe('Cara M.');
-    expect(data.university.kind).toBe('personal');
-    expect(data.studyNote.map((n: { title: string }) => n.title)).toEqual(['Algebra']);
-  });
-
   it('signs out of every device without deleting anything', async () => {
+    await as(token, space).post('/library/notes', { title: 'Algebra', body: 'x + 2 = 5' });
     const other = await googleSignIn({ sub: 'google-cara', email: 'cara@gmail.com', email_verified: true });
     const r = await as(token).post('/me/sign-out-everywhere');
     expect(r.body.ended).toBeGreaterThanOrEqual(2);

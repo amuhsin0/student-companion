@@ -24,7 +24,7 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
       <div className="flex items-start gap-3 px-5 pt-5">
         <IconTile icon={Trash2} tone="rose" size="sm" />
         <div>
-          <h2 className="text-[15px] font-bold text-ink">{ts.deleteTitle}</h2>
+          <h2 className="text-md font-bold text-ink">{ts.deleteTitle}</h2>
           <p className="mt-0.5 text-xs text-muted">{ts.deleteHint}</p>
         </div>
       </div>

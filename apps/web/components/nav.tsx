@@ -34,7 +34,7 @@ function useActive() {
 
 function Badge({ n, className = '' }: { n: number; className?: string }) {
   if (!n) return null;
-  return <span key={n} className={`app-badge grid h-5 min-w-5 place-items-center rounded-full bg-error-fill px-1.5 text-[11px] font-semibold leading-none text-white ring-2 ring-surface-solid ${className}`}>{n > 99 ? '99+' : n}</span>;
+  return <span key={n} className={`app-badge grid h-5 min-w-5 place-items-center rounded-full bg-error-fill px-1.5 text-2xs font-semibold leading-none text-white ring-2 ring-surface-solid ${className}`}>{n > 99 ? '99+' : n}</span>;
 }
 
 /** The ZANORA mark and name, as at the top of the sidebar. When the sidebar is folded, only the mark shows. */
@@ -45,7 +45,7 @@ function Brand({ small = false }: { small?: boolean }) {
       <img src="/emblem.png" alt="" width={small ? 28 : 40} height={small ? 28 : 40} className={`${small ? 'size-7 rounded-lg' : 'size-10 rounded-2xl'} shrink-0 shadow-sm ring-1 ring-line transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105`} />
       <span className={`min-w-0 leading-tight ${small ? '' : 'nav-label'}`}>
         <span className={`block font-extrabold tracking-[0.14em] text-ink ${small ? 'text-sm' : 'text-base'}`}>ZANORA</span>
-        {!small && <span className="block truncate text-[11px] font-medium text-muted">{t.nav.studyCompanion}</span>}
+        {!small && <span className="block truncate text-2xs font-medium text-muted">{t.nav.studyCompanion}</span>}
       </span>
     </Link>
   );
@@ -96,7 +96,7 @@ export function Sidebar() {
             <ChevronsLeft size={17} aria-hidden />
           </button>
         </div>
-        <p className="nav-label mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted/80">{t.nav.menu}</p>
+        <p className="nav-label mb-2 px-3 text-2xs font-semibold uppercase tracking-wider text-muted/80">{t.nav.menu}</p>
         <div ref={box} className="relative flex flex-col gap-1">
           {/* The highlight glides to the chosen tab: a pill in the colour theme's gradient, with a soft glow. */}
           <span
@@ -124,7 +124,7 @@ export function Sidebar() {
                   {item.slug === 'notifications' && unread > 0 && <span aria-hidden className="nav-dot absolute -end-1 -top-1 hidden size-2.5 rounded-full bg-error-fill ring-2 ring-surface-solid" />}
                 </span>
                 <span className="nav-label flex-1">{name}</span>
-                {tutor && <span className={`nav-wide rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${on ? 'bg-white/20 text-white' : 'bg-ai/10 text-ai'}`}>{t.nav.ai}</span>}
+                {tutor && <span className={`nav-wide rounded-md px-1.5 py-0.5 text-3xs font-bold tracking-wide ${on ? 'bg-white/20 text-white' : 'bg-ai/10 text-ai'}`}>{t.nav.ai}</span>}
                 {item.slug === 'notifications' && <Badge n={unread} className="nav-wide" />}
                 {item.slug === 'notifications' && unread > 0 && <span className="sr-only">{fill(t.nav.unread, { n: unread })}</span>}
               </Link>
@@ -193,7 +193,7 @@ export function BottomBar() {
             key={item.slug}
             href={`/${item.slug}`}
             aria-current={on ? 'page' : undefined}
-            className={`relative flex flex-col items-center gap-1 pb-2 pt-2 text-[11px] font-semibold transition-colors active:scale-95 ${on ? 'text-ink' : 'text-muted'}`}
+            className={`relative flex flex-col items-center gap-1 pb-2 pt-2 text-[length:min(var(--text-2xs),0.76rem)] font-semibold transition-colors active:scale-95 ${on ? 'text-ink' : 'text-muted'}`}
           >
             <span key={on ? 'on' : 'off'} className={`grid h-8 place-items-center ${on ? 'app-hop text-white' : ''}`}>
               <Icon size={20} aria-hidden />
@@ -228,7 +228,7 @@ export function TopBar() {
             <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}>
               <Icon size={19} aria-hidden />
             </span>
-            {item.slug === 'notifications' && <Badge n={unread} className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-[10px]" />}
+            {item.slug === 'notifications' && <Badge n={unread} className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-3xs" />}
           </Link>
         );
       })}

@@ -10,6 +10,11 @@ const { privateKey } = await generateKeyPair('ES256', { extractable: true });
 export const signingJwk = { ...(await exportJWK(privateKey)), kid: 'test-key' };
 export const ssoKey = randomBytes(32).toString('base64');
 
+/** The smallest things the API takes for a photo, a preview of one, and a recording: only their first bytes are read. */
+export const PHOTO = Buffer.concat([Buffer.from('ffd8ffe000104a464946', 'hex'), Buffer.alloc(3000, 7)]);
+export const THUMB = Buffer.concat([Buffer.from('ffd8ffe000104a464946', 'hex'), Buffer.alloc(100, 7)]);
+export const AUDIO = Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.alloc(2000, 3)]);
+
 export function testConfig(overrides: Record<string, string> = {}) {
   return loadConfig({
     NODE_ENV: 'test',

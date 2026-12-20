@@ -44,6 +44,12 @@ const Env = z
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     /** Only changed by the tests, which use a mock provider. */
     GOOGLE_ISSUER: z.url().default('https://accounts.google.com'),
+    /** The AI Tutor. Off hides it: its routes answer 404 and Gemini is never called. Conversations people had are kept. */
+    TUTOR: flag,
+    /** Photos, recordings and (in a personal space) course materials one person can keep, in megabytes. */
+    STORAGE_PER_PERSON_MB: z.coerce.number().int().min(1).default(150),
+    /** New files are refused once the whole database is this big, in megabytes. Neon's free plan stops at 512. */
+    STORAGE_TOTAL_MB: z.coerce.number().int().min(1).default(450),
     /** Google Gemini API key for the AI Tutor. Without it the tutor says it is not set up. Never sent to browsers. */
     GEMINI_API_KEY: z.string().optional(),
     /** The Gemini model for tutoring. Pinned rather than an alias such as gemini-flash-latest, whose newest model can be slow under load. */

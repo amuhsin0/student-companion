@@ -49,7 +49,7 @@ export function DesktopTopBar() {
         </span>
       )}
       <div className="min-w-0">
-        <p className="truncate text-[17px] font-bold leading-tight tracking-tight text-ink">{slug ? t.nav.items[slug].label : 'ZANORA'}</p>
+        <p className="truncate text-lg font-bold leading-tight tracking-tight text-ink">{slug ? t.nav.items[slug].label : 'ZANORA'}</p>
         <p className="truncate text-xs font-medium text-muted">{date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </div>
       <button
@@ -60,7 +60,7 @@ export function DesktopTopBar() {
       >
         <Search size={16} aria-hidden />
         <span className="flex-1 text-start">{t.nav.searchPlaceholder}</span>
-        <kbd dir="ltr" className="rounded-md border border-line px-1.5 py-px font-sans text-[11px]">Ctrl K</kbd>
+        <kbd dir="ltr" className="rounded-md border border-line px-1.5 py-px font-sans text-2xs">Ctrl K</kbd>
       </button>
       <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.searchLabel} className="ms-auto grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink lg:hidden">
         <Search size={18} aria-hidden />

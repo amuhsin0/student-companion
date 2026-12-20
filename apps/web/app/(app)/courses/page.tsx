@@ -1,19 +1,24 @@
 'use client';
 
 import {
-  ArrowLeft, ArrowRight, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, GraduationCap, ListChecks, Megaphone,
-  PencilLine, Plus, Trash2, Upload, Users, X, type LucideIcon,
+  ArrowLeft, ArrowRight, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, GraduationCap, Images, ListChecks, Megaphone,
+  Mic, PencilLine, Plus, Trash2, Upload, Users, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Attachments } from '@/components/attachments';
+import { CodeBadge, Cover, useCover } from '@/components/course-cover';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, Skeleton, Star, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
+import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
+import { TUTOR_ON } from '@/lib/features';
 import { getMe } from '@/lib/me';
+import { startRecording, useRecorder } from '@/lib/recorder';
 import {
-  coursesApi,
+  colorOf, coursesApi, freeColor,
   type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult, type TopicStatus,
 } from '@/lib/courses';
 import { documentsApi, fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
+import { CourseForm } from './course-form';
 
 const TYPES = ['final', 'midterm', 'quiz', 'lab', 'assignment', 'project', 'report'];
 const KINDS = ['lecture', 'lab', 'tutorial', 'seminar'];
@@ -23,10 +28,6 @@ const STATUS_STYLE: Record<TopicStatus, string> = {
   studied: 'bg-blue-pale text-blue ring-1 ring-blue/20',
   mastered: 'bg-success/15 text-success ring-1 ring-success/25',
 };
-
-/** Each course keeps the same cover colour, picked from its code. */
-const COVERS: Tone[] = ['navy', 'emerald', 'violet', 'blue', 'amber', 'indigo', 'rose', 'slate'];
-const coverOf = (code: string) => COVERS[[...code].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % COVERS.length]!;
 
 /** Whole days from today to a date (negative when it has passed). */
 const daysUntil = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00') - new Date(new Date().toDateString()).getTime()) / 86_400_000);
@@ -105,9 +106,9 @@ function Courses({ uni, admin, personal }: { uni: string; admin: boolean; person
     <>
       {error && <div className="mb-4"><ErrorNote text={error} /></div>}
       {open ? (
-        <Detail key={open} id={open} personal={personal} client={client} docs={docs} run={run} busy={busy} tick={tick} onBack={() => { setError(null); setOpen(null); }} />
+        <Detail key={open} id={open} uni={uni} personal={personal} client={client} docs={docs} run={run} busy={busy} tick={tick} onBack={() => { setError(null); setOpen(null); }} />
       ) : (
-        <List client={client} admin={admin} personal={personal} run={run} busy={busy} tick={tick} onOpen={(id) => { setError(null); setOpen(id); }} />
+        <List uni={uni} client={client} admin={admin} personal={personal} run={run} busy={busy} tick={tick} onOpen={(id) => { setError(null); setOpen(id); }} />
       )}
     </>
   );
@@ -117,8 +118,8 @@ type Run = <T>(fn: () => Promise<T>) => Promise<T | undefined>;
 
 // ---- The list -------------------------------------------------------------------------------
 
-function List({ client, admin, personal, run, busy, tick, onOpen }: { client: CoursesApi; admin: boolean; personal: boolean; run: Run; busy: boolean; tick: number; onOpen: (id: string) => void }) {
-  const { t, plural, parts } = useI18n();
+function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: string; client: CoursesApi; admin: boolean; personal: boolean; run: Run; busy: boolean; tick: number; onOpen: (id: string) => void }) {
+  const { t } = useI18n();
   const co = t.courses;
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [archived, setArchived] = useState(false);
@@ -139,10 +140,23 @@ function List({ client, admin, personal, run, busy, tick, onOpen }: { client: Co
             {archived ? co.showCurrent : co.showArchived}
           </button>
         )}
-        {admin && !creating && newCourse}
+        {admin && !creating && courses !== null && newCourse}
       </PageHeader>
 
-      {creating && <NewCourse client={client} run={run} busy={busy} onDone={(id) => { setCreating(false); if (id) onOpen(id); }} />}
+      {creating && (
+        <CourseForm
+          uni={uni} client={client} personal={personal} busy={busy}
+          start={{ color: freeColor(courses ?? []), term: courses?.find((c) => c.myRole === 'admin')?.term ?? '' }}
+          onCancel={() => setCreating(false)}
+          onSave={async (f, cover) => {
+            const c = await run(() => client.create(f as Parameters<CoursesApi['create']>[0]));
+            if (!c) return;
+            onOpen(c.id);
+            // The course is there already: if its photo does not arrive, the page says so and the photo can be added again.
+            if (cover.kind === 'set') await run(() => client.setCover(c.id, cover.photo));
+          }}
+        />
+      )}
 
       {courses === null ? (
         <CoursesLoading />
@@ -155,29 +169,7 @@ function List({ client, admin, personal, run, busy, tick, onOpen }: { client: Co
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {courses.map((c, i) => (
-            <button
-              key={c.id}
-              onClick={() => onOpen(c.id)}
-              className="card msg-in group flex flex-col overflow-hidden text-start"
-              style={{ animationDelay: `${Math.min(i, 9) * 55}ms` }}
-            >
-              <Cover tone={coverOf(c.code)} className="h-24 px-5 pt-4">
-                <div className="relative flex items-start justify-between gap-2">
-                  <span className="rounded-lg bg-white/20 px-2 py-0.5 font-mono text-xs font-bold tracking-wide ring-1 ring-white/25">{c.code}</span>
-                  {!personal && <span className="rounded-full bg-black/15 px-2 py-0.5 text-[11px] font-semibold">{co.roles[c.myRole]}</span>}
-                </div>
-              </Cover>
-              <div className="flex flex-1 flex-col p-5 pt-4">
-                <p className="text-lg font-semibold leading-snug text-ink"><bdi>{c.title}</bdi></p>
-                <p className="mt-0.5 text-sm text-muted">{parts([c.term, c.department])}</p>
-                {c.description && <p dir="auto" className="mt-2 line-clamp-2 text-sm text-muted">{c.description}</p>}
-                <div className="mt-auto flex items-center gap-4 pt-4 text-xs text-muted">
-                  <span className="inline-flex items-center gap-1"><ListChecks size={13} aria-hidden />{plural(t.setup.topics, c.topics)}</span>
-                  {c.myRole !== 'student' && <span className="inline-flex items-center gap-1"><Users size={13} aria-hidden />{plural(co.students, c.students)}</span>}
-                  <ArrowRight size={15} aria-hidden className="arrow-nudge ms-auto text-blue opacity-60 transition-opacity group-hover:opacity-100 rtl:-scale-x-100" />
-                </div>
-              </div>
-            </button>
+            <CourseCard key={c.id} uni={uni} c={c} personal={personal} delay={Math.min(i, 9) * 55} onOpen={() => onOpen(c.id)} />
           ))}
         </div>
       )}
@@ -185,67 +177,41 @@ function List({ client, admin, personal, run, busy, tick, onOpen }: { client: Co
   );
 }
 
-/** A course's coloured banner, with soft circles and a cap drawn in. */
-function Cover({ tone, className = '', children }: { tone: Tone; className?: string; children: React.ReactNode }) {
+function CourseCard({ uni, c, personal, delay, onOpen }: { uni: string; c: CourseSummary; personal: boolean; delay: number; onOpen: () => void }) {
+  const { t, plural, parts } = useI18n();
+  const photo = useCover(uni, c);
   return (
-    <div className={`tone-${tone} relative overflow-hidden text-white ${className}`}>
-      <span aria-hidden className="absolute -end-8 -top-10 size-32 rounded-full bg-white/10" />
-      <span aria-hidden className="absolute -bottom-12 end-20 size-24 rounded-full bg-white/10" />
-      <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.18)_1px,transparent_0)] [background-size:14px_14px] opacity-60" />
-      <GraduationCap aria-hidden size={70} strokeWidth={1.5} className="absolute -bottom-3 end-3 -rotate-12 text-white/25 transition-transform duration-500 motion-safe:group-hover:rotate-0 motion-safe:group-hover:scale-110" />
-      <Star className="sparkle absolute end-24 top-4 size-3 text-white/70" style={cssVars({ '--t': '3s' })} />
-      {children}
-    </div>
-  );
-}
-
-function NewCourse({ client, run, busy, onDone }: { client: CoursesApi; run: Run; busy: boolean; onDone: (id?: string) => void }) {
-  const { t, fill } = useI18n();
-  const co = t.courses;
-  const [f, setF] = useState({ code: '', title: '', term: '', difficulty: 3, departmentId: '' });
-  const [departments, setDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
-  useEffect(() => {
-    client.departments().then((d) => { setDepartments(d); setF((x) => ({ ...x, departmentId: x.departmentId || d[0]?.id || '' })); }).catch(() => {});
-  }, [client]);
-
-  return (
-    <form
-      className="card fade-in mb-6 grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-6"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const c = await run(() => client.create({ code: f.code, title: f.title, term: f.term, difficulty: f.difficulty, departmentId: f.departmentId || null }));
-        if (c) onDone(c.id);
-      }}
-    >
-      <div className="flex items-center gap-2.5 sm:col-span-2 lg:col-span-6">
-        <IconTile icon={Plus} tone="emerald" size="sm" />
-        <h2 className="font-semibold text-ink">{co.newCourse}</h2>
+    <button onClick={onOpen} className="card msg-in group flex flex-col overflow-hidden text-start" style={{ animationDelay: `${delay}ms` }}>
+      <Cover color={colorOf(c)} photo={photo} className={`w-full px-5 pt-4 ${photo ? 'h-32' : 'h-24'}`}>
+        <div className="relative flex items-start justify-between gap-2">
+          <span><CodeBadge code={c.code} /></span>
+          {!personal && <span className="rounded-full bg-black/25 px-2 py-0.5 text-2xs font-semibold">{t.courses.roles[c.myRole]}</span>}
+        </div>
+      </Cover>
+      <div className="flex w-full flex-1 flex-col p-5 pt-4">
+        <p className="text-lg font-semibold leading-snug text-ink"><bdi>{c.title}</bdi></p>
+        <p className="mt-0.5 text-sm text-muted">{parts([c.term, c.department])}</p>
+        {c.description && <p dir="auto" className="mt-2 line-clamp-2 text-sm text-muted">{c.description}</p>}
+        <div className="mt-auto flex items-center gap-4 pt-4 text-xs text-muted">
+          <span className="inline-flex items-center gap-1"><ListChecks size={13} aria-hidden />{plural(t.setup.topics, c.topics)}</span>
+          {c.myRole !== 'student' && !personal && <span className="inline-flex items-center gap-1"><Users size={13} aria-hidden />{plural(t.courses.students, c.students)}</span>}
+          <ArrowRight size={15} aria-hidden className="arrow-nudge ms-auto text-blue opacity-60 transition-opacity group-hover:opacity-100 rtl:-scale-x-100" />
+        </div>
       </div>
-      <input aria-label={co.code} placeholder={co.codePlaceholder} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} className="input" />
-      <input aria-label={t.setup.titleLabel} placeholder={co.titlePlaceholder} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className="input lg:col-span-2" />
-      <input aria-label={co.term} placeholder={co.termPlaceholder} value={f.term} onChange={(e) => setF({ ...f, term: e.target.value })} className="input" />
-      <select aria-label={co.department} value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })} className="input">
-        <option value="">{co.noDepartment}</option>
-        {departments.map((d) => <option key={d.id} value={d.id}>{d.code}{t.common.dot}{d.name}</option>)}
-      </select>
-      <select aria-label={t.setup.difficulty} value={f.difficulty} onChange={(e) => setF({ ...f, difficulty: Number(e.target.value) })} className="input">
-        {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>{fill(t.setup.difficultyN, { n: d })}</option>)}
-      </select>
-      <div className="flex gap-2 sm:col-span-2 lg:col-span-6">
-        <button disabled={busy || !f.code.trim() || !f.title.trim() || !f.term.trim()} className="btn-primary"><Check size={15} aria-hidden /> {co.create}</button>
-        <button type="button" onClick={() => onDone()} className="btn-ghost">{t.common.cancel}</button>
-      </div>
-    </form>
+    </button>
   );
 }
 
 // ---- One course -----------------------------------------------------------------------------
 
-function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: string; personal: boolean; client: CoursesApi; docs: DocumentsApi; run: Run; busy: boolean; tick: number; onBack: () => void }) {
-  const { t, fill, plural, day, list, names, parts } = useI18n();
+function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { id: string; uni: string; personal: boolean; client: CoursesApi; docs: DocumentsApi; run: Run; busy: boolean; tick: number; onBack: () => void }) {
+  const { t, fill, plural, day, date, list, names, parts } = useI18n();
   const co = t.courses;
   const [c, setC] = useState<CourseDetail | null>(null);
   const [missing, setMissing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const photo = useCover(uni, c);
+  const recorder = useRecorder();
   useEffect(() => {
     client.get(id).then(setC).catch(() => setMissing(true));
   }, [client, id, tick]);
@@ -268,10 +234,25 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
   return (
     <>
       {back}
-      <Cover tone={coverOf(c.code)} className="group mb-6 rounded-3xl p-6 shadow-[var(--shadow-md)] sm:p-7">
+      {editing && (
+        <CourseForm
+          uni={uni} course={c} client={client} personal={personal} busy={busy}
+          onCancel={() => setEditing(false)}
+          onSave={async (f, cover) => {
+            const ok = await run(async () => {
+              await client.update(c.id, f);
+              if (cover.kind === 'set') await client.setCover(c.id, cover.photo);
+              if (cover.kind === 'remove') await client.removeCover(c.id);
+              return true;
+            });
+            if (ok) setEditing(false);
+          }}
+        />
+      )}
+      {!editing && <Cover color={colorOf(c)} photo={photo} className={`group mb-6 rounded-3xl p-6 shadow-[var(--shadow-md)] sm:p-7 ${photo ? 'flex min-h-56 flex-col justify-end' : ''}`}>
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 max-w-2xl">
-            <span className="rounded-lg bg-white/20 px-2 py-0.5 font-mono text-xs font-bold tracking-wide ring-1 ring-white/25">{c.code}</span>
+            <CodeBadge code={c.code} />
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl"><bdi>{c.title}</bdi></h1>
             <p className="mt-1 text-sm text-white/80">{parts([c.term, c.department?.name, fill(co.difficultyOf, { n: c.difficulty })])}</p>
             {c.lecturers.length > 0 && <p className="mt-1 text-sm text-white/80">{fill(co.taughtBy, { names: list(c.lecturers.map((l) => l.displayName ?? l.email)) })}</p>}
@@ -287,6 +268,11 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {student && <Link href="/planner" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#172554] shadow-md transition-transform hover:-translate-y-0.5"><CalendarDays size={15} aria-hidden />{co.openPlanner}</Link>}
+            {c.canEdit && (
+              <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 transition-colors hover:bg-white/25">
+                <PencilLine size={15} aria-hidden />{co.editCourse}
+              </button>
+            )}
             {c.myRole === 'admin' && (
               <button disabled={busy} onClick={() => run(() => client.update(c.id, { archived: !c.archived }))} className="rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 transition-colors hover:bg-white/25 disabled:opacity-60">
                 {c.archived ? co.restore : co.archive}
@@ -294,7 +280,7 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
             )}
           </div>
         </div>
-      </Cover>
+      </Cover>}
 
       {c.archived && <p className="mb-4 rounded-2xl border border-warning/30 bg-gold-soft/60 px-4 py-3 text-sm text-ink">{co.archivedNote}</p>}
       {c.canEdit ? <Description c={c} client={client} run={run} busy={busy} /> : c.description && <p dir="auto" className="mb-6 max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink">{c.description}</p>}
@@ -328,7 +314,7 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
             {!c.topics.length && <p className="text-sm text-muted">{co.noTopics}</p>}
           </div>
           {student && c.topics.length > 0 && (
-            <p className="flex flex-wrap gap-3 border-t border-line px-4 py-2.5 text-[11px] text-muted">
+            <p className="flex flex-wrap gap-3 border-t border-line px-4 py-2.5 text-2xs text-muted">
               <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-line" />{co.legend.new}</span>
               <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-blue" />{co.legend.studied}</span>
               <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-success" />{co.legend.mastered}</span>
@@ -347,7 +333,7 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
                 <li key={a.id} className="list-row">
                   <span aria-hidden className={`tone-${tone} grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1 text-center text-white shadow-sm`}>
                     <span className="text-base font-bold leading-none">{at.getDate()}</span>
-                    <span className="text-[10px] font-semibold uppercase leading-tight">{t.calendar.monthsShort[at.getMonth()]}</span>
+                    <span className="text-3xs font-semibold uppercase leading-tight">{t.calendar.monthsShort[at.getMonth()]}</span>
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-ink"><bdi>{a.title}</bdi></p>
@@ -366,9 +352,13 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
           {c.canEdit && <AddAssessment c={c} client={client} run={run} busy={busy} />}
         </Section>
 
+        <Section icon={Images} tone="violet" title={t.files.title} hint={personal ? t.files.courseHint : t.files.courseHintPrivate}>
+          <Attachments uni={uni} place={{ courseId: c.id }} name={c.title} />
+        </Section>
+
         <Section icon={FileText} tone="blue" title={co.materials} hint={c.canEdit ? co.materialsHintStaff : co.materialsHintStudent}>
           <Materials courseId={c.id} canEdit={c.canEdit} docs={docs} run={run} busy={busy} tick={tick} />
-          <TutorSetting c={c} client={client} run={run} busy={busy} />
+          {TUTOR_ON && <TutorSetting c={c} client={client} run={run} busy={busy} />}
         </Section>
 
         <Section icon={Clock} tone="indigo" title={co.timetable} hint={co.timetableHint}>
@@ -378,6 +368,16 @@ function Detail({ id, personal, client, docs, run, busy, tick, onBack }: { id: s
                 <b className="min-w-11 shrink-0 rounded-lg bg-bg-subtle px-1.5 py-1 text-center text-xs font-semibold text-ink ring-1 ring-line">{names.daysShort[s.weekday]}</b>
                 <span className="font-mono text-xs text-muted">{s.start}–{s.end}</span>
                 <span className="flex-1 text-ink">{kindName(s.kind)}{s.location ? <span className="text-muted">{t.common.dot}{s.location}</span> : null}</span>
+                <button
+                  type="button"
+                  disabled={recorder.phase !== 'idle' && recorder.phase !== 'refused'}
+                  aria-label={fill(co.recordClass, { kind: kindName(s.kind), day: names.days[s.weekday] })}
+                  title={t.files.record}
+                  onClick={() => void startRecording({ uni, courseId: c.id, title: `${c.title.slice(0, 100)} · ${kindName(s.kind)} · ${date(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`, place: parts([c.title, kindName(s.kind)]) })}
+                  className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
+                >
+                  <Mic size={15} aria-hidden />
+                </button>
                 {c.canEdit && <button aria-label={fill(co.deleteSessionAria, { kind: kindName(s.kind), day: names.days[s.weekday] })} onClick={() => confirm(fill(co.deleteSessionConfirm, { kind: kindName(s.kind), day: names.days[s.weekday], time: s.start })) && run(() => client.removeSession(c.id, s.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>}
               </li>
             ))}
@@ -494,7 +494,7 @@ function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: Cour
         if (ok) setF(blank);
       }}
     >
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         <input aria-label={t.setup.titleLabel} placeholder={t.courses.examTitlePlaceholder} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className="input col-span-2" />
         <select aria-label={t.setup.type} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="input">
           {TYPES.map((ty) => <option key={ty} value={ty}>{t.planner.types[ty] ?? ty}</option>)}
@@ -527,7 +527,7 @@ function AddSession({ onAdd, busy }: { onAdd: (s: { kind: string; weekday: numbe
   const co = t.courses;
   const [f, setF] = useState({ kind: 'lecture', weekday: 1, start: '09:00', end: '10:30', location: '' });
   return (
-    <form className="grid grid-cols-2 gap-2 border-t border-line p-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); void onAdd({ ...f, location: f.location.trim() || null }); }}>
+    <form className="grid grid-cols-2 gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void onAdd({ ...f, location: f.location.trim() || null }); }}>
       <select aria-label={co.kind} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="input">
         {KINDS.map((k) => <option key={k} value={k}>{co.kinds[k] ?? k}</option>)}
       </select>
@@ -586,6 +586,7 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [formKey, setFormKey] = useState(0);
+  const [share, setShare] = useState<number | null>(null);
   useEffect(() => {
     docs.list(courseId).then(setList).catch(() => setList([]));
   }, [docs, courseId, tick]);
@@ -599,10 +600,10 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
             <div className="min-w-0 flex-1">
               <p dir="auto" className="truncate text-sm font-medium text-ink">{d.title}</p>
               <p className="text-xs text-muted">
-                {d.status === 'failed' ? <span className="text-error">{(d.error && t.errors.server[d.error]) || d.error}</span> : parts([plural(co.pages, d.pageCount), fileSize(d.size), canEdit && !d.aiEnabled ? co.hiddenFromTutor : ''])}
+                {d.status === 'failed' ? <span className="text-error">{(d.error && t.errors.server[d.error]) || d.error}</span> : parts([plural(co.pages, d.pageCount), fileSize(d.size), TUTOR_ON && canEdit && !d.aiEnabled ? co.hiddenFromTutor : ''])}
               </p>
             </div>
-            {canEdit && d.status === 'ready' && (
+            {TUTOR_ON && canEdit && d.status === 'ready' && (
               <button
                 disabled={busy}
                 onClick={() => run(() => docs.update(d.id, { aiEnabled: !d.aiEnabled }))}
@@ -628,13 +629,14 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
           onSubmit={async (e) => {
             e.preventDefault();
             if (!file) return;
-            const r = await run(() => docs.upload(courseId, file, title.trim() || undefined));
+            const r = await run(() => docs.upload(courseId, file, title.trim() || undefined, setShare));
+            setShare(null);
             if (r) { setFile(null); setTitle(''); setFormKey((k) => k + 1); }
           }}
         >
-          <input aria-label={co.fileAria} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="min-w-0 flex-1 text-sm text-muted file:me-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-pale file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-blue" />
+          <input aria-label={co.fileAria} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="min-w-0 basis-full text-sm text-muted file:me-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-pale file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-blue" />
           <input aria-label={co.titleOptional} placeholder={co.titleOptional} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className="input w-40 flex-1" />
-          <button disabled={busy || !file} className="btn-primary"><Upload size={15} aria-hidden />{busy && file ? co.reading : co.upload}</button>
+          <button disabled={busy || !file} className="btn-primary"><Upload size={15} aria-hidden />{share !== null && share < 1 ? `${Math.round(share * 100)}%` : busy && file ? co.reading : co.upload}</button>
         </form>
       )}
     </>

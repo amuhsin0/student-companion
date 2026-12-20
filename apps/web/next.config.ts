@@ -23,13 +23,16 @@ const config: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
           {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
               api.startsWith('http') ? `connect-src 'self' ${api}` : "connect-src 'self'",
               "img-src 'self' data: blob:",
+              // Recordings are played from blobs, and iPhone photos (HEIC) are opened in a worker made from one.
+              "media-src 'self' blob:",
+              "worker-src 'self' blob:",
               "style-src 'self' 'unsafe-inline'",
               "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
               "font-src 'self'",

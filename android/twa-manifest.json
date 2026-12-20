@@ -12,14 +12,15 @@
   "navigationDividerColor": "#E2E8F0",
   "navigationDividerColorDark": "#293548",
   "backgroundColor": "#FFFFFF",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/dashboard",
   "iconUrl": "https://your-site.vercel.app/icon-512.png",
   "maskableIconUrl": "https://your-site.vercel.app/icon-maskable-512.png",
+  "monochromeIconUrl": "https://studentcompanion-app.vercel.app/badge.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": { "path": "./companion-release.keystore", "alias": "companion" },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "appVersionName": "1.1.0",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://your-site.vercel.app/manifest.webmanifest",
@@ -34,5 +35,5 @@
   "fingerprints": [],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
-  "appVersion": "1.0.0"
+  "appVersion": "1.1.0"
 }

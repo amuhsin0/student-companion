@@ -1,6 +1,7 @@
 import { AuthProvider } from '@/components/auth-provider';
 import { BottomBar, Sidebar, TopBar } from '@/components/nav';
 import { PageTransition } from '@/components/page-transition';
+import { RecorderBar } from '@/components/recorder-bar';
 import { DesktopTopBar } from '@/components/top-bar';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,6 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </main>
         </div>
+        <RecorderBar />
         <BottomBar />
       </div>
     </AuthProvider>

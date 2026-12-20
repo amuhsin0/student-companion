@@ -1,20 +1,12 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Patch, Post, Res, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Patch, Post, Res } from '@nestjs/common';
 import { DeleteAccount, ProfilePatch } from '@sc/schemas';
 import type { Response } from 'express';
 import { NoTenant } from '../auth/decorators.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
-import { RateLimit } from '../common/rate-limit.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { EmailService } from '../email/email.service.js';
-
-/** Everything a person keeps in a university, for "Download my data". Each table is read as them (row-level security) and filtered to their own rows. */
-const EXPORT = [
-  'plannerSettings', 'studyCourse', 'studyTopic', 'assessment', 'fixedEvent', 'plannerItem',
-  'studyNote', 'flashcard', 'quiz', 'quizQuestion', 'quizAttempt', 'mistake',
-  'enrollment', 'courseTopicProgress', 'notification', 'notificationPreference', 'tutorThread', 'tutorMessage',
-] as const;
 
 @Controller('me')
 export class MeController {
@@ -31,7 +23,7 @@ export class MeController {
     return this.db.tx(async (tx) => {
       const row = await tx.user.findUniqueOrThrow({
         where: { id: ctx().userId },
-        select: { id: true, email: true, displayName: true, locale: true, emailDigest: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
+        select: { id: true, email: true, displayName: true, school: true, locale: true, emailDigest: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
       });
       const { authSubject, googleSubject, ...user } = row;
       const memberships = await tx.membership.findMany({
@@ -46,7 +38,7 @@ export class MeController {
     });
   }
 
-  /** Their name, the app language their plans, reminders and AI Tutor answers are written in, and whether they get the daily email. */
+  /** Their name, their school or university, the app language their plans, reminders and AI Tutor answers are written in, and whether they get the daily email. */
   @NoTenant()
   @Patch()
   update(@Body(new ZodPipe(ProfilePatch)) body: ProfilePatch) {
@@ -55,10 +47,11 @@ export class MeController {
         where: { id: ctx().userId },
         data: {
           ...(body.displayName !== undefined ? { displayName: body.displayName } : {}),
+          ...(body.school !== undefined ? { school: body.school } : {}),
           ...(body.locale !== undefined ? { locale: body.locale } : {}),
           ...(body.emailDigest !== undefined ? { emailDigest: body.emailDigest } : {}),
         },
-        select: { id: true, email: true, displayName: true, locale: true, emailDigest: true },
+        select: { id: true, email: true, displayName: true, school: true, locale: true, emailDigest: true },
       }),
     );
   }
@@ -94,27 +87,5 @@ export class MeController {
       throw e;
     }
     this.sessions.clear(res);
-  }
-
-  /** Download my data: a JSON file of everything they keep in this university or space. */
-  @Get('export')
-  @RateLimit('export')
-  async export() {
-    const userId = ctx().userId!;
-    const data = await this.db.tx(async (tx) => {
-      const out: Record<string, unknown> = {};
-      const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, displayName: true, createdAt: true } });
-      const university = await tx.university.findUnique({ where: { id: ctx().universityId }, select: { name: true, kind: true } });
-      for (const name of EXPORT) {
-        const delegate = (tx as unknown as Record<string, { findMany(a: object): Promise<unknown[]> }>)[name]!;
-        out[name] = await delegate.findMany({ where: { userId } });
-      }
-      return { exportedAt: new Date().toISOString(), user, university, ...out };
-    });
-    const day = new Date().toISOString().slice(0, 10);
-    return new StreamableFile(Buffer.from(JSON.stringify(data, null, 2)), {
-      type: 'application/json',
-      disposition: `attachment; filename="my-study-data-${day}.json"`,
-    });
   }
 }

@@ -1,5 +1,5 @@
-// Notification text in each language the app speaks. English reads exactly as it always has; course codes, titles and
-// dates the staff typed are put in as they are.
+// Notification text in each language the app speaks. English reads exactly as it always has; course and exam titles
+// are put in as their staff typed them.
 import { count, dayAndMonth, phrasesFor, type Lang } from '@sc/planner';
 
 /** A date, and the time if there is one: "Tue 8 Dec at 09:00", "الثلاثاء 8 كانون الأول الساعة 09:00". */
@@ -16,10 +16,10 @@ interface Notices {
   newAssessment: (type: string, course: string, title: string) => string;
   moved: (course: string, title: string) => string;
   movedBody: (now: string, was: string) => string;
-  enrolled: (code: string, title: string) => string;
+  enrolled: (course: string) => string;
   enrolledLecturer: string;
   enrolledStudent: string;
-  newMaterial: (code: string, title: string) => string;
+  newMaterial: (course: string, title: string) => string;
   pages: (n: number) => string;
 }
 
@@ -32,10 +32,10 @@ const NOTICES: Record<Lang, Notices> = {
     newAssessment: (type, c, t) => `New ${type} in ${c}: ${t}`,
     moved: (c, t) => `${c} ${t} has moved`,
     movedBody: (now, was) => `Now ${now} (was ${was})`,
-    enrolled: (code, t) => `You are enrolled on ${code} · ${t}`,
+    enrolled: (c) => `You are enrolled on ${c}`,
     enrolledLecturer: 'You can now edit its topics, exams and timetable.',
     enrolledStudent: 'Its classes and exams are now in your planner.',
-    newMaterial: (code, t) => `New material in ${code}: ${t}`,
+    newMaterial: (c, t) => `New material in ${c}: ${t}`,
     pages: (n) => `${n} page${n === 1 ? '' : 's'}`,
   },
   ar: {
@@ -45,10 +45,10 @@ const NOTICES: Record<Lang, Notices> = {
     newAssessment: (type, c, t) => `${typeName('ar', type)} جديد في ${c}: ${t}`,
     moved: (c, t) => `تغير موعد ${c} ${t}`,
     movedBody: (now, was) => `الموعد الجديد ${now} (كان ${was})`,
-    enrolled: (code, t) => `تم تسجيلك في ${code} · ${t}`,
+    enrolled: (c) => `تم تسجيلك في ${c}`,
     enrolledLecturer: 'يمكنك الآن تعديل مواضيعه وامتحاناته وجدوله.',
     enrolledStudent: 'صفوفه وامتحاناته الآن في مخططك.',
-    newMaterial: (code, t) => `مادة جديدة في ${code}: ${t}`,
+    newMaterial: (c, t) => `مادة جديدة في ${c}: ${t}`,
     pages: (n) => count('ar', n, { one: 'صفحة واحدة', two: 'صفحتان', few: '{n} صفحات', many: '{n} صفحة', other: '{n} صفحة' }),
   },
   ckb: {
@@ -57,10 +57,10 @@ const NOTICES: Record<Lang, Notices> = {
     newAssessment: (type, c, t) => `زیادکرا بۆ ${c}: ${t} (${typeName('ckb', type)})`,
     moved: (c, t) => `کاتی ${c} ${t} گۆڕدرا`,
     movedBody: (now, was) => `ئێستا ${now} (پێشتر ${was})`,
-    enrolled: (code, t) => `لە ${code} · ${t} تۆمار کرایت`,
+    enrolled: (c) => `لە ${c} تۆمار کرایت`,
     enrolledLecturer: 'ئێستا دەتوانیت بابەت و ئیمتیحان و خشتەکەی دەستکاری بکەیت.',
     enrolledStudent: 'وانە و ئیمتیحانەکانی ئێستا لە پلاندانەرەکەتدان.',
-    newMaterial: (code, t) => `کەرەستەی نوێ لە ${code}: ${t}`,
+    newMaterial: (c, t) => `کەرەستەی نوێ لە ${c}: ${t}`,
     pages: (n) => `${n} لاپەڕە`,
   },
   kmr: {
@@ -69,10 +69,10 @@ const NOTICES: Record<Lang, Notices> = {
     newAssessment: (type, c, t) => `هاتە زێدەکرن بۆ ${c}: ${t} (${typeName('kmr', type)})`,
     moved: (c, t) => `دەمێ ${c} ${t} هاتە گوهۆڕین`,
     movedBody: (now, was) => `نوکە ${now} (بەری ${was})`,
-    enrolled: (code, t) => `تو د ${code} · ${t} دا هاتییە تۆمارکرن`,
+    enrolled: (c) => `تو د ${c} دا هاتییە تۆمارکرن`,
     enrolledLecturer: 'نوکە دشێی بابەت و ئەزموون و خشتێ وێ دەستکاری بکەی.',
     enrolledStudent: 'وانە و ئەزموونێن وێ نوکە د پلاندانەرێ تە دا نە.',
-    newMaterial: (code, t) => `کەرەستێن نوی د ${code} دا: ${t}`,
+    newMaterial: (c, t) => `کەرەستێن نوی د ${c} دا: ${t}`,
     pages: (n) => `${n} لاپەڕ`,
   },
 };

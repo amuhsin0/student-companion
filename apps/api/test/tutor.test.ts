@@ -63,7 +63,7 @@ const fake = new FakeAi();
 const lastPrompt = () => fake.requests.at(-1)!.turns.at(-1)!.text;
 
 beforeAll(async () => {
-  app = await createApp(testConfig());
+  app = await createApp(testConfig({ TUTOR: 'true' }));
   await app.init();
   http = request(app.getHttpServer());
 });
@@ -93,7 +93,7 @@ describe('Course documents', () => {
 
   it('tells the course’s students about new material', async () => {
     const ns = (await student('get', '/notifications')).body as { title: string }[];
-    expect(ns.map((n) => n.title)).toContain('New material in EE420: Modulation notes');
+    expect(ns.map((n) => n.title)).toContain('New material in Communication Systems: Modulation notes');
   });
 
   it('shows documents to people on the course only', async () => {

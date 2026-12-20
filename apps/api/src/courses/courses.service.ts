@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
+import { COVER_MAX_BYTES } from '@sc/schemas';
 import type {
   AnnouncementInput,
   CourseAssessmentInput,
@@ -15,6 +16,7 @@ import type {
 import { AuditService } from '../common/audit.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
+import { sniff } from '../files/sniff.js';
 import { notifyEnrolled, notifyStudents } from '../notifications/notify.js';
 import { dayText, notices } from '../notifications/phrases.js';
 
@@ -46,7 +48,7 @@ export class CoursesService {
           ...(isUniAdmin() ? {} : { OR: [{ id: { in: [...roleOf.keys()] } }, { departmentId: { in: adminDepartments() } }] }),
         },
         include: { department: { select: { code: true } }, _count: { select: { topics: true, enrollments: { where: { role: 'STUDENT' } } } } },
-        orderBy: [{ term: 'desc' }, { code: 'asc' }],
+        orderBy: [{ term: 'desc' }, { title: 'asc' }],
       });
       return rows.map((c) => ({
         ...summary(c),
@@ -100,8 +102,9 @@ export class CoursesService {
       if (departmentId && !(await tx.department.findUnique({ where: { id: departmentId }, select: { id: true } }))) throw new BadRequestException('No such department in this university');
       if (!isAdminFor(departmentId)) throw new ForbiddenException(isUniAdmin() ? 'Your role cannot do this' : 'Department Admins create courses in their own department');
       mfaForAdmin();
-      if (await tx.course.findFirst({ where: { code: body.code, term: body.term }, select: { id: true } })) throw new ConflictException(`${body.code} already exists for ${body.term}`);
-      const c = await tx.course.create({ data: { universityId: ctx().universityId!, ...body, departmentId } });
+      const code = body.code ?? null;
+      await this.codeFree(tx, code, body.term);
+      const c = await tx.course.create({ data: { universityId: ctx().universityId!, ...body, code, color: body.color ?? null, departmentId } });
       // In a personal space the owner studies their own courses: enrol them, so My Planner and the AI Tutor include it.
       if (ctx().personal) await tx.enrollment.create({ data: { universityId: ctx().universityId!, courseId: c.id, userId: me(), role: 'STUDENT' } });
       await this.audit.record(tx, { action: 'course.create', targetType: 'course', targetId: c.id, after: summary(c) });
@@ -119,9 +122,44 @@ export class CoursesService {
         if (d && !(await tx.department.findUnique({ where: { id: d }, select: { id: true } }))) throw new BadRequestException('No such department in this university');
         if (!isAdminFor(d)) throw new ForbiddenException('You cannot move a course to that department');
       }
+      if (body.code !== undefined || body.term !== undefined) await this.codeFree(tx, body.code === undefined ? course.code : body.code, body.term ?? course.term, id);
       const updated = await tx.course.update({ where: { id }, data: { ...body, contentUpdatedAt: new Date() } });
       await this.audit.record(tx, { action: 'course.update', targetType: 'course', targetId: id, before: summary(course), after: summary(updated) });
       return summary(updated);
+    });
+  }
+
+  // ---- Cover photo (the course's staff; everyone on the course sees it) --------------------
+
+  setCover(id: string, file: { buffer: Buffer } | undefined) {
+    if (!file) throw new BadRequestException('Choose a file to upload');
+    if (file.buffer.length > COVER_MAX_BYTES) throw new PayloadTooLargeException('Cover photos can be up to 2 MB');
+    const type = sniff(file.buffer);
+    if (type?.kind !== 'photo' || type.mime === 'image/heic') throw new UnsupportedMediaTypeException('Choose a photo (JPG, PNG, WebP or GIF)');
+    const photo = { mime: type.mime, bytes: new Uint8Array(file.buffer) };
+    return this.db.tx(async (tx) => {
+      await this.editable(tx, id);
+      const has = await tx.courseCover.findFirst({ where: { courseId: id }, select: { courseId: true } });
+      if (has) await tx.courseCover.update({ where: { courseId: id }, data: photo });
+      else await tx.courseCover.create({ data: { courseId: id, universityId: ctx().universityId!, ...photo } });
+      return summary(await tx.course.update({ where: { id }, data: { coverAt: new Date() } }));
+    });
+  }
+
+  removeCover(id: string) {
+    return this.db.tx(async (tx) => {
+      await this.editable(tx, id);
+      await tx.courseCover.deleteMany({ where: { courseId: id } });
+      return summary(await tx.course.update({ where: { id }, data: { coverAt: null } }));
+    });
+  }
+
+  cover(id: string) {
+    return this.db.tx(async (tx) => {
+      await this.visible(tx, id);
+      const c = await tx.courseCover.findFirst({ where: { courseId: id } });
+      if (!c) throw new NotFoundException('This course has no cover photo');
+      return { mime: c.mime, bytes: Buffer.from(c.bytes) };
     });
   }
 
@@ -159,7 +197,7 @@ export class CoursesService {
       const a = await tx.courseAssessment.create({
         data: { universityId: ctx().universityId!, courseId, title: body.title, type: body.type, date: fromYmd(body.date), time: body.time ?? null, weightPercent: body.weightPercent ?? null, topicIds: body.topicIds },
       });
-      const c = await this.codeOf(tx, courseId);
+      const c = await this.titleOf(tx, courseId);
       await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newAssessment(a.type, c, a.title), body: dayText(lang, a.date, a.time) }));
       return assessmentDto(a);
     });
@@ -180,7 +218,7 @@ export class CoursesService {
         },
       });
       if (a.date.getTime() !== before.date.getTime() || (a.time ?? null) !== (before.time ?? null)) {
-        const c = await this.codeOf(tx, courseId);
+        const c = await this.titleOf(tx, courseId);
         await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({
           kind: 'course_change',
           title: notices(lang).moved(c, a.title),
@@ -232,7 +270,7 @@ export class CoursesService {
         await tx.enrollment.createMany({ data: add.map((e) => ({ universityId: ctx().universityId!, courseId, userId: byEmail.get(e)!, role: body.role })) });
         await notifyEnrolled(tx, ctx().universityId!, courseId, add.map((e) => byEmail.get(e)!), (lang) => ({
           kind: 'enrolled',
-          title: notices(lang).enrolled(course.code, course.title),
+          title: notices(lang).enrolled(course.title),
           body: body.role === 'LECTURER' ? notices(lang).enrolledLecturer : notices(lang).enrolledStudent,
         }));
         await this.audit.record(tx, { action: 'course.enroll', targetType: 'course', targetId: courseId, after: { role: body.role, emails: add } });
@@ -264,7 +302,7 @@ export class CoursesService {
   announce(courseId: string, body: AnnouncementInput) {
     return this.db.tx(async (tx) => {
       const { course } = await this.editable(tx, courseId);
-      const sent = await notifyStudents(tx, ctx().universityId!, courseId, { kind: 'announcement', title: `${course.code}: ${body.title}`, body: body.body });
+      const sent = await notifyStudents(tx, ctx().universityId!, courseId, { kind: 'announcement', title: `${course.title}: ${body.title}`, body: body.body });
       await this.audit.record(tx, { action: 'course.announce', targetType: 'course', targetId: courseId, after: { title: body.title, sent } });
       return { sent };
     });
@@ -272,8 +310,15 @@ export class CoursesService {
 
   // ---- Helpers ----------------------------------------------------------------------------
 
-  private async codeOf(tx: Tx, courseId: string) {
-    return (await tx.course.findFirst({ where: { id: courseId }, select: { code: true } }))?.code ?? '';
+  private async titleOf(tx: Tx, courseId: string) {
+    return (await tx.course.findFirst({ where: { id: courseId }, select: { title: true } }))?.title ?? '';
+  }
+
+  /** A code names one course in a term. Courses without a code never clash. */
+  private async codeFree(tx: Tx, code: string | null | undefined, term: string, except?: string) {
+    if (!code) return;
+    const clash = await tx.course.findFirst({ where: { code, term, ...(except ? { id: { not: except } } : {}) }, select: { id: true } });
+    if (clash) throw new ConflictException(`${code} already exists for ${term}`);
   }
 
   /** The course and the caller's role on it; 404 when they have none (so its existence is not revealed). */
@@ -327,8 +372,11 @@ function myRole(departmentId: string | null, enrolled?: string): MyRole | null {
   return null;
 }
 
-type CourseRow = { id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean; departmentId: string | null; tutorMode: string };
-const summary = (c: CourseRow) => ({ id: c.id, code: c.code, title: c.title, term: c.term, description: c.description, difficulty: c.difficulty, archived: c.archived, departmentId: c.departmentId, tutorMode: c.tutorMode });
+type CourseRow = { id: string; code: string | null; title: string; term: string; description: string; difficulty: number; archived: boolean; departmentId: string | null; tutorMode: string; color: string | null; coverAt: Date | null };
+const summary = (c: CourseRow) => ({
+  id: c.id, code: c.code, title: c.title, term: c.term, description: c.description, difficulty: c.difficulty, archived: c.archived, departmentId: c.departmentId, tutorMode: c.tutorMode,
+  color: c.color, coverAt: c.coverAt,
+});
 const assessmentDto = (a: { id: string; title: string; type: string; date: Date; time: string | null; weightPercent: number | null; topicIds: string[] }) => ({
   id: a.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, weightPercent: a.weightPercent, topicIds: a.topicIds,
 });

@@ -26,6 +26,10 @@ import { GoogleService } from './auth/google.service.js';
 import { AiProvider, GeminiProvider } from './ai/ai.provider.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { DocumentsService } from './documents/documents.service.js';
+import { FilesController } from './files/files.controller.js';
+import { FilesService } from './files/files.service.js';
+import { BackupController } from './backup/backup.controller.js';
+import { BackupService } from './backup/backup.service.js';
 import { TutorController } from './tutor/tutor.controller.js';
 import { TutorService } from './tutor/tutor.service.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
@@ -64,6 +68,8 @@ export class AppModule implements NestModule {
         ProgressController,
         NotificationsController,
         DocumentsController,
+        FilesController,
+        BackupController,
         TutorController,
         PushController,
         EmailController,
@@ -82,6 +88,8 @@ export class AppModule implements NestModule {
         ProgressService,
         NotificationsService,
         DocumentsService,
+        FilesService,
+        BackupService,
         TutorService,
         { provide: AiProvider, useClass: GeminiProvider },
         PlannerQueue,

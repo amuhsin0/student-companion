@@ -1,14 +1,26 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpException, Logger, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import { Body, CanActivate, Controller, Delete, Get, HttpCode, HttpException, Inject, Injectable, Logger, NotFoundException, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { TutorAsk } from '@sc/schemas';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { CONFIG, type Config } from '../config.js';
 import { TutorService } from './tutor.service.js';
 
 const uuid = new ParseUUIDPipe();
 
+/** Every tutor route is gone while the AI Tutor is turned off (TUTOR). */
+@Injectable()
+export class TutorOnGuard implements CanActivate {
+  constructor(@Inject(CONFIG) private readonly config: Config) {}
+  canActivate(): boolean {
+    if (!this.config.TUTOR) throw new NotFoundException('The AI Tutor is turned off');
+    return true;
+  }
+}
+
 /** AI Tutor: any member's own conversations, answered from their courses' materials. */
 @Controller('tutor')
+@UseGuards(TutorOnGuard)
 export class TutorController {
   private readonly log = new Logger('Tutor');
 

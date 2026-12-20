@@ -103,9 +103,9 @@ describe('My Courses API', () => {
 
   it("puts an enrolled course into the student's planner", async () => {
     const courses = (await student('get', '/planner/courses')).body as { id: string; title: string; official: boolean; topics: { id: string }[] }[];
-    expect(courses.find((c) => c.id === id)).toMatchObject({ title: 'EE201 · Signals and Systems', official: true });
+    expect(courses.find((c) => c.id === id)).toMatchObject({ title: 'Signals and Systems', official: true });
     const fixed = (await student('get', '/planner/fixed-events')).body as { title: string; weekday: number; official?: boolean }[];
-    expect(fixed).toContainEqual(expect.objectContaining({ title: 'EE201 lecture · Room 2.14', weekday: 4, official: true }));
+    expect(fixed).toContainEqual(expect.objectContaining({ title: 'Signals and Systems lecture · Room 2.14', weekday: 4, official: true }));
     const plan = await student('get', '/planner?from=2026-12-09&to=2026-12-15');
     const forCourse = plan.body.items.filter((x: { courseId?: string }) => x.courseId === id);
     expect(forCourse.length).toBeGreaterThan(0);
@@ -133,7 +133,7 @@ describe('My Courses API', () => {
   it("rebuilds students' plans when the course changes", async () => {
     await lecturer('post', `/courses/${id}/assessments`, { title: 'Lab report', type: 'report', date: '2026-12-12', time: '23:59' });
     const plan = await student('get', '/planner?from=2026-12-09&to=2026-12-12');
-    expect(plan.body.items.some((x: { title: string }) => x.title === 'Work on: EE201 Lab report')).toBe(true);
+    expect(plan.body.items.some((x: { title: string }) => x.title === 'Work on: Signals and Systems Lab report')).toBe(true);
   });
 
   it('unenrols', async () => {

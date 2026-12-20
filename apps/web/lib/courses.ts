@@ -1,11 +1,30 @@
 // Calls to the API's /courses routes (My Courses) and the shapes they return.
-import { api } from './auth';
+import { api, apiResponse } from './auth';
 
 export type MyRole = 'admin' | 'lecturer' | 'student';
 export type TopicStatus = 'new' | 'studied' | 'mastered';
 
+/** The cover colours a course can have: each is a .tone-<name> gradient in globals.css. The API accepts the same list. */
+export const COURSE_COLORS = ['blue', 'indigo', 'violet', 'purple', 'pink', 'rose', 'red', 'orange', 'amber', 'lime', 'emerald', 'teal', 'cyan', 'brown', 'slate', 'black'] as const;
+export type CourseColor = (typeof COURSE_COLORS)[number];
+/** The order new courses are offered colours in: neighbours look clearly different. */
+const OFFER: CourseColor[] = ['blue', 'emerald', 'orange', 'violet', 'rose', 'cyan', 'amber', 'indigo', 'pink', 'teal', 'red', 'purple', 'lime', 'brown', 'slate', 'black'];
+
+/** A course's colour: the chosen one, or for a course from before colours could be chosen, one picked from its name that never changes. */
+export function colorOf(c: { color: CourseColor | null; code: string | null; title: string }): CourseColor {
+  return c.color ?? OFFER[[...(c.code ?? c.title)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % OFFER.length]!;
+}
+/** The first colour none of these courses has. */
+export function freeColor(courses: { color: CourseColor | null; code: string | null; title: string }[]): CourseColor {
+  const used = new Set(courses.map(colorOf));
+  return OFFER.find((c) => !used.has(c)) ?? OFFER[courses.length % OFFER.length]!;
+}
+
 export interface CourseSummary {
-  id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean;
+  id: string; code: string | null; title: string; term: string; description: string; difficulty: number; archived: boolean;
+  color: CourseColor | null;
+  /** When its cover photo was set; null when it has none. */
+  coverAt: string | null;
   /** How the AI Tutor treats the course. */
   tutorMode: 'open' | 'hints' | 'off';
   departmentId: string | null; department: string | null; topics: number; students: number; myRole: MyRole;
@@ -15,13 +34,17 @@ export interface CourseAssessment { id: string; title: string; type: string; dat
 export interface CourseSession { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }
 export interface Person { id: string; email: string; displayName: string | null }
 export interface CourseDetail {
-  id: string; code: string; title: string; term: string; description: string; difficulty: number; archived: boolean;
+  id: string; code: string | null; title: string; term: string; description: string; difficulty: number; archived: boolean;
+  color: CourseColor | null; coverAt: string | null;
   tutorMode: 'open' | 'hints' | 'off';
   department: { id: string; code: string; name: string } | null;
   myRole: MyRole; canEdit: boolean; canEnroll: boolean;
   topics: CourseTopic[]; assessments: CourseAssessment[]; sessions: CourseSession[];
   lecturers: Person[]; students?: (Person & { enrolledAt: string })[];
 }
+export interface Department { id: string; name: string; code: string }
+/** What the new course and edit forms send. */
+export interface CourseFields { title: string; code: string | null; term: string; difficulty: number; departmentId: string | null; color: CourseColor }
 export interface EnrollResult { added: string[]; already: string[]; notMembers: string[] }
 
 export function coursesApi(universityId: string) {
@@ -31,8 +54,14 @@ export function coursesApi(universityId: string) {
   return {
     list: (archived = false) => call<CourseSummary[]>(`/courses${archived ? '?archived=true' : ''}`),
     get: (id: string) => call<CourseDetail>(c(id)),
-    create: (b: { code: string; title: string; term: string; difficulty: number; description?: string; departmentId?: string | null }) => call<CourseSummary>('/courses', 'POST', b),
-    update: (id: string, b: Partial<{ title: string; description: string; difficulty: number; archived: boolean; tutorMode: 'open' | 'hints' | 'off' }>) => call(c(id), 'PATCH', b),
+    create: (b: CourseFields) => call<CourseSummary>('/courses', 'POST', b),
+    update: (id: string, b: Partial<CourseFields & { description: string; archived: boolean; tutorMode: 'open' | 'hints' | 'off' }>) => call<CourseSummary>(c(id), 'PATCH', b),
+    setCover: (id: string, photo: Blob) => {
+      const form = new FormData();
+      form.set('file', photo, 'cover.jpg');
+      return api<CourseSummary>(`${c(id)}/cover`, { method: 'PUT', universityId, body: form });
+    },
+    removeCover: (id: string) => call<CourseSummary>(`${c(id)}/cover`, 'DELETE'),
     addTopic: (id: string, title: string) => call(`${c(id)}/topics`, 'POST', { title }),
     removeTopic: (id: string, tid: string) => call(`${c(id)}/topics/${tid}`, 'DELETE'),
     addAssessment: (id: string, b: Omit<CourseAssessment, 'id'>) => call(`${c(id)}/assessments`, 'POST', b),
@@ -44,7 +73,22 @@ export function coursesApi(universityId: string) {
     /** A student's own status on a topic lives with My Planner. */
     setStatus: (tid: string, status: TopicStatus) => call(`/planner/topics/${tid}`, 'PATCH', { status }),
     announce: (id: string, b: { title: string; body: string }) => call<{ sent: number }>(`${c(id)}/announcements`, 'POST', b),
-    departments: () => call<{ id: string; name: string; code: string }[]>('/departments'),
+    departments: () => call<Department[]>('/departments'),
+    addDepartment: (name: string) => call<Department>('/departments', 'POST', { name }),
+    removeDepartment: (id: string) => call(`/departments/${id}`, 'DELETE'),
   };
 }
 export type CoursesApi = ReturnType<typeof coursesApi>;
+
+/** Cover photos fetched in this visit, by course and version. They need the sign-in, so an <img> cannot load them by itself. */
+const covers = new Map<string, Promise<string>>();
+export function coverUrl(universityId: string, c: { id: string; coverAt: string | null }): Promise<string> {
+  const key = `${c.id}@${c.coverAt}`;
+  let url = covers.get(key);
+  if (!url) {
+    url = apiResponse(`/courses/${c.id}/cover`, { universityId }).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+    url.catch(() => covers.delete(key));
+    covers.set(key, url);
+  }
+  return url;
+}

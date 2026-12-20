@@ -2,7 +2,7 @@ import type { Tx } from '@sc/db';
 import { addDays, type Lang, type Ymd } from '@sc/planner';
 import type { NotificationKind } from '@sc/schemas';
 import { langOf, langsOf } from '../common/lang.js';
-import { courseLabel, enrolledCourses, type Who } from '../planner/official.js';
+import { assessmentLabel, courseLabel, enrolledCourses, type Who } from '../planner/official.js';
 import type { PlanReport } from '../planner/planner.store.js';
 import { notices } from './phrases.js';
 
@@ -87,7 +87,7 @@ export async function remind(tx: Tx, who: Who, today: Ymd, report: PlanReport | 
     const due = [
       ...own.map((a) => ({ id: a.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, course: a.course.title, courseId: null as string | null })),
       ...official.flatMap((c) =>
-        c.assessments.map((a) => ({ id: a.id, title: `${c.code} ${a.title}`, type: a.type, date: toYmd(a.date), time: a.time, course: courseLabel(c), courseId: c.id as string | null })),
+        c.assessments.map((a) => ({ id: a.id, title: assessmentLabel(c, a), type: a.type, date: toYmd(a.date), time: a.time, course: courseLabel(c), courseId: c.id as string | null })),
       ),
     ];
     for (const a of due) {

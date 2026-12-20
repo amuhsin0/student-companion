@@ -2,6 +2,7 @@
 
 // Calls to the API's course document and AI Tutor routes.
 import { api, apiResponse } from './auth';
+import { filesApi, saveToDevice } from './files';
 
 export interface CourseDocument {
   id: string; courseId: string; title: string; filename: string; mime: string; size: number;
@@ -28,6 +29,8 @@ export interface TutorThreadDetail extends TutorThread { messages: TutorMessage[
 export interface AskResult { threadId: string; question: TutorMessage; answer: TutorMessage; grounded: boolean; searched: number; hintsOnly: boolean }
 export interface AiBudget { monthlyTokens: number | null; usedThisMonth: number; resetsOn: string }
 
+const DIRECT_BYTES = 4 * 1024 * 1024;
+
 export function documentsApi(universityId: string) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
     api<T>(path, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -35,7 +38,13 @@ export function documentsApi(universityId: string) {
     list: (courseId: string) => call<CourseDocument[]>(`/courses/${courseId}/documents`),
     text: (id: string) => call<DocumentText>(`/documents/${id}/text`),
     search: (q: string, courseId?: string) => call<SearchHit[]>(`/documents/search?${new URLSearchParams({ q, ...(courseId ? { courseId } : {}) })}`),
-    upload: (courseId: string, file: File, title?: string) => {
+    /** The host takes about 4.5 MB in one request: a larger file is sent in parts, then turned into a document. */
+    upload: async (courseId: string, file: File, title?: string, onProgress?: (share: number) => void) => {
+      if (file.size > DIRECT_BYTES) {
+        const name = title || file.name;
+        const { id } = await filesApi(universityId).send({ kind: 'upload', title: name, filename: file.name, courseId }, file, onProgress);
+        return call<CourseDocument>(`/courses/${courseId}/documents/from-upload`, 'POST', { fileId: id, ...(title ? { title } : {}) });
+      }
       const form = new FormData();
       if (title) form.set('title', title);
       form.set('file', file);
@@ -43,14 +52,8 @@ export function documentsApi(universityId: string) {
     },
     update: (id: string, patch: { title?: string; aiEnabled?: boolean }) => call<CourseDocument>(`/documents/${id}`, 'PATCH', patch),
     remove: (id: string) => call(`/documents/${id}`, 'DELETE'),
-    /** Downloads the original file through the API (it needs the sign-in), then saves it. */
-    download: async (d: CourseDocument) => {
-      const r = await apiResponse(`/documents/${d.id}/file`, { universityId });
-      const url = URL.createObjectURL(await r.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: d.filename });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    },
+    /** Downloads the original file through the API (it needs the sign-in), then saves it to the device. */
+    download: async (d: CourseDocument) => saveToDevice(await filesApi(universityId).fetchDocument(d), d.filename),
   };
 }
 export type DocumentsApi = ReturnType<typeof documentsApi>;

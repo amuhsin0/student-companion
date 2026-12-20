@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { codeAt, currentStep } from '../src/auth/totp.js';
 import { DbService } from '../src/common/db.service.js';
 import { createApp } from '../src/create-app.js';
-import { cookies, testConfig, WEB } from './helpers.js';
+import { cookies, PHOTO, testConfig, WEB } from './helpers.js';
 import { SEED } from './seed.js';
 
 // Delete my account, and a Platform Owner resetting someone's two-step sign-in.
@@ -34,7 +34,7 @@ async function turnOnTwoStep(token: string) {
 const count = async (sql: string, ...args: unknown[]) => Number((await su.query(sql, args)).rows[0].n);
 
 const TENANT_TABLES = [
-  'document_chunk', 'document_file', 'document', 'notification', 'enrollment', 'course_topic', 'course',
+  'study_file_part', 'study_file', 'course_cover', 'document_chunk', 'document_file', 'document', 'notification', 'enrollment', 'course_topic', 'course',
   'study_note', 'flashcard', 'planner_settings', 'membership', 'audit_event',
 ];
 
@@ -66,6 +66,11 @@ describe('delete my account', () => {
       .attach('file', Buffer.from('Atoms have protons, neutrons and electrons.'), 'notes.txt');
     expect(up.status).toBe(201);
     await as(first.token, space).post('/library/notes', { title: 'Bonds', body: 'Ionic and covalent' });
+    const send = (r: request.Test) => r.set('Authorization', `Bearer ${first.token}`).set('X-University-Id', space).attach('file', PHOTO, 'photo.jpg');
+    expect((await send(http.put(`/courses/${course}/cover`))).status).toBe(200);
+    const photo = (await as(first.token, space).post('/files', { kind: 'photo', title: 'Board', filename: 'b.jpg', size: PHOTO.length, courseId: course })).body.id;
+    expect((await send(http.put(`/files/${photo}/parts/0`))).status).toBe(200);
+    expect((await as(first.token, space).post(`/files/${photo}/complete`)).status).toBe(200);
     for (const t of TENANT_TABLES.filter((t) => !['audit_event', 'notification', 'flashcard', 'planner_settings'].includes(t))) {
       expect(await count(`SELECT count(*) n FROM ${t} WHERE university_id = $1`, space), t).toBeGreaterThan(0);
     }

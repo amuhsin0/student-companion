@@ -135,7 +135,7 @@ describe('My Progress API', () => {
     // The seed enrols adminA as a student on SEED101 and marks its topic studied.
     const r = (await call('get', '/progress', undefined, SEED.emails.adminA)).body;
     expect(r.courses).toContainEqual(
-      expect.objectContaining({ id: SEED.officialA, title: 'SEED101 · Seed course A', official: true, topics: { total: 1, new: 0, studied: 1, mastered: 0 } }),
+      expect.objectContaining({ id: SEED.officialA, title: 'Seed course A', official: true, topics: { total: 1, new: 0, studied: 1, mastered: 0 } }),
     );
     expect(r.totals).toMatchObject({ studied: 1 });
   });

@@ -4,6 +4,7 @@ import {
   BookOpen, Check, CircleHelp, Layers, NotebookPen, PencilLine, Play, Plus, RotateCcw, Search, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Attachments } from '@/components/attachments';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
@@ -44,6 +45,7 @@ export default function LibraryPage() {
 
 /** What every tab needs: the API, the student's courses (for labels) and a way to report results. */
 interface Ctx {
+  uni: string;
   lib: LibraryApi;
   courses: Course[];
   courseName: (id: string | null) => string | undefined;
@@ -101,7 +103,7 @@ function Library({ uni }: { uni: string }) {
     }
   }, [err]);
   const courseName = useCallback((id: string | null) => courses.find((c) => c.id === id)?.title, [courses]);
-  const ctx: Ctx = { lib, courses, courseName, run, busy, setGuard };
+  const ctx: Ctx = { uni, lib, courses, courseName, run, busy, setGuard };
 
   const count: Partial<Record<Tab, number>> = summary
     ? { review: summary.cardsDue, cards: summary.cards, quizzes: summary.quizzes, mistakes: summary.openMistakes, notes: summary.notes }
@@ -293,9 +295,9 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{tl.grades[b.grade].label}</span>
-                  <kbd aria-hidden className="hidden rounded-md border border-line bg-surface px-1.5 font-sans text-[10px] font-semibold text-muted sm:inline">{i + 1}</kbd>
+                  <kbd aria-hidden className="hidden rounded-md border border-line bg-surface px-1.5 font-sans text-3xs font-semibold text-muted sm:inline">{i + 1}</kbd>
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-snug opacity-80">{tl.grades[b.grade].hint}</span>
+                <span className="mt-0.5 block text-2xs leading-snug opacity-80">{tl.grades[b.grade].hint}</span>
               </button>
             ))}
           </div>
@@ -349,7 +351,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
           <div className="flex items-center gap-2.5">
             <IconTile icon={Plus} tone="violet" size="sm" />
-            <h2 className="text-[15px] font-bold text-ink">{tl.addFlashcards}</h2>
+            <h2 className="text-md font-bold text-ink">{tl.addFlashcards}</h2>
           </div>
           <Segmented size="sm" label={tl.howMany} value={mode} onChange={setMode} options={[{ id: 'one', label: tl.one }, { id: 'many', label: tl.many }]} />
         </div>
@@ -387,7 +389,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
       <Panel>
         <div className="flex flex-wrap items-center gap-3 px-5 pb-2 pt-5">
-          <h2 className="text-[15px] font-bold text-ink">{tl.allCards}</h2>
+          <h2 className="text-md font-bold text-ink">{tl.allCards}</h2>
           <span className="chip bg-bg-subtle text-muted">{cards?.length ?? 0}</span>
           {cards && cards.length > 5 && <SearchBox label={tl.searchCards} value={query} onChange={setQuery} className="w-full sm:ms-auto sm:w-56" />}
         </div>
@@ -450,7 +452,7 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
         <div className="flex items-center gap-2.5">
           <IconTile icon={CircleHelp} tone="blue" size="sm" />
-          <h2 className="text-[15px] font-bold text-ink">{tl.yourQuizzes}</h2>
+          <h2 className="text-md font-bold text-ink">{tl.yourQuizzes}</h2>
         </div>
         {list && list.length > 0 && newQuiz}
       </div>
@@ -568,7 +570,7 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
           <div className="space-y-2 p-5">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                <span className="tone-navy grid size-6 place-items-center rounded-lg text-[11px] text-white">{i + 1}</span> {fill(tl.questionN, { n: i + 1 })}
+                <span className="tone-navy grid size-6 place-items-center rounded-lg text-2xs text-white">{i + 1}</span> {fill(tl.questionN, { n: i + 1 })}
               </span>
               {qs.length > 1 && (
                 <button type="button" aria-label={fill(tl.removeQuestion, { n: i + 1 })} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>
@@ -765,7 +767,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         >
           <div className="flex items-center gap-2.5">
             <IconTile icon={TriangleAlert} tone="rose" size="sm" />
-            <h2 className="text-[15px] font-bold text-ink">{tl.logMistake}</h2>
+            <h2 className="text-md font-bold text-ink">{tl.logMistake}</h2>
           </div>
           <textarea dir="auto" aria-label={tl.mQuestion} placeholder={tl.mQuestionPlaceholder} value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} rows={2} className="input w-full" />
           <input dir="auto" aria-label={tl.yourAnswer} placeholder={tl.yourAnswerPlaceholder} value={form.wrongAnswer} onChange={(e) => setForm({ ...form, wrongAnswer: e.target.value })} className="input w-full" />
@@ -779,7 +781,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
-          <h2 className="text-[15px] font-bold text-ink">{tl.notebook}</h2>
+          <h2 className="text-md font-bold text-ink">{tl.notebook}</h2>
           <Segmented
             size="sm"
             label={tl.show}
@@ -875,6 +877,14 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
     setDraft(n === 'new' ? { title: '', body: '', courseId: '' } : { title: n.title, body: n.body, courseId: n.courseId ?? '' });
   };
   const mayLeave = () => !dirty || window.confirm(tl.discard);
+  /** A photo or recording needs a saved note to go on: a new one is saved first, with the time as its title when it has none. */
+  const saveFirst = async () => {
+    const title = draft.title.trim() || fill(tl.untitledNote, { date: date(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
+    const saved = await ctx.run(() => ctx.lib.addNote({ title, body: draft.body, courseId: draft.courseId || null }));
+    if (!saved) return null;
+    edit(saved);
+    return { noteId: saved.id };
+  };
   const q = query.trim().toLowerCase();
   const shown = (list ?? []).filter((n) => !q || (n.title + ' ' + n.excerpt).toLowerCase().includes(q));
 
@@ -907,7 +917,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                     {on && <span aria-hidden className="tone-navy absolute inset-y-2 start-0 w-1 rounded-full" />}
                     <p dir="auto" className="truncate text-sm font-semibold text-ink">{n.title}</p>
                     <p dir="auto" className="mt-0.5 line-clamp-2 text-xs text-muted">{n.excerpt || tl.emptyNote}</p>
-                    <p className="mt-1 text-[11px] text-muted">{parts([ctx.courseName(n.courseId), day(n.updatedAt.slice(0, 10))])}</p>
+                    <p className="mt-1 text-2xs text-muted">{parts([ctx.courseName(n.courseId), day(n.updatedAt.slice(0, 10))])}</p>
                   </button>
                 </li>
               );
@@ -925,9 +935,10 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
             action={<button onClick={() => edit('new')} className="btn-primary"><Plus size={15} aria-hidden /> {tl.newNote}</button>}
           />
         ) : (
+          <>
           <form
             key={open === 'new' ? 'new' : open.id}
-            className="fade-in flex h-full flex-col gap-3 p-5"
+            className="fade-in flex flex-col gap-3 p-5"
             onKeyDown={(e) => {
               // Ctrl+S (or Cmd+S) saves, as in other editors.
               if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -972,6 +983,11 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
               </span>
             </div>
           </form>
+          <section aria-labelledby="note-files" className="border-t border-line">
+            <h2 id="note-files" className="px-4 pt-4 text-sm font-semibold text-ink">{t.files.title}</h2>
+            <Attachments uni={ctx.uni} place={open === 'new' ? null : { noteId: open.id }} ready={saveFirst} name={draft.title.trim() || tl.noteBody} />
+          </section>
+          </>
         )}
       </Panel>
     </div>

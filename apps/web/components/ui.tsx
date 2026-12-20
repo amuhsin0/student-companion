@@ -34,9 +34,10 @@ export function PageHeader({ icon, title, subtitle, tone = 'blue', children }: {
   return (
     <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 md:mb-5">
       <IconTile icon={icon} tone={tone} size="lg" className="page-icon md:hidden" />
-      <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[1.75rem] md:sr-only">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-muted md:mt-0 md:max-w-3xl md:text-[15px] md:leading-relaxed">{subtitle}</p>}
+      {/* Keeps room for the words: buttons that do not fit beside them go to the next line. */}
+      <div className="min-w-[min(100%-5rem,18rem)] flex-1">
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[calc(1.75rem*var(--ts))] md:sr-only">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-muted md:mt-0 md:max-w-3xl md:text-md md:leading-relaxed">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
@@ -117,7 +118,7 @@ export function StatTile({ icon: Icon, tone, label, value, format, display, hint
       <span aria-hidden className={`tone-${warn ? 'amber' : tone} tone-shadow grid size-10 place-items-center rounded-xl text-white`}>
         <Icon size={19} />
       </span>
-      <span className="mt-1 line-clamp-1 text-xs font-semibold text-muted">{label}</span>
+      <span className="mt-1 line-clamp-2 text-xs font-semibold text-muted">{label}</span>
       <span className="flex items-end justify-between gap-2">
         <span className="min-w-0">
           <span className="block text-2xl font-extrabold tracking-tight text-ink">{value !== undefined ? <CountUp value={value} format={format} /> : display}</span>
@@ -152,7 +153,7 @@ export function PanelHead({ icon: Icon, title, hint, aside, href, as: H = 'h2', 
         <Icon size={17} />
       </span>
       <div className="min-w-[8rem] flex-1">
-        <H className="text-[15px] font-bold leading-9 text-ink">{title}</H>
+        <H className="text-md font-bold leading-9 text-ink">{title}</H>
         {hint && <p className="-mt-1 text-xs text-muted">{hint}</p>}
       </div>
       {aside && (href ? (
@@ -333,7 +334,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
             {o.icon && <o.icon size={size === 'sm' ? 13 : 15} aria-hidden />}
             {o.label}
             {o.count !== undefined && o.count > 0 && (
-              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold ${on ? 'bg-white/25 text-white' : o.alert ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{o.count}</span>
+              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-2xs font-bold ${on ? 'bg-white/25 text-white' : o.alert ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{o.count}</span>
             )}
           </button>
         );

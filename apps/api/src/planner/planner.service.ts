@@ -16,7 +16,7 @@ import type {
 } from '@sc/schemas';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
-import { courseLabel, enrolledCourses, ownsCourse, setTopicStatus } from './official.js';
+import { courseLabel, enrolledCourses, ownsCourse, sessionLabel, setTopicStatus } from './official.js';
 import { remind } from '../notifications/notify.js';
 import { fromYmd, itemDto, localNow, needsReplan, replan, settingsFor, toYmd, type PlanReport, type Who } from './planner.store.js';
 
@@ -242,7 +242,7 @@ export class PlannerService {
       ...(await tx.fixedEvent.findMany({ orderBy: [{ weekday: 'asc' }, { date: 'asc' }, { start: 'asc' }] })).map(fixedDto),
       ...(await enrolledCourses(tx, who())).flatMap((c) =>
         c.sessions.map((s) => ({
-          id: s.id, title: `${c.code} ${s.kind}${s.location ? ` · ${s.location}` : ''}`, kind: 'class', weekday: s.weekday, date: null, start: s.start, end: s.end, travelMinutes: 0, official: true,
+          id: s.id, title: sessionLabel(c, s), kind: 'class', weekday: s.weekday, date: null, start: s.start, end: s.end, travelMinutes: 0, official: true,
         })),
       ),
     ]);

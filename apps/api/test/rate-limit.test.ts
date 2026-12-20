@@ -20,7 +20,7 @@ async function burst(n: number, send: () => request.Test) {
 }
 
 beforeAll(async () => {
-  app = await createApp(testConfig({ RATE_LIMIT: 'on' }));
+  app = await createApp(testConfig({ RATE_LIMIT: 'on', TUTOR: 'true' }));
   await app.init();
   http = request(app.getHttpServer());
 });

@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'ZANORA',
     short_name: 'ZANORA',
-    description: 'Plan your studies, keep your notes and flashcards, and ask an AI tutor about your course materials.',
+    description: 'Plan your studies, and keep your courses, notes, photos, voice recordings and flashcards together.',
     start_url: '/dashboard',
     scope: '/',
     display: 'standalone',
@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'My Planner', url: '/planner', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
-      { name: 'AI Tutor', url: '/tutor', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+      { name: 'My Courses', url: '/courses', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
       { name: 'Study Library', url: '/library', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
     ],
   };

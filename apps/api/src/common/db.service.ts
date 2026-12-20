@@ -12,9 +12,9 @@ export class DbService implements OnModuleDestroy {
   }
 
   /** Runs fn as the current request's user and university, under row-level security. */
-  tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  tx<T>(fn: (tx: Tx) => Promise<T>, timeoutMs?: number): Promise<T> {
     const c = ctx();
-    return withContext(this.client, { userId: c.userId, universityId: c.universityId, platformOwner: c.platformOwner }, fn);
+    return withContext(this.client, { userId: c.userId, universityId: c.universityId, platformOwner: c.platformOwner }, fn, timeoutMs);
   }
 
   provisionUser(subject: string, email: string, name: string | null) {

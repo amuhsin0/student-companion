@@ -92,7 +92,7 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-ink"><bdi>{c.title}</bdi></p>
-          <p className="text-xs text-muted">{parts([c.official ? u.officialCourse : '', fill(u.difficultyN, { n: c.difficulty }), plural(u.topics, c.topics.length)])}</p>
+          <p className="text-xs text-muted">{parts([fill(u.difficultyN, { n: c.difficulty }), plural(u.topics, c.topics.length)])}</p>
         </div>
         {c.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: c.title })} onClick={() => confirm(fill(u.deleteCourseConfirm, { title: c.title })) && act(() => client.removeCourse(c.id))} className="text-muted hover:text-error"><X size={15} /></button>}
       </div>
@@ -320,8 +320,8 @@ function Hours({ client, plan, busy, act }: Props) {
   );
 }
 
-/** Marks rows that come from an official course: changed by its lecturers in My Courses, not here. */
+/** Marks rows that come from My Courses: they are changed there, not here. */
 function OfficialBadge() {
   const { t } = useI18n();
-  return <span title={t.setup.officialTitle} className="shrink-0 rounded-full bg-blue-pale px-2 py-0.5 text-[11px] font-medium text-blue">{t.setup.official}</span>;
+  return <span title={t.setup.officialTitle} className="shrink-0 rounded-full bg-blue-pale px-2 py-0.5 text-2xs font-medium text-blue">{t.nav.items.courses.label}</span>;
 }

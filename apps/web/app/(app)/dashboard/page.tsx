@@ -11,8 +11,9 @@ import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, Star, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { TUTOR_ON } from '@/lib/features';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
-import { currentUniversity } from '@/lib/me';
+import { currentUniversity, getMe } from '@/lib/me';
 import {
   addDays, fromMin, plannerApi, toMin, weekday,
   type Assessment, type Course, type FixedEvent, type Plan, type PlanItem,
@@ -53,12 +54,14 @@ export default function Dashboard() {
   return <Today uni={uni} first={first} />;
 }
 
-/** The greeting banner: the date, a greeting, a line about today, the way into the planner and the tutor, and today's ring. */
+/** The greeting banner: the date and their school, a greeting, a line about today, the way into the planner and the courses, and today's ring. */
 function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className = '' }: {
   first: string; summary: React.ReactNode; done?: number; planned?: number; next?: Row; now?: number; className?: string;
 }) {
   const { t, fill, date, dur } = useI18n();
   const { word, icon: Icon } = greeting();
+  const [school, setSchool] = useState<string | null>(null);
+  useEffect(() => { getMe<{ user: { school: string | null } }>().then((m) => setSchool(m.user.school)).catch(() => {}); }, []);
   const greet = t.dashboard[word];
   const share = planned ? done / planned : 0;
   return (
@@ -74,14 +77,15 @@ function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className 
             <Icon size={14} aria-hidden className="text-[#fde68a]" />
             {date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
-          <h1 className="mt-3.5 text-3xl font-extrabold tracking-tight sm:text-[2.1rem]">{first ? fill(t.dashboard.greetName, { word: greet, name: first }) : greet}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-[15px]">{summary}</p>
+          {school && <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-white/80"><GraduationCap size={14} aria-hidden className="shrink-0" /><span dir="auto" className="line-clamp-1">{school}</span></p>}
+          <h1 className="mt-3.5 text-3xl font-extrabold tracking-tight sm:text-[calc(2.1rem*var(--ts))]">{first ? fill(t.dashboard.greetName, { word: greet, name: first }) : greet}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-md">{summary}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <Link href="/planner" className="group inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0f1424] shadow-[0_12px_26px_-12px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-0.5">
               <CalendarDays size={16} aria-hidden /> {t.dashboard.openPlanner}
             </Link>
-            <Link href="/tutor" className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
-              <Sparkles size={16} aria-hidden /> {t.nav.items.tutor.label}
+            <Link href={TUTOR_ON ? '/tutor' : '/courses'} className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+              {TUTOR_ON ? <><Sparkles size={16} aria-hidden /> {t.nav.items.tutor.label}</> : <><GraduationCap size={16} aria-hidden /> {t.nav.items.courses.label}</>}
             </Link>
           </div>
           {next && (
@@ -164,6 +168,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
   if (!d) return <DashboardLoading first={first} />;
 
   const { plan, courses, assessments, fixed, library: lib } = d;
+  const hasTopics = courses.some((c) => c.topics.length);
   const today = plan.today;
   const courseName = (id?: string) => courses.find((c) => c.id === id)?.title;
 
@@ -274,7 +279,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
                   {finished ? (
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-success"><Check size={13} aria-hidden />{d0.done}</span>
                   ) : isNext ? (
-                    <span className="tone-navy inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold text-white">
+                    <span className="tone-navy inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-2xs font-bold text-white">
                       <span className="pulse-dot size-1.5 rounded-full bg-white" aria-hidden />
                       {toMin(r.start) <= plan.nowMinutes ? d0.now : d0.next}
                     </span>
@@ -294,11 +299,11 @@ function Today({ uni, first }: { uni: string; first: string }) {
         )}
       </Panel>
 
-      <AskTutor className="col-span-12 lg:col-span-7" />
-      <StudyDays progress={progress} className="col-span-12 lg:col-span-5" />
+      {TUTOR_ON && <AskTutor className="col-span-12 lg:col-span-7" />}
+      <StudyDays progress={progress} wide={!TUTOR_ON && !hasTopics} className={TUTOR_ON || hasTopics ? 'col-span-12 lg:col-span-5' : 'col-span-12'} />
 
-      {courses.some((c) => c.topics.length) && (
-        <Panel icon={GraduationCap} title={d0.topicsByCourse} aside={d0.courses} href="/courses" className="col-span-12">
+      {hasTopics && (
+        <Panel icon={GraduationCap} title={d0.topicsByCourse} aside={d0.courses} href="/courses" className={TUTOR_ON ? 'col-span-12' : 'col-span-12 lg:col-span-7'}>
           <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             {courses.filter((c) => c.topics.length).map((c, i) => {
               const n = c.topics.length;
@@ -314,7 +319,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
                     <div className="rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80]" style={{ width: `${(m / n) * 100}%` }} />
                     <div className="rounded-full bg-gradient-to-r from-blue-fill to-fill-2" style={{ width: `${(s / n) * 100}%` }} />
                   </div>
-                  <p className="mt-1 text-[11px] text-muted">{fill(d0.topicsLine, { m, s, k: n - m - s })}</p>
+                  <p className="mt-1 text-2xs text-muted">{fill(d0.topicsLine, { m, s, k: n - m - s })}</p>
                 </li>
               );
             })}
@@ -357,7 +362,7 @@ function NextExam({ upcoming, courses, plan, risk, className }: {
         {days > 0 && <span className="text-base font-semibold text-muted">{fill(d0.hoursShort, { n: hours })}</span>}
       </p>
       <p dir="auto" className="mt-3 truncate font-bold text-ink">{a.title}</p>
-      <p className="truncate text-xs text-muted">{parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? `${a.weightPercent}%` : '', course?.title, `${day(a.date)}${a.time ? ` · ${a.time}` : ''}`])}</p>
+      <p className="text-xs text-muted">{parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? `${a.weightPercent}%` : '', course?.title, `${day(a.date)}${a.time ? ` · ${a.time}` : ''}`])}</p>
       {ready !== null ? (
         <>
           <div className="mt-4 h-2.5 overflow-hidden rounded-full border border-line bg-bg-subtle" role="img" aria-label={`${d0.readiness} ${Math.round(ready * 100)}%`}>
@@ -376,7 +381,7 @@ function NextExam({ upcoming, courses, plan, risk, className }: {
       {why && <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-warning"><AlertTriangle size={13} aria-hidden />{why}</p>}
       {upcoming.length > 1 && (
         <div className="mt-auto pt-4">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{d0.afterThat}</p>
+          <p className="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted">{d0.afterThat}</p>
           <ul className="space-y-1">
             {upcoming.slice(1, 3).map((x) => {
               const n = daysTo(plan.today, x.date);
@@ -419,7 +424,7 @@ function WeekChart({ progress, className }: { progress: Progress | null; classNa
                   style={{ height: `${h}%`, ...cssVars({ '--i': i }) }}
                 >
                   {isToday && x.minutes > 0 && (
-                    <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-0.5 text-[11px] font-bold text-bg">{dur(x.minutes)}</span>
+                    <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-0.5 text-2xs font-bold text-bg">{dur(x.minutes)}</span>
                   )}
                 </div>
               </div>
@@ -488,7 +493,8 @@ function AskTutor({ className }: { className: string }) {
 }
 
 /** The last six weeks, one square a day, darker the more was studied. */
-function StudyDays({ progress, className }: { progress: Progress | null; className: string }) {
+/** The last six weeks as squares, in three rows; `wide` puts them in one row when the panel has the whole width. */
+function StudyDays({ progress, wide = false, className }: { progress: Progress | null; wide?: boolean; className: string }) {
   const { t, fill, day, dur } = useI18n();
   const d0 = t.dashboard;
   if (!progress) return <Skeleton className={`h-56 rounded-3xl ${className}`} />;
@@ -497,7 +503,7 @@ function StudyDays({ progress, className }: { progress: Progress | null; classNa
   const level = (m: number) => (m <= 0 ? 'border border-line bg-bg-subtle' : m < 30 ? 'bg-blue-fill/30' : m < 60 ? 'bg-blue-fill/60' : 'bg-blue-fill shadow-[0_0_12px_-3px_rgb(var(--accent-rgb)/0.9)]');
   return (
     <Panel icon={CalendarDays} title={t.progress.studyDays} aside={d0.lastSixWeeks} href="/progress" className={className}>
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
+      <div className={`grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1.5 ${wide ? 'lg:grid-cols-[repeat(42,minmax(0,1fr))]' : ''}`}>
         {cells.map((x, i) => (
           <span
             key={x.date}

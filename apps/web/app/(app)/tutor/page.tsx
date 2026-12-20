@@ -135,7 +135,7 @@ function Tutor({ uni }: { uni: string }) {
 
   const courseName = (id: string | null) => {
     const c = courses.find((x) => x.id === id);
-    return c ? `${c.code}${t.common.dot}${c.title}` : tu.allCourses;
+    return c ? c.title : tu.allCourses;
   };
   const locked = !!threadId;
 
@@ -243,7 +243,7 @@ function Tutor({ uni }: { uni: string }) {
             <label className="sr-only" htmlFor="tutor-course">{t.setup.course}</label>
             <select id="tutor-course" value={courseId} disabled={locked} onChange={(e) => setCourseId(e.target.value)} title={locked ? tu.lockedTitle : undefined} className="input max-w-full py-1 text-sm sm:max-w-64">
               <option value="">{tu.allCourses}</option>
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.code}{t.common.dot}{c.title}</option>)}
+              {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
             <div role="radiogroup" aria-label={tu.modeLabel} className="flex flex-wrap gap-1">
               {MODES.map((m) => (
@@ -307,7 +307,7 @@ function Answer({ m, question, onCite, onSave }: { m: TutorMessage; question: st
           <div className="mt-3 flex flex-wrap gap-1.5">
             {m.citations.map((c) => (
               <button key={c.n} onClick={() => onCite(c)} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-bg-subtle px-2 py-1 text-xs text-ink transition-colors hover:border-blue hover:bg-blue-pale">
-                <b className="grid size-4 shrink-0 place-items-center rounded bg-blue-fill text-[10px] text-white">{c.n}</b><span dir="auto" className="truncate">{c.title}</span><span className="shrink-0 text-muted">{fill(tu.pageShort, { n: c.page })}</span>
+                <b className="grid size-4 shrink-0 place-items-center rounded bg-blue-fill text-3xs text-white">{c.n}</b><span dir="auto" className="truncate">{c.title}</span><span className="shrink-0 text-muted">{fill(tu.pageShort, { n: c.page })}</span>
               </button>
             ))}
           </div>

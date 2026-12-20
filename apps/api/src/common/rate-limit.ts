@@ -38,11 +38,13 @@ export const RULES = {
   aiDay: { by: 'user', limit: 200, windowSec: 86_400 },
   /** Course material uploads (each is read and split into passages). */
   upload: { by: 'user', limit: 60, windowSec: 3600 },
+  /** Photos and recordings added. High enough for putting a whole backup back. */
+  files: { by: 'user', limit: 600, windowSec: 3600 },
   /** Entering authenticator or recovery codes: 10 tries in 5 minutes against a million possible codes. */
   mfa: { by: 'user', limit: 10, windowSec: 300 },
   /** "Stop these emails" links, which work without signing in. */
   emailOff: { by: 'ip', limit: 30, windowSec: 300 },
-  /** Download my data. */
+  /** Making a backup file, and putting one back. */
   export: { by: 'user', limit: 10, windowSec: 3600 },
 } as const satisfies Record<string, Rule>;
 

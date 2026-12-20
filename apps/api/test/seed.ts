@@ -20,6 +20,10 @@ export const SEED = {
   studentA6: '0190a000-0000-7000-8000-0000000000a7',
   docA: '0190a000-0000-7000-8000-0000000000d7',
   docB: '0190b000-0000-7000-8000-0000000000d8',
+  noteA: '0190a000-0000-7000-8000-0000000000db',
+  noteB: '0190b000-0000-7000-8000-0000000000dc',
+  fileA: '0190a000-0000-7000-8000-0000000000dd',
+  fileB: '0190b000-0000-7000-8000-0000000000de',
   threadA: '0190a000-0000-7000-8000-0000000000d9',
   threadB: '0190b000-0000-7000-8000-0000000000da',
   officialA: '0190a000-0000-7000-8000-0000000000f1',
@@ -93,8 +97,14 @@ INSERT INTO planner_item (id, university_id, user_id, date, start, minutes, titl
   (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', '2099-01-01', '16:00', 60, 'Seed item B', 'student', 'student', now());
 -- One Study Library row of each kind for adminA and adminB.
 INSERT INTO study_note (id, university_id, user_id, title, body, updated_at) VALUES
-  (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', 'Seed note A', 'x', now()),
-  (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', 'Seed note B', 'x', now());
+  ('${SEED.noteA}', '${SEED.uniA}', '${SEED.adminA}', 'Seed note A', 'x', now()),
+  ('${SEED.noteB}', '${SEED.uniB}', '${SEED.adminB}', 'Seed note B', 'x', now());
+INSERT INTO study_file (id, university_id, user_id, note_id, kind, title, filename, mime, size, parts, status, updated_at) VALUES
+  ('${SEED.fileA}', '${SEED.uniA}', '${SEED.adminA}', '${SEED.noteA}', 'photo', 'Seed photo A', 'a.jpg', 'image/jpeg', 4, 1, 'ready', now()),
+  ('${SEED.fileB}', '${SEED.uniB}', '${SEED.adminB}', '${SEED.noteB}', 'photo', 'Seed photo B', 'b.jpg', 'image/jpeg', 4, 1, 'ready', now());
+INSERT INTO study_file_part (file_id, n, university_id, user_id, bytes) VALUES
+  ('${SEED.fileA}', 0, '${SEED.uniA}', '${SEED.adminA}', decode('ffd8ffe0', 'hex')),
+  ('${SEED.fileB}', 0, '${SEED.uniB}', '${SEED.adminB}', decode('ffd8ffe0', 'hex'));
 INSERT INTO flashcard (id, university_id, user_id, front, back, due_date, updated_at) VALUES
   (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', 'Seed front A', 'back', '2099-01-01', now()),
   (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', 'Seed front B', 'back', '2099-01-01', now());
@@ -115,6 +125,9 @@ INSERT INTO mistake (id, university_id, user_id, question, right_answer, updated
 INSERT INTO course (id, university_id, code, title, term, updated_at) VALUES
   ('${SEED.officialA}', '${SEED.uniA}', 'SEED101', 'Seed course A', '2099', now()),
   ('${SEED.officialB}', '${SEED.uniB}', 'SEED101', 'Seed course B', '2099', now());
+INSERT INTO course_cover (course_id, university_id, mime, bytes) VALUES
+  ('${SEED.officialA}', '${SEED.uniA}', 'image/jpeg', decode('ffd8ffe0', 'hex')),
+  ('${SEED.officialB}', '${SEED.uniB}', 'image/jpeg', decode('ffd8ffe0', 'hex'));
 INSERT INTO course_topic (id, university_id, course_id, title, updated_at) VALUES
   ('${SEED.officialTopicA}', '${SEED.uniA}', '${SEED.officialA}', 'Seed official topic A', now()),
   ('${SEED.officialTopicB}', '${SEED.uniB}', '${SEED.officialB}', 'Seed official topic B', now());

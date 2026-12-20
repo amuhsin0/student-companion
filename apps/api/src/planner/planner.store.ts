@@ -104,7 +104,9 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
     tx.plannerItem.findMany({ where: { date: { gte: fromYmd(from) } }, orderBy: [{ date: 'asc' }, { start: 'asc' }] }),
   ]);
   // Official courses the student is enrolled on, beside the ones they typed in.
-  const official = officialInputs(await enrolledCourses(tx, who), today);
+  const seen = await officialStamp(tx, who);
+  const enrolled = await enrolledCourses(tx, who);
+  const official = officialInputs(enrolled, today);
 
   const input: PlanInput = {
     today,
@@ -169,13 +171,17 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
     else fresh.push(x);
   }
 
-  // Done sessions and the ones the student moved stay as they are, but after a change of language they are named again in it.
-  if (((s.lastReport as PlanReport | null)?.lang ?? 'en') !== lang) {
-    const assessments = new Map(input.assessments.map((a) => [a.id, a]));
+  // Done sessions and the ones the student moved stay as they are. But after a change of language they are named again in it,
+  // and after a change to their courses those for an exam or deadline are, as their names have the course's title in them.
+  const newLanguage = ((s.lastReport as PlanReport | null)?.lang ?? 'en') !== lang;
+  if (newLanguage || seen !== (s.officialSeen ?? '')) {
+    // The enrolled courses' past exams too: a done session may have been for one.
+    const assessments = new Map([...officialInputs(enrolled, '').assessments, ...input.assessments].map((a) => [a.id, a]));
     const topics = new Map(input.topics.map((t) => [t.id, t]));
     const lookup = { assessment: (id: string) => assessments.get(id), topic: (id: string) => topics.get(id) };
     for (const it of input.items) {
       if (it.source !== 'auto' || (!it.done && !it.locked)) continue;
+      if (!newLanguage && !(it.assessmentId && assessments.has(it.assessmentId))) continue;
       const d = describeSession(it, lookup, lang);
       if (d.title !== it.title || d.why !== (it.why ?? null)) await tx.plannerItem.update({ where: { id: it.id }, data: { title: d.title, why: d.why } });
     }
@@ -209,7 +215,7 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
     atRisk: result.atRisk,
     lang,
   };
-  await tx.plannerSettings.update({ where: { id: s.id }, data: { plannedAt: now, lastReport: report as object, officialSeen: await officialStamp(tx, who) } });
+  await tx.plannerSettings.update({ where: { id: s.id }, data: { plannedAt: now, lastReport: report as object, officialSeen: seen } });
   return report;
 }
 

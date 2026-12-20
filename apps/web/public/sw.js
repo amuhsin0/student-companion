@@ -31,7 +31,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'ZANORA', {
       body: data.body || '',
       icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      // The phone's status bar draws only a shape, in one colour: this is the mark as a white shape.
+      badge: '/badge.png',
       tag: data.id || undefined,
       data: { link },
     }),

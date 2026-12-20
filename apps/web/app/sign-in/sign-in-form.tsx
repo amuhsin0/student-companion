@@ -31,7 +31,7 @@ export function SignInForm() {
       ) : (
         <a
           href={`${API_URL}/auth/google/start?returnTo=${encodeURIComponent(returnTo)}`}
-          className="welcome-shine mt-8 flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-[15px] font-semibold text-ink shadow-sm transition hover:-translate-y-px hover:border-blue/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          className="welcome-shine mt-8 flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-md font-semibold text-ink shadow-sm transition hover:-translate-y-px hover:border-blue/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
         >
           <GoogleMark />
           {t.signIn.google}

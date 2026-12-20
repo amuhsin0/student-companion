@@ -64,7 +64,7 @@ export function LanguageMenu({ onDark = false, iconOnly = false, className = '' 
           </option>
         ))}
       </select>
-      <span aria-hidden className="pointer-events-none absolute end-3 text-[10px] opacity-70">▾</span>
+      <span aria-hidden className="pointer-events-none absolute end-3 text-3xs opacity-70">▾</span>
     </label>
   );
 }

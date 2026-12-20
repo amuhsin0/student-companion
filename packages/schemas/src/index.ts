@@ -22,13 +22,15 @@ export type CreateUniversity = z.infer<typeof CreateUniversity>;
 
 export const CreateDepartment = z.object({
   name: z.string().trim().min(2).max(160),
+  /** Needed in a university; in a personal space the name stands in for it. */
   code: z
     .string()
     .trim()
     .min(1)
     .max(16)
     .regex(/^[A-Za-z0-9-]+$/)
-    .transform((s) => s.toUpperCase()),
+    .transform((s) => s.toUpperCase())
+    .optional(),
 });
 export type CreateDepartment = z.infer<typeof CreateDepartment>;
 
@@ -62,15 +64,22 @@ export * from './library.js';
 export * from './courses.js';
 export * from './notifications.js';
 export * from './tutor.js';
+export * from './files.js';
+export * from './backup.js';
 
 /** The languages the app speaks: English, Arabic, Kurdish Sorani and Kurdish Badini. */
 export const Locale = z.enum(['en', 'ar', 'ckb', 'kmr']);
 export type Locale = z.infer<typeof Locale>;
 
-/** Settings › Profile, and the app language. Either or both. */
+/** Settings › Profile, the school or university, and the app language. Any of them. An empty school removes it. */
 export const ProfilePatch = z
-  .object({ displayName: z.string().trim().min(1).max(120).optional(), locale: Locale.optional(), emailDigest: z.boolean().optional() })
-  .refine((p) => p.displayName !== undefined || p.locale !== undefined || p.emailDigest !== undefined, { message: 'Nothing to change' });
+  .object({
+    displayName: z.string().trim().min(1).max(120).optional(),
+    school: z.string().trim().max(160).nullable().transform((s) => s || null).optional(),
+    locale: Locale.optional(),
+    emailDigest: z.boolean().optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
 export type ProfilePatch = z.infer<typeof ProfilePatch>;
 
 /** A 6-digit authenticator code, or a recovery code such as "k7d2m-q9xpa". */

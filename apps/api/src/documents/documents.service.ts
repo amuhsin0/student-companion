@@ -1,10 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { Prisma, type Tx } from '@sc/db';
-import type { DocumentFields, DocumentPatch } from '@sc/schemas';
+import { FILE_PART_BYTES, type DocumentFields, type DocumentFromUpload, type DocumentPatch } from '@sc/schemas';
 import { AuditService } from '../common/audit.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
+import { restoredId } from '../common/restored-id.js';
 import { editableCourse, visibleCourse } from '../courses/courses.service.js';
+import { FilesService } from '../files/files.service.js';
 import { notifyStudents } from '../notifications/notify.js';
 import { notices } from '../notifications/phrases.js';
 import { ExtractError, extractPages, kindOf, MAX_BYTES, mimeOf, passages } from './extract.js';
@@ -53,6 +55,7 @@ export class DocumentsService {
   constructor(
     private readonly db: DbService,
     private readonly audit: AuditService,
+    private readonly files: FilesService,
   ) {}
 
   list(courseId: string) {
@@ -84,7 +87,31 @@ export class DocumentsService {
     });
   }
 
-  async upload(courseId: string, file: { originalname: string; buffer: Buffer; size: number } | undefined, fields: DocumentFields) {
+  part(id: string, n: number) {
+    return this.db.tx(async (tx) => {
+      const d = await this.find(tx, id);
+      if (n < 0 || n * FILE_PART_BYTES >= d.size) throw notFound();
+      const [f] = await tx.$queryRaw<{ bytes: Uint8Array }[]>`
+        SELECT substring(bytes FROM ${n * FILE_PART_BYTES + 1}::int FOR ${FILE_PART_BYTES}::int) AS bytes FROM document_file WHERE document_id = ${id}::uuid`;
+      if (!f) throw notFound();
+      return Buffer.from(f.bytes);
+    });
+  }
+
+  /** Turns a file that was sent in parts into course material. The parts are gone afterwards, whether or not it could be used. */
+  async fromUpload(courseId: string, body: DocumentFromUpload) {
+    const id = body.restoreOf && restoredId({ userId: ctx().userId!, universityId: ctx().universityId! }, body.restoreOf);
+    const file = await this.db.tx(async (tx) => {
+      const f = await this.files.uploaded(tx, body.fileId, courseId);
+      await tx.studyFile.delete({ where: { id: body.fileId } });
+      if (id && (await tx.document.findFirst({ where: { id }, select: { id: true } }))) throw new ConflictException('That file is already here');
+      return f;
+    }, 30_000);
+    return this.upload(courseId, file, { ...(body.title ? { title: body.title } : {}) }, { ...(id ? { id } : {}), ...(body.aiEnabled !== undefined ? { aiEnabled: body.aiEnabled } : {}) });
+  }
+
+  /** restored: from a backup, so it keeps its id and nobody is told about "new material". */
+  async upload(courseId: string, file: { originalname: string; buffer: Buffer; size: number } | undefined, fields: DocumentFields, restored: { id?: string; aiEnabled?: boolean } = {}) {
     if (!file) throw new BadRequestException('Choose a file to upload');
     if (file.size > MAX_BYTES) throw new PayloadTooLargeException('Files can be up to 15 MB');
     const filename = file.originalname.replace(/[\\/]/g, '_').slice(0, 200) || 'document';
@@ -105,18 +132,21 @@ export class DocumentsService {
     return this.db.tx(async (tx) => {
       const { course } = await editableCourse(tx, courseId);
       const universityId = ctx().universityId!;
+      await this.files.checkRoom(tx, file.size);
       const d = await tx.document.create({
         data: {
-          universityId, courseId, uploadedBy: ctx().userId!, filename, mime: mimeOf(kind, filename), size: file.size,
+          ...restored, universityId, courseId, uploadedBy: ctx().userId!, filename, mime: mimeOf(kind, filename), size: file.size,
           title: fields.title ?? filename.replace(/\.[^.]+$/, ''), status: error ? 'failed' : 'ready', error, pageCount: pages.length,
         },
       });
       await tx.documentFile.create({ data: { documentId: d.id, universityId, bytes: new Uint8Array(file.buffer) } });
       if (parts.length) await tx.documentChunk.createMany({ data: parts.map((p) => ({ ...p, universityId, documentId: d.id, courseId })) });
       await this.audit.record(tx, { action: 'document.upload', targetType: 'document', targetId: d.id, after: { courseId, title: d.title, size: d.size, status: d.status } });
-      if (!error) await notifyStudents(tx, universityId, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newMaterial(course.code, d.title), body: notices(lang).pages(d.pageCount) }));
+      if (!error && !restored.id) {
+        await notifyStudents(tx, universityId, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newMaterial(course.title, d.title), body: notices(lang).pages(d.pageCount) }));
+      }
       return dto(d);
-    });
+    }, 30_000);
   }
 
   update(id: string, body: DocumentPatch) {

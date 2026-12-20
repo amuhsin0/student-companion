@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
-import { ACCENTS, useAccent, useTheme, type Accent, type ThemeChoice } from '@/lib/theme';
+import { ACCENTS, TEXT_SIZES, useAccent, useTextSize, useTheme, type Accent, type TextSize, type ThemeChoice } from '@/lib/theme';
 import { useI18n } from './i18n-provider';
 
 const OPTIONS: { id: ThemeChoice; key: 'light' | 'dark' | 'device'; icon: typeof Sun }[] = [
@@ -49,6 +49,35 @@ const SWATCH: Record<Accent, string> = {
   rubellite: 'linear-gradient(135deg, #be185d, #f472b6)',
   onyx: 'linear-gradient(135deg, #1c1917, #a8a29e)',
 };
+
+/** How big the letter on each text size's button is: fixed, so the four always show the difference. */
+const SAMPLE: Record<TextSize, string> = { small: '0.8rem', normal: '1rem', large: '1.25rem', xlarge: '1.55rem' };
+
+/** The text size: four buttons with a letter that grows. */
+export function TextSizePicker() {
+  const { t, lang } = useI18n();
+  const { size, set } = useTextSize();
+  return (
+    <div role="radiogroup" aria-label={t.theme.textSize} className="grid max-w-md grid-cols-4 gap-2">
+      {TEXT_SIZES.map((s) => {
+        const on = s === size;
+        return (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => set(s)}
+            className={`flex min-w-0 flex-col items-center justify-between gap-1 rounded-2xl border px-1 py-2 transition-colors ${on ? 'border-blue/50 bg-blue-pale text-ink' : 'border-line bg-surface text-muted hover:text-ink'}`}
+          >
+            <span aria-hidden className="grid h-8 place-items-center font-bold leading-none" style={{ fontSize: SAMPLE[s] }}>{lang === 'en' ? 'A' : 'ئا'}</span>
+            <span className="text-center text-2xs font-semibold leading-tight">{t.theme.sizes[s]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** The colour theme: four round swatches; the chosen one has a ring and a tick. */
 export function AccentPicker() {

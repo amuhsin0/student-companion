@@ -13,7 +13,12 @@ export interface Who {
 type Status = 'new' | 'studied' | 'mastered';
 
 const toYmd = (d: Date) => d.toISOString().slice(0, 10);
-export const courseLabel = (c: { code: string; title: string }) => `${c.code} · ${c.title}`;
+/** A course's name in plans, reminders and lists: its title. Its code (EE321) is optional and only shown on the course itself. */
+export const courseLabel = (c: { title: string }) => c.title;
+/** An exam or deadline by name, with its course: "Electronic Circuits Final exam". */
+export const assessmentLabel = (c: { title: string }, a: { title: string }) => `${courseLabel(c)} ${a.title}`;
+/** A class in the timetable: "Electronic Circuits lecture · Room 2.14". */
+export const sessionLabel = (c: { title: string }, s: { kind: string; location: string | null }) => `${courseLabel(c)} ${s.kind}${s.location ? ` · ${s.location}` : ''}`;
 
 /** The student's enrolled, live courses with their topics, assessments, timetable and progress. */
 export async function enrolledCourses(tx: Tx, who: Who) {
@@ -49,7 +54,7 @@ export function officialInputs(courses: EnrolledCourse[], today: string): Pick<P
         .map((a) => ({
           id: a.id,
           courseId: c.id,
-          title: `${c.code} ${a.title}`,
+          title: assessmentLabel(c, a),
           type: a.type as PlanInput['assessments'][number]['type'],
           date: toYmd(a.date),
           ...(a.time ? { time: a.time } : {}),
@@ -58,7 +63,7 @@ export function officialInputs(courses: EnrolledCourse[], today: string): Pick<P
         })),
     ),
     fixed: courses.flatMap((c) =>
-      c.sessions.map((s) => ({ id: s.id, title: `${c.code} ${s.kind}${s.location ? ` · ${s.location}` : ''}`, kind: 'class' as const, weekday: s.weekday, start: s.start, end: s.end })),
+      c.sessions.map((s) => ({ id: s.id, title: sessionLabel(c, s), kind: 'class' as const, weekday: s.weekday, start: s.start, end: s.end })),
     ),
   };
 }
@@ -96,6 +101,9 @@ export async function setTopicStatus(tx: Tx, who: Who, topicId: string, status: 
   return true;
 }
 
+/** How plans name courses. Plans saved with an older fingerprint are rebuilt, and their kept sessions renamed ("EE321 Final" → "Electronic Circuits Final"). */
+export const NAMING = 'title:';
+
 /**
  * A fingerprint of the student's enrolments and the version of each course. Saved with the plan;
  * when it differs (enrolled, unenrolled, or a course edited), the plan is rebuilt. Built from
@@ -109,5 +117,5 @@ export async function officialStamp(tx: Tx, who: Who): Promise<string> {
   });
   if (!rows.length) return '';
   const text = rows.map((r) => `${r.courseId}:${r.createdAt.getTime()}:${r.course.contentUpdatedAt.getTime()}:${r.course.archived}`).join('|');
-  return createHash('sha256').update(text).digest('hex').slice(0, 32);
+  return NAMING + createHash('sha256').update(text).digest('hex').slice(0, 32);
 }

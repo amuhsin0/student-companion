@@ -65,6 +65,9 @@ model University {
   tutorThreads        TutorThread[]
   tutorMessages       TutorMessage[]
   aiUsage             AiUsage[]
+  courseCovers        CourseCover[]
+  studyFiles          StudyFile[]
+  studyFileParts      StudyFilePart[]
 
   @@map("university")
 }
@@ -97,6 +100,8 @@ model User {
   displayName         String?                  @map("display_name")
   /// The app language they chose: en, ar, ckb (Kurdish Sorani) or kmr (Kurdish Badini). NULL means English.
   locale              String?
+  /// The school or university they typed in Settings.
+  school              String?
   isPlatformOwner     Boolean                  @default(false) @map("is_platform_owner")
   /// Whether they get the daily email of notifications they have not read. Turned off in Settings or from any of the emails.
   emailDigest         Boolean                  @default(true) @map("email_digest")
@@ -120,6 +125,7 @@ model User {
   notificationPrefs   NotificationPreference[]
   pushSubscriptions   PushSubscription[]
   tutorThreads        TutorThread[]
+  studyFiles          StudyFile[]
 
   @@map("users")
 }
@@ -344,17 +350,19 @@ model PlannerItem {
 // ----------------------------------------------------------------------------
 
 model StudyNote {
-  id           String     @id @default(uuid(7)) @db.Uuid
-  universityId String     @map("university_id") @db.Uuid
-  userId       String     @map("user_id") @db.Uuid
-  courseId     String?    @map("course_id") @db.Uuid
+  id           String      @id @default(uuid(7)) @db.Uuid
+  universityId String      @map("university_id") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  courseId     String?     @map("course_id") @db.Uuid
   title        String
   body         String
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files        StudyFile[]
 
+  @@unique([id, userId])
   @@index([universityId, userId])
   @@map("study_note")
 }
@@ -478,7 +486,8 @@ model Course {
   id               String             @id @default(uuid(7)) @db.Uuid
   universityId     String             @map("university_id") @db.Uuid
   departmentId     String?            @map("department_id") @db.Uuid
-  code             String
+  /// Such as EE321. Optional: plans and notifications use the title.
+  code             String?
   title            String
   term             String
   description      String             @default("")
@@ -486,6 +495,10 @@ model Course {
   /// open, hints (the AI Tutor only gives hints) or off (the tutor does not use this course).
   tutorMode        String             @default("open") @map("tutor_mode")
   archived         Boolean            @default(false)
+  /// A colour name the website knows. Null: it picks one from the course itself.
+  color            String?
+  /// Set while the course has a cover photo (course_cover): when it was last changed.
+  coverAt          DateTime?          @map("cover_at") @db.Timestamptz(3)
   /// Bumped on every change to the course or its topics, assessments and timetable, so
   /// enrolled students' plans know to rebuild.
   contentUpdatedAt DateTime           @default(now()) @map("content_updated_at") @db.Timestamptz(3)
@@ -498,6 +511,8 @@ model Course {
   sessions         CourseSession[]
   enrollments      Enrollment[]
   documents        Document[]
+  cover            CourseCover?
+  studyFiles       StudyFile[]
 
   @@unique([id, universityId])
   @@unique([universityId, code, term])
@@ -784,4 +799,66 @@ model UserTotp {
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_totp")
+}
+
+/// A course's cover photo, shown on its card instead of a colour. Everyone on the course sees it; its staff set it.
+model CourseCover {
+  courseId     String     @id @map("course_id") @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  mime         String
+  bytes        Bytes
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  course       Course     @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+
+  @@unique([courseId, universityId])
+  @@map("course_cover")
+}
+
+/// A person's own photo or voice recording, on a course or a note. Nobody else sees it, course staff included.
+/// Kind upload: a file on its way to becoming course material, removed once it has.
+model StudyFile {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  universityId String          @map("university_id") @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  courseId     String?         @map("course_id") @db.Uuid
+  noteId       String?         @map("note_id") @db.Uuid
+  /// photo, audio or upload.
+  kind         String
+  title        String
+  filename     String
+  mime         String
+  size         Int
+  /// How many pieces the bytes are kept in (study_file_part).
+  parts        Int
+  durationSec  Int?            @map("duration_sec")
+  /// uploading until every part has arrived and been checked, then ready.
+  status       String          @default("uploading")
+  /// A small preview of a photo, for lists.
+  thumb        Bytes?
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University      @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course       Course?         @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  note         StudyNote?      @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+  pieces       StudyFilePart[]
+
+  @@unique([id, userId])
+  @@index([universityId, userId])
+  @@index([courseId])
+  @@index([noteId])
+  @@map("study_file")
+}
+
+model StudyFilePart {
+  fileId       String     @map("file_id") @db.Uuid
+  n            Int
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  bytes        Bytes
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  file         StudyFile  @relation(fields: [fileId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@id([fileId, n])
+  @@map("study_file_part")
 }

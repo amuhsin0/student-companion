@@ -8,8 +8,9 @@ const LIBRARY_TABLES = ['study_note', 'flashcard', 'quiz', 'quiz_question', 'qui
 const COURSE_TABLES = ['course', 'course_topic', 'course_assessment', 'course_session', 'enrollment', 'course_topic_progress'];
 const NOTIFICATION_TABLES = ['notification', 'notification_preference'];
 const DOCUMENT_TABLES = ['document', 'document_file', 'document_chunk'];
+const FILE_TABLES = ['study_file', 'study_file_part'];
 const TUTOR_TABLES = ['tutor_thread', 'tutor_message', 'ai_usage'];
-const TENANT_TABLES = ['department', 'membership', 'audit_event', ...PLANNER_TABLES, ...LIBRARY_TABLES, ...COURSE_TABLES, ...NOTIFICATION_TABLES, ...DOCUMENT_TABLES, ...TUTOR_TABLES];
+const TENANT_TABLES = ['department', 'membership', 'audit_event', ...PLANNER_TABLES, ...LIBRARY_TABLES, ...COURSE_TABLES, ...NOTIFICATION_TABLES, ...DOCUMENT_TABLES, ...FILE_TABLES, 'course_cover', ...TUTOR_TABLES];
 
 let api: pg.Client;
 let su: pg.Client;
@@ -104,7 +105,7 @@ describe('database isolation between universities', () => {
     expect(upd.rowCount).toBe(0);
   });
 
-  it.each(LIBRARY_TABLES)("%s: a student's library is hidden from everyone else in the same university", async (table) => {
+  it.each([...LIBRARY_TABLES, ...FILE_TABLES])("%s: a student's library is hidden from everyone else in the same university", async (table) => {
     const studentA: As = { user: SEED.studentA, uni: SEED.uniA };
     const seen = await as(studentA, `SELECT count(*)::int AS n FROM ${table} WHERE user_id <> $1`, [SEED.studentA]);
     expect(seen.rows[0].n).toBe(0);
@@ -152,6 +153,20 @@ describe('database isolation between universities', () => {
     await expect(
       as(studentA, `INSERT INTO quiz_question (id, university_id, user_id, quiz_id, prompt, choices, answer_index, updated_at) VALUES (gen_random_uuid(), $1, $2, $3, 'x', ARRAY['a','b'], 0, now())`, [SEED.uniA, SEED.studentA, SEED.quizA]),
     ).rejects.toThrow(/foreign key/);
+  });
+
+  it("cannot put a photo on another student's note, or a part in another student's file", async () => {
+    const studentA: As = { user: SEED.studentA, uni: SEED.uniA };
+    const file = `INSERT INTO study_file (id, university_id, user_id, note_id, kind, title, filename, mime, size, parts, updated_at) VALUES (gen_random_uuid(), $1, $2, $3, 'photo', 'x', 'x', 'x', 1, 1, now())`;
+    await expect(as(studentA, file, [SEED.uniA, SEED.studentA, SEED.noteA])).rejects.toThrow(/foreign key/);
+    await expect(as(studentA, `INSERT INTO study_file_part (file_id, n, university_id, user_id, bytes) VALUES ($1, 1, $2, $3, 'x')`, [SEED.fileA, SEED.uniA, SEED.studentA])).rejects.toThrow(/foreign key/);
+  });
+
+  it('only a course’s staff can change its cover', async () => {
+    const studentA: As = { user: SEED.studentA, uni: SEED.uniA };
+    expect((await as(studentA, `UPDATE course_cover SET mime = 'x' WHERE course_id = $1`, [SEED.officialA])).rowCount).toBe(0);
+    expect((await as(studentA, `SELECT 1 FROM course_cover`)).rowCount).toBe(0); // Not enrolled on it.
+    expect((await as(adminA, `UPDATE course_cover SET mime = mime WHERE course_id = $1`, [SEED.officialA])).rowCount).toBe(1);
   });
 
   it("cannot hang a topic off another student's course", async () => {

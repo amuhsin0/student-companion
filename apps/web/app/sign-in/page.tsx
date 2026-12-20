@@ -1,9 +1,10 @@
-import { BookOpen, CalendarCheck, Check, CheckCircle2, Flame, Sparkles, Trophy } from 'lucide-react';
+import { BookOpen, CalendarCheck, Check, CheckCircle2, Flame, Mic, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Suspense } from 'react';
 import { LanguageMenu } from '@/components/language-switcher';
 import { MIN_AGE } from '@/components/legal-page';
+import { RecordingGlimpse } from '@/components/recording-glimpse';
 import { rich } from '@/lib/i18n/rich';
 import { getI18n, titleFor } from '@/lib/i18n/server';
 import { RotatingWord } from './rotating-word';
@@ -11,7 +12,7 @@ import { SignInForm } from './sign-in-form';
 
 export const generateMetadata = () => titleFor((t) => t.meta.welcome);
 
-const PROMISE_ICONS = [CalendarCheck, Sparkles, BookOpen];
+const PROMISE_ICONS = [CalendarCheck, Mic, BookOpen];
 
 /** Little lights that drift up through the panel: left %, delay, duration, size. */
 const SPARKS: [number, number, number, number][] = [
@@ -119,10 +120,8 @@ export default async function SignIn() {
           <div className="welcome-bob absolute -bottom-5 start-60 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '6s', '--d': '-3s', '--tilt': '-3deg' })}>
             <Trophy size={14} className="text-[#eab308]" /> {p.quiz}
           </div>
-          <div className="welcome-bob absolute -end-2 top-6 hidden max-w-[13rem] rounded-2xl rounded-es-sm bg-white/95 px-3 py-2 text-xs text-navy shadow-lg xl:block" style={v({ '--t': '6.5s', '--d': '-2s' })}>
-            <p className="flex items-center gap-1 font-semibold text-[#7c3aed]"><Sparkles size={12} /> {p.tutor}</p>
-            <p className="mt-0.5">{s.demoHint}</p>
-            <p className="welcome-typing mt-1 flex gap-1"><span className="size-1.5 rounded-full bg-[#7c3aed]" /><span className="size-1.5 rounded-full bg-[#7c3aed]" /><span className="size-1.5 rounded-full bg-[#7c3aed]" /></p>
+          <div className="welcome-bob absolute -end-2 top-6 hidden w-48 rounded-2xl rounded-es-sm bg-white/95 px-3 py-2 text-xs text-navy shadow-lg xl:block" style={v({ '--t': '6.5s', '--d': '-2s' })}>
+            <RecordingGlimpse title={p.recording} of={p.recordingOf} />
           </div>
         </div>
       </section>

@@ -1,10 +1,11 @@
 import {
-  ArrowRight, Bell, BookOpen, CalendarCheck, Check, CheckCircle2, Download, Flame, GraduationCap, Layers, LineChart,
+  ArrowRight, Bell, CalendarCheck, Check, CheckCircle2, Download, Flame, GraduationCap, Layers, LineChart, Mic,
   ShieldCheck, Sparkles, Trophy,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { MIN_AGE, SiteFooter, SiteHeader } from '@/components/legal-page';
+import { RecordingGlimpse } from '@/components/recording-glimpse';
 import { RevealObserver } from '@/components/reveal';
 import { Star } from '@/components/ui';
 import type { Messages } from '@/lib/i18n/messages/en';
@@ -16,11 +17,11 @@ const v = (vars: Record<string, string>) => vars as CSSProperties;
 
 const FEATURE_LOOKS = [
   { icon: CalendarCheck, tone: 'tone-blue' },
-  { icon: Sparkles, tone: 'tone-violet' },
+  { icon: Mic, tone: 'tone-violet' },
   { icon: Layers, tone: 'tone-emerald' },
   { icon: LineChart, tone: 'tone-amber' },
 ];
-const PILLAR_ICONS = [BookOpen, Bell, Download, ShieldCheck];
+const PILLAR_ICONS = [Mic, Bell, Download, ShieldCheck];
 
 /** Little lights that drift up through the hero: left %, delay, duration, size. */
 const SPARKS: [number, number, number, number][] = [
@@ -173,7 +174,7 @@ export default async function Home() {
   );
 }
 
-/** A glimpse of the app working: today's plan ticking itself off, the tutor answering, a flashcard turning over. */
+/** A glimpse of the app working: today's plan ticking itself off, a lecture recording playing, a flashcard turning over. */
 function HeroPreview({ p }: { p: Messages['landing']['preview'] }) {
   return (
     <div aria-hidden className="welcome-slide relative mx-auto w-full max-w-md lg:max-w-none" style={v({ '--d': '420ms' })}>
@@ -183,32 +184,32 @@ function HeroPreview({ p }: { p: Messages['landing']['preview'] }) {
             <span className="grid size-8 place-items-center rounded-lg bg-white/15"><CalendarCheck size={16} /></span>
             <div>
               <p className="text-sm font-semibold">{p.today}</p>
-              <p className="text-[11px] text-white/60">{p.planned}</p>
+              <p className="text-2xs text-white/60">{p.planned}</p>
             </div>
           </div>
-          <span className="whitespace-nowrap rounded-full bg-[#86efac]/20 px-2.5 py-1 text-[11px] font-semibold text-[#bbf7d0]">{p.done}</span>
+          <span className="whitespace-nowrap rounded-full bg-[#86efac]/20 px-2.5 py-1 text-2xs font-semibold text-[#bbf7d0]">{p.done}</span>
         </div>
         <ul className="mt-4 space-y-2.5 text-sm">
           <li className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
-            <span className="font-mono text-[11px] text-white/50">09:00</span>
+            <span className="font-mono text-2xs text-white/50">09:00</span>
             <CheckCircle2 size={16} className="shrink-0 text-[#86efac]" />
             <span className="text-white/55 line-through">{p.item1}</span>
           </li>
           <li className="flex items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 ring-1 ring-white/15">
-            <span className="font-mono text-[11px] text-white/50">11:00</span>
+            <span className="font-mono text-2xs text-white/50">11:00</span>
             <span className="welcome-tick relative grid size-4 shrink-0 place-items-center rounded-full border-2">
               <Check size={10} strokeWidth={4} className="welcome-check text-navy" />
             </span>
             <span className="welcome-strike">{p.item2}</span>
-            <span className="ms-auto rounded-full bg-[#2563eb] px-2 py-0.5 text-[10px] font-bold">{p.now}</span>
+            <span className="ms-auto rounded-full bg-[#2563eb] px-2 py-0.5 text-3xs font-bold">{p.now}</span>
           </li>
           <li className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
-            <span className="font-mono text-[11px] text-white/50">14:00</span>
+            <span className="font-mono text-2xs text-white/50">14:00</span>
             <GraduationCap size={16} className="shrink-0 text-white/70" />
             <span>{p.item3}</span>
           </li>
           <li className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
-            <span className="font-mono text-[11px] text-white/50">17:30</span>
+            <span className="font-mono text-2xs text-white/50">17:30</span>
             <span className="size-4 shrink-0 rounded-full border-2 border-white/50" />
             <span>{p.item4}</span>
           </li>
@@ -218,22 +219,20 @@ function HeroPreview({ p }: { p: Messages['landing']['preview'] }) {
         </div>
       </div>
 
-      {/* The tutor answering, with where the answer came from */}
+      {/* A lecture recording, kept with its course */}
       <div className="welcome-bob absolute -bottom-28 -start-2 w-60 rounded-2xl rounded-ss-md bg-white p-3.5 text-xs text-navy shadow-2xl sm:-start-10" style={v({ '--t': '6.5s', '--d': '-2s' })}>
-        <p className="flex items-center gap-1.5 font-semibold text-[#7c3aed]"><Sparkles size={13} /> {p.tutor}</p>
-        <p className="mt-1 leading-relaxed text-[#334155]">{p.tutorText}</p>
-        <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-[#ede9fe] px-1.5 py-0.5 text-[10px] font-semibold text-[#6d28d9]"><BookOpen size={10} /> {p.source}</p>
+        <RecordingGlimpse title={p.recording} of={p.recordingOf} />
       </div>
 
       {/* A flashcard turning over by itself */}
       <div className="flip flip-loop absolute -end-2 -top-12 w-44 sm:-end-8">
         <div className="flip-inner">
           <div className="rounded-2xl bg-gradient-to-br from-[#f59e0b] to-[#fbbf24] p-3.5 text-navy shadow-2xl">
-            <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide opacity-70"><Layers size={11} /> {p.flashcard}</p>
+            <p className="flex items-center gap-1 text-3xs font-bold uppercase tracking-wide opacity-70"><Layers size={11} /> {p.flashcard}</p>
             <p className="mt-1.5 text-xs font-semibold leading-snug">{p.question}</p>
           </div>
           <div className="flip-back rounded-2xl bg-white p-3.5 text-navy shadow-2xl">
-            <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#16a34a]"><Check size={11} /> {p.answer}</p>
+            <p className="flex items-center gap-1 text-3xs font-bold uppercase tracking-wide text-[#16a34a]"><Check size={11} /> {p.answer}</p>
             <p className="mt-1.5 text-xs font-semibold leading-snug">{p.answerText}</p>
           </div>
         </div>

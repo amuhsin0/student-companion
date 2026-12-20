@@ -261,11 +261,11 @@ function Day(props: {
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-5 pb-2 pt-5">
         <span className={`grid min-w-14 shrink-0 place-items-center rounded-2xl px-1.5 py-2 text-center ${isToday ? 'tone-navy tone-shadow text-white' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
-          <span className="whitespace-nowrap px-0.5 text-[10px] font-semibold uppercase opacity-80">{day(date, { weekday: 'short' })}</span>
+          <span className="whitespace-nowrap px-0.5 text-3xs font-semibold uppercase opacity-80">{day(date, { weekday: 'short' })}</span>
           <span className="text-xl font-extrabold leading-none">{Number(date.slice(8, 10))}</span>
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold text-ink">
+          <h2 className="text-md font-bold text-ink">
             {isToday ? fill(p.todayAnd, { date: day(date, { weekday: 'long', day: 'numeric', month: 'long' }) }) : day(date, { weekday: 'long', day: 'numeric', month: 'long' })}
           </h2>
           <p className="text-xs text-muted">{parts([fill(p.planned, { time: dur(total) }), total ? fill(p.percentDone, { n: pct }) : ''])}</p>
@@ -289,7 +289,7 @@ function Day(props: {
                 <span aria-hidden className="w-1 self-stretch rounded-full bg-[#94a3b8]" />
                 <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-surface ring-1 ring-line"><CalendarClock size={14} aria-hidden /></span>
                 <span className="min-w-0">
-                  <span className="block font-mono text-[11px] sm:hidden">{r.b.start}–{r.b.end}</span>
+                  <span className="block font-mono text-2xs sm:hidden">{r.b.start}–{r.b.end}</span>
                   <span className="font-medium text-ink"><bdi>{r.b.title}</bdi></span>
                 </span>
                 <span className="chip ms-auto bg-surface text-muted ring-1 ring-line">{t.dashboard.class}</span>
@@ -339,7 +339,7 @@ function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, o
           }}
         />
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-[11px] text-muted sm:hidden">{it.start}–{end}</p>
+          <p className="font-mono text-2xs text-muted sm:hidden">{it.start}–{end}</p>
           <p className={`text-sm font-semibold text-ink ${it.done ? 'line-through decoration-2' : ''}`}><bdi>{it.title}</bdi></p>
           <p className="mt-0.5 text-xs text-muted">
             {parts([courseName(it.courseId), it.why])}
@@ -456,14 +456,14 @@ function Week({ days, plan, fixed, onPick, onMove }: {
                 <span className="block text-xs text-muted">{mins ? dur(mins) : plan.settings.daysOff.includes(weekday(d)) ? p.dayOffShort : '—'}</span>
               </button>
               <ul className="space-y-1">
-                {blocks.map((b) => <li key={b.id} className="line-clamp-2 rounded-lg bg-bg-subtle px-2 py-1 text-[11px] leading-snug text-muted ring-1 ring-line">{b.start ?? p.allDayShort} {b.title}</li>)}
+                {blocks.map((b) => <li key={b.id} className="line-clamp-2 rounded-lg bg-bg-subtle px-2 py-1 text-2xs leading-snug text-muted ring-1 ring-line">{b.start ?? p.allDayShort} {b.title}</li>)}
                 {items.map((x) => (
                   <li
                     key={x.id}
                     draggable={!x.done}
                     onDragStart={(e) => { e.dataTransfer.setData('text/plain', x.id); e.dataTransfer.effectAllowed = 'move'; }}
                     title={x.title}
-                    className={`flex items-start gap-1 rounded-lg px-2 py-1 text-[11px] leading-snug transition-transform ${x.done ? 'text-muted line-through' : `cursor-grab hover:-translate-y-px active:cursor-grabbing ${x.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(x.kind)}`}`}
+                    className={`flex items-start gap-1 rounded-lg px-2 py-1 text-2xs leading-snug transition-transform ${x.done ? 'text-muted line-through' : `cursor-grab hover:-translate-y-px active:cursor-grabbing ${x.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(x.kind)}`}`}
                   >
                     {!x.done && <GripVertical size={10} className="mt-0.5 shrink-0 opacity-50" aria-hidden />}
                     {x.locked && <Lock size={9} className="mt-0.5 shrink-0" aria-label={p.locked} />}

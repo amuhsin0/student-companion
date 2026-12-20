@@ -1,0 +1,155 @@
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
+import type { Tx } from '@sc/db';
+import { FILE_MAX_BYTES, FILE_PART_BYTES, partsOf, type FileBegin, type FileKind, type FilePatch, type FileQuery } from '@sc/schemas';
+import { DbService } from '../common/db.service.js';
+import { ctx } from '../common/request-context.js';
+import { restoredId } from '../common/restored-id.js';
+import { CONFIG, type Config } from '../config.js';
+import { editableCourse, visibleCourse } from '../courses/courses.service.js';
+import { sniff } from './sniff.js';
+
+const who = () => ({ userId: ctx().userId!, universityId: ctx().universityId! });
+const notFound = () => new NotFoundException('File not found');
+const MB = 1024 * 1024;
+
+/** An upload nobody finished is cleared away after this long. */
+const ABANDONED_MS = 24 * 3600_000;
+
+const TOO_BIG: Record<FileKind, string> = { audio: 'Recordings can be up to 60 MB', photo: 'Photos can be up to 15 MB', upload: 'Files can be up to 15 MB' };
+
+type FileRow = { id: string; kind: string; courseId: string | null; noteId: string | null; title: string; filename: string; mime: string; size: number; parts: number; durationSec: number | null; thumb: Uint8Array | null; createdAt: Date };
+const dto = (f: FileRow) => ({
+  id: f.id, kind: f.kind, courseId: f.courseId, noteId: f.noteId, title: f.title, filename: f.filename, mime: f.mime, size: f.size, parts: f.parts, durationSec: f.durationSec,
+  thumb: f.thumb ? `data:${sniff(f.thumb)?.mime ?? 'image/webp'};base64,${Buffer.from(f.thumb).toString('base64')}` : null, createdAt: f.createdAt,
+});
+
+/**
+ * A person's own photos and voice recordings on their courses and notes. Row-level security keeps each file to the person who
+ * added it. The bytes are kept in the database in parts, because the host limits each request to about 4.5 MB.
+ */
+@Injectable()
+export class FilesService {
+  constructor(
+    private readonly db: DbService,
+    @Inject(CONFIG) private readonly config: Config,
+  ) {}
+
+  list(q: FileQuery) {
+    return this.db.tx(async (tx) => {
+      const files = await tx.studyFile.findMany({
+        where: { status: 'ready', kind: { in: ['photo', 'audio'] }, ...(q.courseId ? { courseId: q.courseId } : { noteId: q.noteId! }) },
+        orderBy: { createdAt: 'desc' },
+      });
+      return { files: files.map(dto), storage: await this.storage(tx) };
+    });
+  }
+
+  /** Announces a file: checks there is room for it, and says how to send it. */
+  begin(body: FileBegin) {
+    const kind: FileKind = body.kind;
+    if (body.size > FILE_MAX_BYTES[kind]) throw new PayloadTooLargeException(TOO_BIG[kind]);
+    const thumb = body.thumb ? Buffer.from(body.thumb, 'base64') : null;
+    if (thumb && sniff(thumb)?.kind !== 'photo') throw new BadRequestException('The preview is not a picture');
+    return this.db.tx(async (tx) => {
+      await tx.studyFile.deleteMany({ where: { OR: [{ status: 'uploading' }, { kind: 'upload' }], createdAt: { lt: new Date(Date.now() - ABANDONED_MS) } } });
+      if (body.courseId) await (kind === 'upload' ? editableCourse(tx, body.courseId) : visibleCourse(tx, body.courseId));
+      if (body.noteId && !(await tx.studyNote.findFirst({ where: { id: body.noteId }, select: { id: true } }))) throw new NotFoundException('Note not found');
+      let id: string | undefined;
+      if (body.restoreOf) {
+        id = restoredId(who(), body.restoreOf);
+        const there = await tx.studyFile.findFirst({ where: { id }, select: { status: true } });
+        if (there?.status === 'ready') throw new ConflictException('That file is already here');
+        if (there) await tx.studyFile.delete({ where: { id } });
+      }
+      await this.checkRoom(tx, body.size);
+      const f = await tx.studyFile.create({
+        data: {
+          ...(id ? { id } : {}), ...who(), kind, title: body.title, filename: body.filename.replace(/[\\/]/g, '_'), mime: 'application/octet-stream', size: body.size, parts: partsOf(body.size),
+          courseId: body.courseId ?? null, noteId: body.noteId ?? null, durationSec: body.durationSec ?? null, thumb: thumb && kind === 'photo' ? new Uint8Array(thumb) : null,
+        },
+      });
+      return { id: f.id, parts: f.parts, partBytes: FILE_PART_BYTES };
+    });
+  }
+
+  /** One part, in any order. Sending a part again replaces it, so a broken connection can be tried again. */
+  putPart(id: string, n: number, bytes: Buffer | undefined) {
+    if (!bytes?.length) throw new BadRequestException('Choose a file to upload');
+    return this.db.tx(async (tx) => {
+      const f = await tx.studyFile.findFirst({ where: { id, status: 'uploading' } });
+      if (!f) throw notFound();
+      if (n < 0 || n >= f.parts) throw new BadRequestException('There is no such part');
+      const expected = n === f.parts - 1 ? f.size - (f.parts - 1) * FILE_PART_BYTES : FILE_PART_BYTES;
+      if (bytes.length !== expected) throw new BadRequestException('That part is not the right size');
+      await tx.studyFilePart.deleteMany({ where: { fileId: id, n } });
+      await tx.studyFilePart.create({ data: { fileId: id, n, ...who(), bytes: new Uint8Array(bytes) } });
+      return { ok: true };
+    }, 30_000);
+  }
+
+  /** Checks every part arrived and that the file is what it says, then shows it. */
+  complete(id: string) {
+    return this.db.tx(async (tx) => {
+      const f = await tx.studyFile.findFirst({ where: { id, status: 'uploading' } });
+      if (!f) throw notFound();
+      if ((await tx.studyFilePart.count({ where: { fileId: id } })) !== f.parts) throw new BadRequestException('Part of the file is missing. Try again.');
+      const first = await tx.studyFilePart.findFirstOrThrow({ where: { fileId: id, n: 0 } });
+      const type = sniff(first.bytes);
+      if (f.kind !== 'upload' && type?.kind !== f.kind) {
+        throw new UnsupportedMediaTypeException(f.kind === 'photo' ? 'Choose a photo (JPG, PNG, WebP, GIF or HEIC)' : 'Choose a sound recording (M4A, MP3, WAV, OGG or WebM)');
+      }
+      // The saved name ends in what the file really is, so it opens on the device it is saved to.
+      const filename = f.kind === 'upload' ? f.filename : `${f.filename.replace(/\.[A-Za-z0-9]{1,5}$/, '') || f.kind}.${type!.ext}`;
+      return dto(await tx.studyFile.update({ where: { id }, data: { status: 'ready', filename, ...(type ? { mime: type.mime } : {}) } }));
+    });
+  }
+
+  part(id: string, n: number) {
+    return this.db.tx(async (tx) => {
+      const p = await tx.studyFilePart.findFirst({ where: { fileId: id, n, file: { status: 'ready' } } });
+      if (!p) throw notFound();
+      return Buffer.from(p.bytes);
+    });
+  }
+
+  update(id: string, body: FilePatch) {
+    return this.db.tx(async (tx) => {
+      if (!(await tx.studyFile.findFirst({ where: { id }, select: { id: true } }))) throw notFound();
+      return dto(await tx.studyFile.update({ where: { id }, data: { title: body.title } }));
+    });
+  }
+
+  remove(id: string) {
+    return this.db.tx(async (tx) => {
+      if (!(await tx.studyFile.findFirst({ where: { id }, select: { id: true } }))) throw notFound();
+      await tx.studyFile.delete({ where: { id } });
+    });
+  }
+
+  /** A finished upload's bytes, joined. For turning it into course material. */
+  async uploaded(tx: Tx, id: string, courseId: string) {
+    const f = await tx.studyFile.findFirst({ where: { id, courseId, kind: 'upload', status: 'ready' } });
+    if (!f) throw notFound();
+    const parts = await tx.studyFilePart.findMany({ where: { fileId: id }, orderBy: { n: 'asc' } });
+    return { originalname: f.filename, buffer: Buffer.concat(parts.map((p) => p.bytes)), size: f.size };
+  }
+
+  /** How much of their space this person's photos and recordings take up, with the course materials in their personal space. */
+  async storage(tx: Tx) {
+    const files = await tx.studyFile.aggregate({ _sum: { size: true } });
+    const documents = ctx().personal ? await tx.document.aggregate({ _sum: { size: true } }) : null;
+    return { used: (files._sum.size ?? 0) + (documents?._sum.size ?? 0), limit: this.config.STORAGE_PER_PERSON_MB * MB };
+  }
+
+  /** Refuses a file that would go over the person's space, or fill the database everyone shares. */
+  async checkRoom(tx: Tx, size: number) {
+    const { used, limit } = await this.storage(tx);
+    if (used + size > limit) {
+      throw new PayloadTooLargeException({ code: 'storage_full', message: 'Your storage is full. Save some recordings or photos to your device, then delete them here.' });
+    }
+    const [db] = await tx.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`;
+    if (Number(db!.size) + size > this.config.STORAGE_TOTAL_MB * MB) {
+      throw new PayloadTooLargeException({ code: 'storage_full', message: 'The app’s storage is full for now, so new files cannot be added. Everything already here is safe.' });
+    }
+  }
+}

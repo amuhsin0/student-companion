@@ -1,24 +1,27 @@
 'use client';
 
-import { BellOff, Check, Download, GraduationCap, Languages, LogOut, MonitorSmartphone, Settings, Sparkles, SunMoon, User, type LucideIcon } from 'lucide-react';
+import { BellOff, Check, GraduationCap, Languages, LogOut, MonitorSmartphone, Settings, Sparkles, SunMoon, User, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
 import { LanguageCards } from '@/components/language-switcher';
-import { AccentPicker, ThemeToggle } from '@/components/theme-toggle';
+import { AccentPicker, TextSizePicker, ThemeToggle } from '@/components/theme-toggle';
 import { EmptyState, IconTile, LoadingBlock, PageHeader, PanelHead, Skeleton, type Tone } from '@/components/ui';
-import { api, apiResponse } from '@/lib/auth';
+import { api } from '@/lib/auth';
+import { TUTOR_ON } from '@/lib/features';
 import { rich } from '@/lib/i18n/rich';
 import { getMe } from '@/lib/me';
 import { notificationsApi, type NotificationKind, type NotificationPrefs } from '@/lib/notifications';
 import { AiBudgetCard } from './ai-budget';
+import { BackupCard } from './backup';
 import { DeleteAccount, ResetTwoStep } from './danger';
 import { EmailCard } from './email';
 import { PushCard } from './push';
+import { Studies } from './studies';
 import { TwoStep } from './two-step';
 
 interface Me {
-  user: { id: string; email: string; displayName: string | null; emailDigest: boolean; isPlatformOwner: boolean; createdAt: string };
+  user: { id: string; email: string; displayName: string | null; school: string | null; emailDigest: boolean; isPlatformOwner: boolean; createdAt: string };
   signIn: { google: boolean; dev: boolean };
   /** Whether this server can send the daily email at all. */
   emailAvailable?: boolean;
@@ -29,6 +32,7 @@ export default function SettingsPage() {
   const { t } = useI18n();
   const ts = t.settings;
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [restored, setRestored] = useState(0);
   const load = useCallback((fresh = false) => getMe<Me>(fresh).then(setMe).catch(() => setMe(null)), []);
   useEffect(() => { load(); }, [load]);
 
@@ -46,17 +50,20 @@ export default function SettingsPage() {
       {me && <Hero me={me} />}
       {me && (
         <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
-          <Profile me={me} onSaved={() => load(true)} />
-          <Language />
+          <div className="grid content-start gap-6 [&>*]:min-w-0">
+            <Language />
+            <Studies school={me.user.school} space={me.memberships.find((m) => m.university.kind === 'personal')?.university.id ?? null} version={restored} onSaved={() => load(true)} />
+          </div>
           <Appearance />
+          <Profile me={me} onSaved={() => load(true)} />
           <SignIn me={me} />
           <TwoStep isAdmin={me.memberships.some((m) => m.university.kind === 'university' && m.role.endsWith('ADMIN'))} />
-          <Spaces me={me} />
+          {me.memberships.some((m) => m.university.kind === 'university') && <Spaces me={me} />}
           {me.memberships[0] && <Notifications uni={me.memberships[0].university.id} isAdmin={me.memberships[0].university.kind === 'university' && me.memberships[0].role === 'UNIVERSITY_ADMIN'} />}
           <PushCard />
           {me.emailAvailable && <EmailCard email={me.user.email} on={me.user.emailDigest} />}
-          {me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
-          <Data me={me} />
+          {TUTOR_ON && me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
+          {me.memberships[0] && <BackupCard uni={me.memberships[0].university.id} email={me.user.email} onRestored={() => { setRestored((n) => n + 1); void load(true); }} />}
           {me.user.isPlatformOwner && <ResetTwoStep />}
           <DeleteAccount email={me.user.email} hasPersonalSpace={me.memberships.some((m) => m.university.kind === 'personal')} />
         </div>
@@ -74,7 +81,7 @@ export default function SettingsPage() {
 function Hero({ me }: { me: Me }) {
   const { t, fill, date, list } = useI18n();
   const ts = t.settings;
-  const spaces = me.memberships.map((m) => m.university.name);
+  const places = [...(me.user.school ? [me.user.school] : []), ...me.memberships.filter((m) => m.university.kind === 'university').map((m) => m.university.name)];
   return (
     <section className="brand-panel brand-card relative mb-6 flex flex-wrap items-center gap-5 overflow-hidden rounded-[28px] p-6 sm:p-7">
       <span aria-hidden className="pointer-events-none absolute -end-10 -top-16 size-56 rounded-full bg-white/10 blur-2xl" />
@@ -86,7 +93,7 @@ function Hero({ me }: { me: Me }) {
         <p className="truncate text-sm text-white/80"><bdi>{me.user.email}</bdi></p>
         <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-white">
           <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25">{fill(ts.memberSince, { date: date(me.user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
-          {spaces.length > 0 && <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25"><bdi>{list(spaces)}</bdi></span>}
+          {places.length > 0 && <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25"><bdi>{list([...new Set(places)])}</bdi></span>}
         </p>
       </div>
     </section>
@@ -165,6 +172,9 @@ function Appearance() {
   return (
     <Card icon={SunMoon} tone="amber" title={t.theme.label} hint={t.settings.appearanceHint}>
       <ThemeToggle wide />
+      <h3 className="mt-5 text-sm font-semibold text-ink">{t.theme.textSize}</h3>
+      <p className="mb-2.5 mt-0.5 text-xs text-muted">{t.theme.textSizeHint}</p>
+      <TextSizePicker />
       <h3 className="mt-5 text-sm font-semibold text-ink">{t.theme.accent}</h3>
       <p className="mb-2.5 mt-0.5 text-xs text-muted">{t.theme.accentHint}</p>
       <AccentPicker />
@@ -255,7 +265,7 @@ function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
         <div role="status" className="space-y-2"><span className="sr-only">{t.common.loading}</span><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>
       ) : (
         <ul className="divide-y divide-line">
-          {prefs.kinds.filter((k) => k !== 'ai_budget' || isAdmin).map((k) => {
+          {prefs.kinds.filter((k) => k !== 'ai_budget' || (TUTOR_ON && isAdmin)).map((k) => {
             const on = !prefs.muted.includes(k);
             return (
               <li key={k} className="flex items-center gap-3 py-2.5">
@@ -271,40 +281,6 @@ function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
           })}
         </ul>
       )}
-    </Card>
-  );
-}
-
-function Data({ me }: { me: Me }) {
-  const { t, fill, err } = useI18n();
-  const ts = t.settings;
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const download = async (uni: string, name: string) => {
-    setBusy(uni);
-    setError(null);
-    try {
-      const r = await apiResponse('/me/export', { universityId: uni });
-      const url = URL.createObjectURL(await r.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `my-study-data-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.json` });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      setError(err(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-  return (
-    <Card icon={Download} tone="slate" title={ts.yourData} hint={ts.dataHint}>
-      <div className="flex flex-wrap gap-2">
-        {me.memberships.map((m) => (
-          <button key={m.university.id} disabled={!!busy} onClick={() => download(m.university.id, m.university.name)} className="btn-ghost">
-            <Download size={15} aria-hidden />{busy === m.university.id ? ts.preparing : me.memberships.length > 1 ? fill(ts.downloadFrom, { name: m.university.kind === 'personal' ? ts.personalName : m.university.name }) : ts.downloadMine}
-          </button>
-        ))}
-      </div>
-      {error && <p className="mt-2 text-xs text-error" role="alert">{error}</p>}
     </Card>
   );
 }

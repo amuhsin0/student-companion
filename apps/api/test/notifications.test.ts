@@ -58,9 +58,9 @@ describe('Notifications API', () => {
 
     const ns = await mine();
     expect(ns).toContainEqual(
-      expect.objectContaining({ kind: 'enrolled', title: 'You are enrolled on EE410 · Antennas', link: `/courses?course=${courseId}`, read: false }),
+      expect.objectContaining({ kind: 'enrolled', title: 'You are enrolled on Antennas', link: `/courses?course=${courseId}`, read: false }),
     );
-    expect(titles((await call(E.lecturerA, 'get', '/notifications')).body, 'enrolled')).toContain('You are enrolled on EE410 · Antennas');
+    expect(titles((await call(E.lecturerA, 'get', '/notifications')).body, 'enrolled')).toContain('You are enrolled on Antennas');
     expect((await student('get', '/notifications/count')).body.unread).toBeGreaterThan(0);
   });
 
@@ -68,7 +68,7 @@ describe('Notifications API', () => {
     const r = await lecturer('post', `/courses/${courseId}/announcements`, { title: 'Lab moved', body: 'This week’s lab is in room B12.' });
     expect(r.status).toBe(201);
     expect(r.body).toEqual({ sent: 1 });
-    expect(await mine()).toContainEqual(expect.objectContaining({ kind: 'announcement', title: 'EE410: Lab moved', body: 'This week’s lab is in room B12.' }));
+    expect(await mine()).toContainEqual(expect.objectContaining({ kind: 'announcement', title: 'Antennas: Lab moved', body: 'This week’s lab is in room B12.' }));
     // Students cannot announce, and nobody can announce on a course they have no role on.
     expect((await student('post', `/courses/${courseId}/announcements`, { title: 'x', body: 'y' })).status).toBe(403);
     expect((await call(E.studentA2, 'post', `/courses/${courseId}/announcements`, { title: 'x', body: 'y' })).status).toBe(404);
@@ -83,15 +83,15 @@ describe('Notifications API', () => {
     expect(a.status).toBe(201);
     quizId = a.body.id;
     let ns = await mine();
-    expect(titles(ns, 'course_change')).toContain('New quiz in EE410: Quiz 1');
+    expect(titles(ns, 'course_change')).toContain('New quiz in Antennas: Quiz 1');
     // Two days out: the "in 2 days" reminder, written once however often the list is read.
-    expect(titles(ns, 'deadline')).toEqual(['EE410 Quiz 1 is in 2 days']);
+    expect(titles(ns, 'deadline')).toEqual(['Antennas Quiz 1 is in 2 days']);
     expect(titles(await mine(), 'deadline')).toHaveLength(1);
 
     await lecturer('patch', `/courses/${courseId}/assessments/${quizId}`, { date: '2026-12-10' });
     ns = await mine();
-    expect(ns).toContainEqual(expect.objectContaining({ kind: 'course_change', title: 'EE410 Quiz 1 has moved', body: 'Now Thu 10 Dec at 09:00 (was Fri 11 Dec at 09:00)' }));
-    expect(titles(ns, 'deadline')).toEqual(['EE410 Quiz 1 is tomorrow', 'EE410 Quiz 1 is in 2 days']);
+    expect(ns).toContainEqual(expect.objectContaining({ kind: 'course_change', title: 'Antennas Quiz 1 has moved', body: 'Now Thu 10 Dec at 09:00 (was Fri 11 Dec at 09:00)' }));
+    expect(titles(ns, 'deadline')).toEqual(['Antennas Quiz 1 is tomorrow', 'Antennas Quiz 1 is in 2 days']);
     // A change that does not move it sends nothing.
     const before = ns.length;
     await lecturer('patch', `/courses/${courseId}/assessments/${quizId}`, { weightPercent: 10 });
@@ -157,7 +157,7 @@ describe('Notifications API', () => {
     await student('put', '/notifications/preferences', { muted: [] });
     ns = await mine();
     // Announcements from staff were kept and show again; the muted reminder was never written, so it is written now.
-    expect(titles(ns, 'announcement')).toContain('EE410: Muted');
+    expect(titles(ns, 'announcement')).toContain('Antennas: Muted');
     expect(titles(ns, 'deadline')).toContain('Muted deadline is tomorrow');
   });
 
@@ -166,8 +166,8 @@ describe('Notifications API', () => {
     try {
       await lecturer('post', `/courses/${courseId}/assessments`, { title: 'Quiz 2', type: 'quiz', date: '2026-12-10', time: '11:00' });
       const ns = await mine();
-      expect(ns).toContainEqual(expect.objectContaining({ kind: 'course_change', title: 'زیادکرا بۆ EE410: Quiz 2 (کویز)', body: 'پێنجشەممە 10 کانوونی یەکەم کاتژمێر 11:00' }));
-      expect(titles(ns, 'deadline')).toContain('EE410 Quiz 2: سبەینێ');
+      expect(ns).toContainEqual(expect.objectContaining({ kind: 'course_change', title: 'زیادکرا بۆ Antennas: Quiz 2 (کویز)', body: 'پێنجشەممە 10 کانوونی یەکەم کاتژمێر 11:00' }));
+      expect(titles(ns, 'deadline')).toContain('Antennas Quiz 2: سبەینێ');
     } finally {
       expect((await student('patch', '/me', { locale: 'en' })).status).toBe(200);
     }

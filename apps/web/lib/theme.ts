@@ -10,6 +10,10 @@ const THEME_EVENT = 'zanora-theme-change';
 export const ACCENTS = ['sapphire', 'aquamarine', 'rubellite', 'onyx'] as const;
 export type Accent = (typeof ACCENTS)[number];
 const ACCENT_KEY = 'zanora-accent';
+/** How big the app's words are: globals.css scales every text size by the one chosen. Normal is the default. */
+export const TEXT_SIZES = ['small', 'normal', 'large', 'xlarge'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+const SIZE_KEY = 'zanora-text';
 /** Whether the sidebar is folded down to its icons (computers only). */
 const NAV_KEY = 'zanora-nav';
 
@@ -18,11 +22,11 @@ const BAR: Record<Accent, string> = { sapphire: '#2f5bea', aquamarine: '#0f766e'
 const DARK_BAR = '#060914';
 
 /**
- * Runs in the page's <head> before anything is drawn, so the right theme, colour and sidebar width show from the first frame
+ * Runs in the page's <head> before anything is drawn, so the right theme, colour, text size and sidebar width show from the first frame
  * (no white flash in dark mode, no jump of the sidebar). It also marks that scripts run, which lets the public pages animate
  * sections in as they scroll into view.
  */
-export const THEME_SCRIPT = `(function(){var e=document.documentElement;e.classList.add('js');try{var t=localStorage.getItem('${KEY}');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);e.dataset.theme=d?'dark':'light';var a=localStorage.getItem('${ACCENT_KEY}');if(${JSON.stringify(ACCENTS)}.indexOf(a)>0)e.dataset.accent=a;if(localStorage.getItem('${NAV_KEY}')==='mini')e.dataset.nav='mini'}catch(_){}})()`;
+export const THEME_SCRIPT = `(function(){var e=document.documentElement;e.classList.add('js');try{var t=localStorage.getItem('${KEY}');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);e.dataset.theme=d?'dark':'light';var a=localStorage.getItem('${ACCENT_KEY}');if(${JSON.stringify(ACCENTS)}.indexOf(a)>0)e.dataset.accent=a;var s=localStorage.getItem('${SIZE_KEY}');if(s!=='normal'&&${JSON.stringify(TEXT_SIZES)}.indexOf(s)>=0)e.dataset.size=s;if(localStorage.getItem('${NAV_KEY}')==='mini')e.dataset.nav='mini'}catch(_){}})()`;
 
 function storedAccent(): Accent {
   try {
@@ -103,6 +107,24 @@ export function useAccent() {
     paintBar();
   };
   return { accent, set };
+}
+
+/** The text size this device uses, and a way to change it. Saved on this device. */
+export function useTextSize() {
+  const [size, setSize] = useState<TextSize>('normal');
+  useEffect(() => setSize((document.documentElement.dataset.size as TextSize | undefined) ?? 'normal'), []);
+  const set = (next: TextSize) => {
+    try {
+      if (next === 'normal') localStorage.removeItem(SIZE_KEY);
+      else localStorage.setItem(SIZE_KEY, next);
+    } catch {
+      // Storage refused: the size still changes for this visit.
+    }
+    if (next === 'normal') delete document.documentElement.dataset.size;
+    else document.documentElement.dataset.size = next;
+    setSize(next);
+  };
+  return { size, set };
 }
 
 /** Whether the sidebar is folded down to its icons, and a way to fold or unfold it. Saved on this device. */

@@ -141,7 +141,7 @@ function Report({ uni }: { uni: string }) {
                   return (
                     <li key={q.id} className="list-row">
                       <ProgressRing value={q.percent / 100} size={44} stroke={5} track="var(--bg-subtle)" from={from} to={to} label={`${q.percent}%`}>
-                        <span className="text-[10px] font-bold text-ink">{q.percent}%</span>
+                        <span className="text-3xs font-bold text-ink">{q.percent}%</span>
                       </ProgressRing>
                       <div className="min-w-0 flex-1">
                         <p dir="auto" className="truncate text-sm font-semibold text-ink">{q.title}</p>
@@ -231,7 +231,7 @@ function WeeklyChart({ p }: { p: Progress }) {
                   onMouseLeave={() => setHover(null)}
                 >
                   {i === last && w.minutes > 0 && (
-                    <span className="fade-in absolute -translate-y-1 whitespace-nowrap text-[11px] font-semibold text-ink" style={{ bottom: `${(w.minutes / top) * 100}%` }}>{dur(w.minutes)}</span>
+                    <span className="fade-in absolute -translate-y-1 whitespace-nowrap text-2xs font-semibold text-ink" style={{ bottom: `${(w.minutes / top) * 100}%` }}>{dur(w.minutes)}</span>
                   )}
                   <div
                     className={`grow-up w-full max-w-10 rounded-t-md bg-gradient-to-t transition-[filter] ${met ? 'from-[#059669] to-[#34d399]' : i === last ? 'from-blue-fill to-fill-2' : 'from-blue-fill/45 to-fill-2/45'} ${hover === i ? 'brightness-110' : ''}`}
@@ -251,24 +251,25 @@ function WeeklyChart({ p }: { p: Progress }) {
         </div>
         <div className="mt-1 flex h-4 gap-1 sm:gap-2" aria-hidden>
           {p.weekly.map((w, i) => (
-            <span key={w.weekStart} className="relative flex-1 text-[10px] text-muted">
+            <span key={w.weekStart} className="relative flex-1 text-3xs text-muted">
               <span className={`absolute whitespace-nowrap ${i === last ? 'end-0 font-semibold text-ink' : 'left-1/2 -translate-x-1/2'} ${i !== last && (last - i) % (every * 2) !== 0 ? 'hidden sm:inline' : ''}`}>
                 {i === last ? pr.thisWeek : (last - i) % every === 0 && last - i >= every ? axis(w.weekStart) : ''}
               </span>
             </span>
           ))}
         </div>
-        <p className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted" aria-hidden>
+        <p className="mt-2 flex flex-wrap gap-3 text-2xs text-muted" aria-hidden>
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-[#34d399]" />{pr.legendMet}</span>
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-blue-fill/60" />{pr.legendBelow}</span>
         </p>
-        <table className="sr-only">
+        {/* In a box of its own: a hidden table still takes the width of its words, which would widen the page. */}
+        <div className="sr-only"><table>
           <caption>{pr.chartTitle}</caption>
           <thead><tr><th>{pr.colWeekOf}</th><th>{pr.colStudied}</th><th>{pr.colQuizzes}</th></tr></thead>
           <tbody>
             {p.weekly.map((w) => <tr key={w.weekStart}><td>{short(w.weekStart)}</td><td>{dur(w.minutes)}</td><td>{w.quizzes}</td></tr>)}
           </tbody>
-        </table>
+        </table></div>
       </div>
     </section>
   );
@@ -295,7 +296,7 @@ function Activity({ p }: { p: Progress }) {
           className="grid grid-flow-col grid-rows-7 gap-[3px] sm:gap-1"
           style={{ gridTemplateColumns: `auto repeat(${p.weeks}, minmax(10px, 1fr))`, maxWidth: p.weeks * 30 + 36 }}
         >
-          {labels.map((d, i) => <span key={`l${i}`} aria-hidden className="self-center pe-1.5 text-[10px] leading-none text-muted">{d}</span>)}
+          {labels.map((d, i) => <span key={`l${i}`} aria-hidden className="self-center pe-1.5 text-3xs leading-none text-muted">{d}</span>)}
           {p.days.map((d, k) => (
             <span
               key={d.date}
@@ -324,11 +325,8 @@ function CourseRow({ c, i }: { c: ProgressCourse; i: number }) {
   ].filter(Boolean);
   return (
     <li className="list-row msg-in block py-3" style={{ animationDelay: `${i * 50}ms` }}>
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2">
-          <span dir="auto" className="truncate text-sm font-semibold text-ink">{c.title}</span>
-          {c.official && <span className="chip shrink-0 bg-blue-pale text-blue">{t.setup.official}</span>}
-        </span>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <bdi className="min-w-0 text-sm font-semibold text-ink">{c.title}</bdi>
         <span className="shrink-0 text-xs font-medium text-muted">{n ? fill(pr.masteredOf, { m, n }) : pr.noTopics}</span>
       </div>
       {n > 0 && (

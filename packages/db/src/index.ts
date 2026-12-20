@@ -48,6 +48,8 @@ export async function withContext<T>(
   client: PrismaClient,
   ctx: DbContext,
   fn: (tx: Tx) => Promise<T>,
+  /** How long it may take, for the few that do a lot at once (Prisma's own limit is 5 seconds). */
+  timeoutMs?: number,
 ): Promise<T> {
   return client.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT
@@ -55,7 +57,7 @@ export async function withContext<T>(
       set_config('app.university_id', ${ctx.universityId ?? ''}, true),
       set_config('app.platform_owner', ${ctx.platformOwner ? 'on' : ''}, true)`;
     return fn(tx);
-  });
+  }, timeoutMs ? { timeout: timeoutMs } : undefined);
 }
 
 /**
