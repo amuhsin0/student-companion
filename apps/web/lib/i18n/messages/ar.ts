@@ -1130,6 +1130,8 @@ export const ar: Messages = {
       'You have already added that department': 'لقد أضفت هذا القسم من قبل.',
       'This is not a ZANORA backup file, or it is damaged.': 'هذا ليس ملف نسخة احتياطية من ZANORA، أو أنه تالف.',
       'The AI Tutor is turned off': 'المعلم الذكي متوقف.',
+      'Opening files is paused until next month, because this month’s download limit is used up. Everything is safe, and the rest of the app works.': 'فتح الملفات متوقف حتى الشهر القادم، لأن حد التنزيل لهذا الشهر انتهى. كل شيء آمن، وبقية التطبيق تعمل.',
+      'This file cannot be opened right now. Try again in a few minutes.': 'لا يمكن فتح هذا الملف الآن. حاول مرة أخرى بعد بضع دقائق.',
     },
   },
 };

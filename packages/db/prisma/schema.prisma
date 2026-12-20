@@ -701,11 +701,14 @@ model Document {
 
 /// The uploaded bytes, kept apart so lists never load them.
 model DocumentFile {
-  documentId   String     @id @map("document_id") @db.Uuid
-  universityId String     @map("university_id") @db.Uuid
-  bytes        Bytes
-  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
-  document     Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId   String        @id @map("document_id") @db.Uuid
+  universityId String        @map("university_id") @db.Uuid
+  /// The file itself, or null when it is in file storage under objectKey. Always one of the two.
+  bytes        Bytes?
+  objectKey    String?       @unique @map("object_key")
+  university   University    @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  document     Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  object       StoredObject? @relation(fields: [objectKey], references: [key], onDelete: Restrict)
 
   @@map("document_file")
 }
@@ -851,14 +854,39 @@ model StudyFile {
 }
 
 model StudyFilePart {
-  fileId       String     @map("file_id") @db.Uuid
+  fileId       String        @map("file_id") @db.Uuid
   n            Int
-  universityId String     @map("university_id") @db.Uuid
-  userId       String     @map("user_id") @db.Uuid
-  bytes        Bytes
-  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
-  file         StudyFile  @relation(fields: [fileId, userId], references: [id, userId], onDelete: Cascade)
+  universityId String        @map("university_id") @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  /// The piece itself, or null when it is in file storage under objectKey. Always one of the two.
+  bytes        Bytes?
+  objectKey    String?       @unique @map("object_key")
+  university   University    @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  file         StudyFile     @relation(fields: [fileId, userId], references: [id, userId], onDelete: Cascade)
+  object       StoredObject? @relation(fields: [objectKey], references: [key], onDelete: Restrict)
 
   @@id([fileId, n])
   @@map("study_file_part")
+}
+
+/// An object in file storage (an S3 bucket). The API's role reaches it only through the app_object_ functions.
+model StoredObject {
+  key          String         @id
+  size         Int
+  /// Set while nothing uses the object: it is deleted after this time.
+  deleteAfter  DateTime?      @map("delete_after") @db.Timestamptz(3)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  filePart     StudyFilePart?
+  documentFile DocumentFile?
+
+  @@index([deleteAfter])
+  @@map("stored_object")
+}
+
+/// How many bytes of files were read back each month. Reached only through app_download_count().
+model DownloadMonth {
+  month DateTime @id @db.Date
+  bytes BigInt
+
+  @@map("download_month")
 }

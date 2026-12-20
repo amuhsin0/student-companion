@@ -1130,6 +1130,8 @@ export const kmr: Messages = {
       'You have already added that department': 'تە ئەو پشک بەری نوکە زێدە کریە.',
       'This is not a ZANORA backup file, or it is damaged.': 'ئەڤە فایلێ کۆپیا یەدەک یا ZANORA نینە، یان تێکچوویە.',
       'The AI Tutor is turned off': 'مامۆستایێ زیرەک ناچالاکە.',
+      'Opening files is paused until next month, because this month’s download limit is used up. Everything is safe, and the rest of the app works.': 'ڤەکرنا فایلان هەتا هەیڤا بهێت یا ڕاوەستیایە، چونکی سنوورێ داگرتنا ڤێ هەیڤێ ب دوماهی هاتیە. هەمی تشت پاراستینە و پشکێن دی یێن ئەپی کار دکەن.',
+      'This file cannot be opened right now. Try again in a few minutes.': 'نوکە ئەڤ فایلە ناهێتە ڤەکرن. پشتی چەند خولەکان دووبارە هەول بدە.',
     },
   },
 };

@@ -27,6 +27,7 @@ import { AiProvider, GeminiProvider } from './ai/ai.provider.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { DocumentsService } from './documents/documents.service.js';
 import { FilesController } from './files/files.controller.js';
+import { FileStore } from './files/file-store.js';
 import { FilesService } from './files/files.service.js';
 import { BackupController } from './backup/backup.controller.js';
 import { BackupService } from './backup/backup.service.js';
@@ -88,6 +89,7 @@ export class AppModule implements NestModule {
         ProgressService,
         NotificationsService,
         DocumentsService,
+        FileStore,
         FilesService,
         BackupService,
         TutorService,

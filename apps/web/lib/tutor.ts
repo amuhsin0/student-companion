@@ -94,4 +94,6 @@ export function tutorApi(universityId: string) {
   };
 }
 
-export const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const MB = 1024 * 1024;
+export const fileSize = (n: number) =>
+  n < MB ? `${Math.max(1, Math.round(n / 1024))} KB` : n < 1024 * MB ? `${(n / MB).toFixed(1)} MB` : `${Number((n / MB / 1024).toFixed(1))} GB`;

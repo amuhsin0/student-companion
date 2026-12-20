@@ -4,12 +4,13 @@ import { Public } from '../auth/decorators.js';
 import { CONFIG, type Config } from '../config.js';
 import { PlannerService } from '../planner/planner.service.js';
 import { EmailService } from '../email/email.service.js';
+import { FileStore } from '../files/file-store.js';
 import { PushService } from '../push/push.service.js';
 
 /**
  * The background work a long-running server does on a timer, for hosts without one (Vercel): rolls plans forward,
- * writes reminders that have come due, pushes new notifications and sends the daily emails that are due. Called every 15 minutes by
- * .github/workflows/tick.yml with CRON_SECRET. Off (404) when CRON_SECRET is not set.
+ * writes reminders that have come due, pushes new notifications, sends the daily emails that are due and tidies file storage. Called
+ * every 15 minutes by a scheduler with CRON_SECRET. Off (404) when CRON_SECRET is not set.
  */
 @Controller('cron')
 export class CronController {
@@ -18,6 +19,7 @@ export class CronController {
     private readonly planner: PlannerService,
     private readonly push: PushService,
     private readonly email: EmailService,
+    private readonly files: FileStore,
   ) {}
 
   @Public()
@@ -32,6 +34,6 @@ export class CronController {
     const planner = await this.planner.sweep();
     const pushed = await this.push.tick();
     const emailed = await this.email.tick();
-    return { ...planner, pushed, emailed };
+    return { ...planner, pushed, emailed, ...(await this.files.tick()) };
   }
 }

@@ -46,10 +46,22 @@ const Env = z
     GOOGLE_ISSUER: z.url().default('https://accounts.google.com'),
     /** The AI Tutor. Off hides it: its routes answer 404 and Gemini is never called. Conversations people had are kept. */
     TUTOR: flag,
-    /** Photos, recordings and (in a personal space) course materials one person can keep, in megabytes. */
-    STORAGE_PER_PERSON_MB: z.coerce.number().int().min(1).default(150),
-    /** New files are refused once the whole database is this big, in megabytes. Neon's free plan stops at 512. */
-    STORAGE_TOTAL_MB: z.coerce.number().int().min(1).default(450),
+    /**
+     * File storage for photos, recordings and course materials: an S3 bucket, such as Neon Object Storage (the names are the
+     * ones its console gives). Without all three, files are kept in the database.
+     */
+    AWS_ENDPOINT_URL_S3: z.preprocess((v) => (typeof v === 'string' && URL.canParse(v.trim()) ? v.trim() : undefined), z.string().optional()),
+    AWS_ACCESS_KEY_ID: z.string().trim().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().trim().optional(),
+    FILES_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/).default('zanora-files'),
+    /** Photos, recordings and (in a personal space) course materials one person can keep, in megabytes. 1024 with file storage, otherwise 150. */
+    STORAGE_PER_PERSON_MB: z.coerce.number().int().min(1).optional(),
+    /** New files are refused once the whole database is this big, in megabytes. Neon's free plan stops at 1024. */
+    STORAGE_TOTAL_MB: z.coerce.number().int().min(1).default(850),
+    /** New files are refused once file storage holds this much, in megabytes. Neon's free plan includes 5 GB. */
+    STORAGE_FILES_TOTAL_MB: z.coerce.number().int().min(1).default(4700),
+    /** Files stop opening once this much was downloaded in a month, in megabytes. Neon's free plan stops the whole database at 5 GB. */
+    STORAGE_DOWNLOADS_MB: z.coerce.number().int().min(1).default(4000),
     /** Google Gemini API key for the AI Tutor. Without it the tutor says it is not set up. Never sent to browsers. */
     GEMINI_API_KEY: z.string().optional(),
     /** The Gemini model for tutoring. Pinned rather than an alias such as gemini-flash-latest, whose newest model can be slow under load. */

@@ -1138,6 +1138,8 @@ export const en = {
       'You have already added that department': 'You have already added that department.',
       'This is not a ZANORA backup file, or it is damaged.': 'This is not a ZANORA backup file, or it is damaged.',
       'The AI Tutor is turned off': 'The AI Tutor is turned off.',
+      'Opening files is paused until next month, because this month’s download limit is used up. Everything is safe, and the rest of the app works.': 'Opening files is paused until next month, because this month’s download limit is used up. Everything is safe, and the rest of the app works.',
+      'This file cannot be opened right now. Try again in a few minutes.': 'This file can’t be opened right now. Try again in a few minutes.',
     } as Record<string, string>,
   },
 };

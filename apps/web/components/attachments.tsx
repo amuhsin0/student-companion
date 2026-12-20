@@ -431,7 +431,7 @@ function Viewer({ photos, id, client, onMove, onClose, onChange, onDelete }: { p
           }}
         >
           {error ? (
-            <p role="alert" className="text-sm">{error}</p>
+            <p role="alert" className="mx-14 max-w-md text-center text-sm">{error}</p>
           ) : (
             <img src={url ?? f.thumb ?? undefined} alt={f.title} onError={() => url && setError(tf.cannotShow)} className={`max-h-full max-w-full rounded-lg object-contain transition-[filter] ${url ? '' : 'w-full blur-md'}`} />
           )}

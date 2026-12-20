@@ -38,8 +38,8 @@ export default async function Privacy() {
         <li><b>In your personal study space</b>, only you.</li>
         <li><b>If a university adds you</b>, its admins and your lecturers can see that you are a member, which of its courses you are enrolled on, and the course content they publish. They cannot see your notes, photos, recordings, flashcards, plan or progress.</li>
         <li>
-          <b>Services that run the app for us</b>: Google (sign-in, and Gmail for the daily email), Vercel (the website and the server) and Neon (the database, which also holds
-          your photos, recordings and files). They handle data only to provide their service, and some may do so outside your country.
+          <b>Services that run the app for us</b>: Google (sign-in, and Gmail for the daily email), Vercel (the website and the server) and Neon (the database, and the private
+          storage that holds your photos, recordings and files). They handle data only to provide their service, and some may do so outside your country.
         </li>
       </ul>
 
@@ -52,7 +52,8 @@ export default async function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Until you delete it or your account. Deleting your account (Settings › Delete my account) removes your account and your data from the live database at
-        once. Copies can stay in the database provider’s backups for a short time before they expire.
+        once. Photos, recordings and files you delete, or that go with your account, are cleared from the file storage soon after, normally within the hour. Copies
+        can stay in the database provider’s backups for a short time before they expire.
       </p>
 
       <h2>Your rights</h2>

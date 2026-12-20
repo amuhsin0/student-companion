@@ -6,6 +6,7 @@ import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { restoredId } from '../common/restored-id.js';
 import { editableCourse, visibleCourse } from '../courses/courses.service.js';
+import { FileStore } from '../files/file-store.js';
 import { FilesService } from '../files/files.service.js';
 import { notifyStudents } from '../notifications/notify.js';
 import { notices } from '../notifications/phrases.js';
@@ -56,6 +57,7 @@ export class DocumentsService {
     private readonly db: DbService,
     private readonly audit: AuditService,
     private readonly files: FilesService,
+    private readonly store: FileStore,
   ) {}
 
   list(courseId: string) {
@@ -78,24 +80,31 @@ export class DocumentsService {
     });
   }
 
-  file(id: string) {
-    return this.db.tx(async (tx) => {
+  async file(id: string) {
+    const { d, f } = await this.db.tx(async (tx) => {
       const d = await this.find(tx, id);
       const f = await tx.documentFile.findFirst({ where: { documentId: id } });
       if (!f) throw notFound();
-      return { filename: d.filename, mime: d.mime, bytes: Buffer.from(f.bytes) };
+      await this.store.countDownload(tx, d.size);
+      return { d, f };
     });
+    return { filename: d.filename, mime: d.mime, bytes: await this.store.read(f) };
   }
 
-  part(id: string, n: number) {
-    return this.db.tx(async (tx) => {
+  async part(id: string, n: number) {
+    const start = n * FILE_PART_BYTES;
+    const { f, length } = await this.db.tx(async (tx) => {
       const d = await this.find(tx, id);
-      if (n < 0 || n * FILE_PART_BYTES >= d.size) throw notFound();
-      const [f] = await tx.$queryRaw<{ bytes: Uint8Array }[]>`
-        SELECT substring(bytes FROM ${n * FILE_PART_BYTES + 1}::int FOR ${FILE_PART_BYTES}::int) AS bytes FROM document_file WHERE document_id = ${id}::uuid`;
+      if (n < 0 || start >= d.size) throw notFound();
+      const length = Math.min(FILE_PART_BYTES, d.size - start);
+      // Only the part is read from the database, not the whole file.
+      const [f] = await tx.$queryRaw<{ bytes: Uint8Array<ArrayBuffer> | null; objectKey: string | null }[]>`
+        SELECT substring(bytes FROM ${start + 1}::int FOR ${length}::int) AS bytes, object_key AS "objectKey" FROM document_file WHERE document_id = ${id}::uuid`;
       if (!f) throw notFound();
-      return Buffer.from(f.bytes);
+      await this.store.countDownload(tx, length);
+      return { f, length };
     });
+    return f.bytes ? Buffer.from(f.bytes) : this.store.read(f, { start, length });
   }
 
   /** Turns a file that was sent in parts into course material. The parts are gone afterwards, whether or not it could be used. */
@@ -106,7 +115,7 @@ export class DocumentsService {
       await tx.studyFile.delete({ where: { id: body.fileId } });
       if (id && (await tx.document.findFirst({ where: { id }, select: { id: true } }))) throw new ConflictException('That file is already here');
       return f;
-    }, 30_000);
+    }, 60_000);
     return this.upload(courseId, file, { ...(body.title ? { title: body.title } : {}) }, { ...(id ? { id } : {}), ...(body.aiEnabled !== undefined ? { aiEnabled: body.aiEnabled } : {}) });
   }
 
@@ -129,17 +138,23 @@ export class DocumentsService {
     }
     const parts = error ? [] : passages(pages);
 
+    // Nothing is put away for someone who may not add it, or when there is no room.
+    await this.db.tx(async (tx) => {
+      await editableCourse(tx, courseId);
+      await this.files.checkRoom(tx, file.size);
+    });
+    const kept = await this.store.keep(file.buffer);
     return this.db.tx(async (tx) => {
       const { course } = await editableCourse(tx, courseId);
       const universityId = ctx().universityId!;
-      await this.files.checkRoom(tx, file.size);
       const d = await tx.document.create({
         data: {
           ...restored, universityId, courseId, uploadedBy: ctx().userId!, filename, mime: mimeOf(kind, filename), size: file.size,
           title: fields.title ?? filename.replace(/\.[^.]+$/, ''), status: error ? 'failed' : 'ready', error, pageCount: pages.length,
         },
       });
-      await tx.documentFile.create({ data: { documentId: d.id, universityId, bytes: new Uint8Array(file.buffer) } });
+      await this.store.saved(tx, kept);
+      await tx.documentFile.create({ data: { documentId: d.id, universityId, ...kept } });
       if (parts.length) await tx.documentChunk.createMany({ data: parts.map((p) => ({ ...p, universityId, documentId: d.id, courseId })) });
       await this.audit.record(tx, { action: 'document.upload', targetType: 'document', targetId: d.id, after: { courseId, title: d.title, size: d.size, status: d.status } });
       if (!error && !restored.id) {

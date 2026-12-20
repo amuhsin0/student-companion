@@ -6,11 +6,15 @@ import { ctx } from '../common/request-context.js';
 import { restoredId } from '../common/restored-id.js';
 import { CONFIG, type Config } from '../config.js';
 import { editableCourse, visibleCourse } from '../courses/courses.service.js';
-import { sniff } from './sniff.js';
+import { FileStore } from './file-store.js';
+import { sniff, typeOf } from './sniff.js';
 
 const who = () => ({ userId: ctx().userId!, universityId: ctx().universityId! });
 const notFound = () => new NotFoundException('File not found');
 const MB = 1024 * 1024;
+
+/** What a file is called until its first part has arrived and shows what it really is. */
+const UNKNOWN = 'application/octet-stream';
 
 /** An upload nobody finished is cleared away after this long. */
 const ABANDONED_MS = 24 * 3600_000;
@@ -25,12 +29,13 @@ const dto = (f: FileRow) => ({
 
 /**
  * A person's own photos and voice recordings on their courses and notes. Row-level security keeps each file to the person who
- * added it. The bytes are kept in the database in parts, because the host limits each request to about 4.5 MB.
+ * added it. The bytes are kept in parts (see FileStore for where), because the host limits each request to about 4.5 MB.
  */
 @Injectable()
 export class FilesService {
   constructor(
     private readonly db: DbService,
+    private readonly store: FileStore,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -64,7 +69,7 @@ export class FilesService {
       await this.checkRoom(tx, body.size);
       const f = await tx.studyFile.create({
         data: {
-          ...(id ? { id } : {}), ...who(), kind, title: body.title, filename: body.filename.replace(/[\\/]/g, '_'), mime: 'application/octet-stream', size: body.size, parts: partsOf(body.size),
+          ...(id ? { id } : {}), ...who(), kind, title: body.title, filename: body.filename.replace(/[\\/]/g, '_'), mime: UNKNOWN, size: body.size, parts: partsOf(body.size),
           courseId: body.courseId ?? null, noteId: body.noteId ?? null, durationSec: body.durationSec ?? null, thumb: thumb && kind === 'photo' ? new Uint8Array(thumb) : null,
         },
       });
@@ -73,16 +78,23 @@ export class FilesService {
   }
 
   /** One part, in any order. Sending a part again replaces it, so a broken connection can be tried again. */
-  putPart(id: string, n: number, bytes: Buffer | undefined) {
+  async putPart(id: string, n: number, bytes: Buffer | undefined) {
     if (!bytes?.length) throw new BadRequestException('Choose a file to upload');
-    return this.db.tx(async (tx) => {
+    const expected = async (tx: Tx) => {
       const f = await tx.studyFile.findFirst({ where: { id, status: 'uploading' } });
       if (!f) throw notFound();
       if (n < 0 || n >= f.parts) throw new BadRequestException('There is no such part');
-      const expected = n === f.parts - 1 ? f.size - (f.parts - 1) * FILE_PART_BYTES : FILE_PART_BYTES;
-      if (bytes.length !== expected) throw new BadRequestException('That part is not the right size');
+      if (bytes.length !== (n === f.parts - 1 ? f.size - (f.parts - 1) * FILE_PART_BYTES : FILE_PART_BYTES)) throw new BadRequestException('That part is not the right size');
+    };
+    await this.db.tx(expected);
+    const kept = await this.store.keep(bytes);
+    return this.db.tx(async (tx) => {
+      // Again, because it may have been deleted while the bytes were put away.
+      await expected(tx);
       await tx.studyFilePart.deleteMany({ where: { fileId: id, n } });
-      await tx.studyFilePart.create({ data: { fileId: id, n, ...who(), bytes: new Uint8Array(bytes) } });
+      await this.store.saved(tx, kept);
+      await tx.studyFilePart.create({ data: { fileId: id, n, ...who(), ...kept } });
+      if (n === 0) await tx.studyFile.update({ where: { id }, data: { mime: sniff(bytes)?.mime ?? UNKNOWN } });
       return { ok: true };
     }, 30_000);
   }
@@ -93,23 +105,24 @@ export class FilesService {
       const f = await tx.studyFile.findFirst({ where: { id, status: 'uploading' } });
       if (!f) throw notFound();
       if ((await tx.studyFilePart.count({ where: { fileId: id } })) !== f.parts) throw new BadRequestException('Part of the file is missing. Try again.');
-      const first = await tx.studyFilePart.findFirstOrThrow({ where: { fileId: id, n: 0 } });
-      const type = sniff(first.bytes);
+      const type = typeOf(f.mime);
       if (f.kind !== 'upload' && type?.kind !== f.kind) {
         throw new UnsupportedMediaTypeException(f.kind === 'photo' ? 'Choose a photo (JPG, PNG, WebP, GIF or HEIC)' : 'Choose a sound recording (M4A, MP3, WAV, OGG or WebM)');
       }
       // The saved name ends in what the file really is, so it opens on the device it is saved to.
       const filename = f.kind === 'upload' ? f.filename : `${f.filename.replace(/\.[A-Za-z0-9]{1,5}$/, '') || f.kind}.${type!.ext}`;
-      return dto(await tx.studyFile.update({ where: { id }, data: { status: 'ready', filename, ...(type ? { mime: type.mime } : {}) } }));
+      return dto(await tx.studyFile.update({ where: { id }, data: { status: 'ready', filename } }));
     });
   }
 
-  part(id: string, n: number) {
-    return this.db.tx(async (tx) => {
-      const p = await tx.studyFilePart.findFirst({ where: { fileId: id, n, file: { status: 'ready' } } });
+  async part(id: string, n: number) {
+    const kept = await this.db.tx(async (tx) => {
+      const p = await tx.studyFilePart.findFirst({ where: { fileId: id, n, file: { status: 'ready' } }, include: { file: { select: { size: true } } } });
       if (!p) throw notFound();
-      return Buffer.from(p.bytes);
+      await this.store.countDownload(tx, Math.min(FILE_PART_BYTES, p.file.size - n * FILE_PART_BYTES));
+      return p;
     });
+    return this.store.read(kept);
   }
 
   update(id: string, body: FilePatch) {
@@ -131,24 +144,23 @@ export class FilesService {
     const f = await tx.studyFile.findFirst({ where: { id, courseId, kind: 'upload', status: 'ready' } });
     if (!f) throw notFound();
     const parts = await tx.studyFilePart.findMany({ where: { fileId: id }, orderBy: { n: 'asc' } });
-    return { originalname: f.filename, buffer: Buffer.concat(parts.map((p) => p.bytes)), size: f.size };
+    return { originalname: f.filename, buffer: Buffer.concat(await Promise.all(parts.map((p) => this.store.read(p)))), size: f.size };
   }
 
   /** How much of their space this person's photos and recordings take up, with the course materials in their personal space. */
   async storage(tx: Tx) {
     const files = await tx.studyFile.aggregate({ _sum: { size: true } });
     const documents = ctx().personal ? await tx.document.aggregate({ _sum: { size: true } }) : null;
-    return { used: (files._sum.size ?? 0) + (documents?._sum.size ?? 0), limit: this.config.STORAGE_PER_PERSON_MB * MB };
+    return { used: (files._sum.size ?? 0) + (documents?._sum.size ?? 0), limit: (this.config.STORAGE_PER_PERSON_MB ?? (this.store.on ? 1024 : 150)) * MB };
   }
 
-  /** Refuses a file that would go over the person's space, or fill the database everyone shares. */
+  /** Refuses a file that would go over the person's space, or fill the space everyone shares. */
   async checkRoom(tx: Tx, size: number) {
     const { used, limit } = await this.storage(tx);
     if (used + size > limit) {
       throw new PayloadTooLargeException({ code: 'storage_full', message: 'Your storage is full. Save some recordings or photos to your device, then delete them here.' });
     }
-    const [db] = await tx.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`;
-    if (Number(db!.size) + size > this.config.STORAGE_TOTAL_MB * MB) {
+    if (!(await this.store.hasRoom(tx, size))) {
       throw new PayloadTooLargeException({ code: 'storage_full', message: 'The app’s storage is full for now, so new files cannot be added. Everything already here is safe.' });
     }
   }
