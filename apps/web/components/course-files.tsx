@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  ArrowLeft, Bot, ChevronRight, CircleAlert, Download, FileText, FileUp, Files, FolderInput, FolderOpen, FolderOutput, FolderPlus,
-  HardDrive, ImageIcon, ImagePlus, LayoutGrid, List, Mic, Music, Pause, PencilLine, Play, Plus, Trash2, X,
+  ArrowLeft, Bot, Check, CheckCheck, ChevronRight, CircleAlert, Download, FileText, FileUp, Files, FolderInput, FolderOpen, FolderOutput,
+  FolderPlus, HardDrive, ImageIcon, ImagePlus, LayoutGrid, List, Mic, Music, Pause, PencilLine, Play, Plus, SquareCheckBig, Trash2, X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TUTOR_ON } from '@/lib/features';
 import { folderColor, freeFolderColor, type CoursesApi, type Folder } from '@/lib/courses';
-import { clock, filesApi, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Storage, type StudyFile } from '@/lib/files';
+import { clock, filesApi, openDocument, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Storage, type StudyFile } from '@/lib/files';
 import { photoToKeep } from '@/lib/photo';
 import { onRecordingSaved, startRecording, useRecorder } from '@/lib/recorder';
 import { fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
@@ -15,6 +16,7 @@ import { IconButton, lengthOf, SendingList, useSending, Viewer, withoutExtension
 import { FolderCard, FolderMenu, FolderNameForm, FolderRow, NewFolderButton, type FolderChange } from './folders';
 import { useI18n } from './i18n-provider';
 import { Menu, MenuChoice, MenuItem, MenuSeparator, MENU_ITEMS } from './menu';
+import { prepareReader, Reader } from './reader';
 import { PanelHead, Skeleton } from './ui';
 
 type Run = <T>(fn: () => Promise<T>) => Promise<T | undefined>;
@@ -29,6 +31,73 @@ const VIEW_KEY = 'zanora-files-view';
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 /** The kinds of course material that can be added. */
 const PAPERS = '.pdf,.txt,.md,application/pdf,text/plain,text/markdown';
+
+/**
+ * Does work for each of a few files, three at a time (the server limits how fast one person can ask), and says when each
+ * one is done. Resolves with the first error, if any, after all of them have been tried.
+ */
+async function inTurn<T>(list: T[], work: (x: T) => Promise<unknown>, onEach: () => void): Promise<unknown> {
+  let failed: unknown = null;
+  let next = 0;
+  const lane = async () => {
+    while (next < list.length) {
+      const x = list[next++]!;
+      try {
+        await work(x);
+      } catch (e) {
+        failed ??= e;
+      }
+      onEach();
+    }
+  };
+  await Promise.all([lane(), lane(), lane()]);
+  return failed;
+}
+
+/**
+ * A long press with a finger: chooses a file, as on a phone's own files app. A mouse's right click keeps its own menu.
+ * `ended()` is true once after a long press, so the tap that ends it does nothing more.
+ */
+function useLongPress(onLong: () => void) {
+  const timer = useRef<number | null>(null);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  const finger = useRef(false);
+  const stop = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  return {
+    handlers: {
+      onPointerDown: (e: React.PointerEvent) => {
+        fired.current = false;
+        finger.current = e.pointerType !== 'mouse';
+        if (!finger.current) return;
+        from.current = { x: e.clientX, y: e.clientY };
+        stop();
+        timer.current = window.setTimeout(() => {
+          timer.current = null;
+          fired.current = true;
+          navigator.vibrate?.(12);
+          onLong();
+        }, 450);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (timer.current !== null && from.current && Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > 10) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onPointerLeave: stop,
+      onContextMenu: (e: React.MouseEvent) => { if (finger.current) e.preventDefault(); },
+    },
+    ended: () => {
+      const was = fired.current;
+      fired.current = false;
+      return was;
+    },
+  };
+}
 
 const isPdf = (d: CourseDocument) => d.mime === 'application/pdf' || /\.pdf$/i.test(d.filename);
 /** "PDF", "TXT" or "MD", for the corner of a material. */
@@ -83,9 +152,15 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const [papers, setPapers] = useState<CourseDocument[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  // The course material open in the reader.
+  const [reading, setReading] = useState<CourseDocument | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   // How far each file being saved to the device is.
   const [saving, setSaving] = useState<Record<string, number>>({});
+  // Choosing several files, to move or delete them together: whether it is on, the files chosen, and how far the work is.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
   const { sending, start, dismiss } = useSending();
   const recorder = useRecorder();
   const onError = useCallback((e: unknown) => setError(err(e)), [err]);
@@ -132,7 +207,67 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     setNaming(null);
     setRenaming(null);
     setViewing(null);
+    stopPicking();
     setOpen(id);
+  };
+
+  // ---- Choosing several ----
+  const chosenItems = here?.filter((i) => picked.has(i.key)) ?? [];
+  // The person's own photos and recordings are theirs to change; a course's materials, its staff's.
+  const mayChange = (i: Item) => i.kind !== 'doc' || course.canEdit;
+  function stopPicking() {
+    setPicking(false);
+    setPicked(new Set());
+  }
+  const pick = (key: string, on?: boolean) => setPicked((was) => {
+    const next = new Set(was);
+    if (on ?? !next.has(key)) next.add(key);
+    else next.delete(key);
+    return next;
+  });
+  const startPicking = (key?: string) => {
+    setRenaming(null);
+    setNaming(null);
+    setPicking(true);
+    if (key) pick(key, true);
+  };
+  const allPicked = !!here?.length && chosenItems.length === here.length;
+  const pickAll = () => setPicked(allPicked ? new Set() : new Set(here?.map((i) => i.key)));
+  const step = () => setBulk((b) => b && { ...b, done: b.done + 1 });
+  const moveMany = async (to: string | null) => {
+    const list = chosenItems.filter((i) => i.folderId !== to);
+    if (!list.length) return stopPicking();
+    setError(null);
+    setBulk({ done: 0, total: list.length });
+    // Shown at once; read again from the server if any of it failed.
+    const docIds = new Set(list.flatMap((i) => (i.kind === 'doc' ? [i.doc.id] : [])));
+    const fileIds = new Set(list.flatMap((i) => (i.kind !== 'doc' ? [i.file.id] : [])));
+    setPapers((all) => all?.map((d) => (docIds.has(d.id) ? { ...d, folderId: to } : d)) ?? null);
+    setMine((all) => all?.map((f) => (fileIds.has(f.id) ? { ...f, folderId: to } : f)) ?? null);
+    const failed = await inTurn(list, (i) => (i.kind === 'doc' ? client.placeDocument(i.doc.id, to) : store.move(i.file.id, to)), step);
+    setBulk(null);
+    stopPicking();
+    if (failed) {
+      onError(failed);
+      void loadMine();
+      void loadPapers();
+    }
+    void loadFolders();
+  };
+  const removeMany = async () => {
+    const list = chosenItems.filter(mayChange);
+    if (!list.length || !confirm(plural(ts.deleteMany, list.length))) return;
+    setError(null);
+    setBulk({ done: 0, total: list.length });
+    const failed = await inTurn(list, async (i) => {
+      if (i.kind === 'doc') return docs.remove(i.doc.id);
+      await store.remove(i.file.id);
+      if (player.current === i.file.id) player.stop();
+    }, step);
+    setBulk(null);
+    stopPicking();
+    if (failed) onError(failed);
+    await Promise.all([loadMine(), loadPapers(), loadFolders()]);
   };
 
   // ---- Adding ----
@@ -219,7 +354,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     const progress = (share: number) => setSaving((s) => ({ ...s, [item.key]: share }));
     progress(0);
     try {
-      if (item.kind === 'doc') await saveToDevice(await store.fetchDocument(item.doc, progress), item.doc.filename);
+      if (item.kind === 'doc') await saveToDevice(await openDocument(store, item.doc, progress), item.doc.filename);
       else await saveToDevice(await openFile(store, item.file, progress), saveName(item.file));
     } catch (e) {
       onError(e);
@@ -248,8 +383,15 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const openItem = (item: Item) => {
     if (item.kind === 'photo') setViewing(item.file.id);
     else if (item.kind === 'audio') void player.toggle(item.file);
-    else void save(item);
+    else if (item.kind === 'doc') setReading(item.doc);
   };
+  // A course with PDFs: the reader's code is fetched while the person looks around, so the first PDF opens at once.
+  const hasPdf = !!papers?.some(isPdf);
+  useEffect(() => {
+    if (!hasPdf) return;
+    const id = window.setTimeout(prepareReader, 2500);
+    return () => window.clearTimeout(id);
+  }, [hasPdf]);
   const itemOf = (f: StudyFile) => here?.find((i) => i.kind !== 'doc' && i.file.id === f.id);
 
   // ---- Folders ----
@@ -292,7 +434,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const labelOf = (item: Item) => {
     if (item.kind === 'photo') return fill(tf.openPhoto, { title: item.title });
     if (item.kind === 'audio') return fill(player.current === item.file.id && player.on ? tf.pauseAria : tf.playAria, { title: item.title });
-    return fill(tf.saveAria, { title: item.title });
+    return fill(tf.openPhoto, { title: item.title });
   };
   const itemMenu = (item: Item, grid: boolean) => (
     <ItemMenu
@@ -323,7 +465,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   useEffect(() => { if (gone) player.stop(); }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div>
+    <div onKeyDown={(e) => { if (e.key === 'Escape' && picking && !bulk) { e.stopPropagation(); stopPicking(); } }}>
       <input ref={photoInput} type="file" accept="image/*,.heic,.heif" multiple aria-label={tf.addPhotos} className="sr-only" tabIndex={-1} onChange={chosen(addPhotos)} />
       <input ref={soundInput} type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac" multiple aria-label={tf.addSound} className="sr-only" tabIndex={-1} onChange={chosen(addSounds)} />
       {course.canEdit && <input ref={paperInput} type="file" accept={PAPERS} multiple aria-label={ts.uploadMaterial} className="sr-only" tabIndex={-1} onChange={chosen(addPapers)} />}
@@ -351,21 +493,39 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
         <PanelHead icon={Files} title={ts.filesTitle} hint={hint} className="px-5 pt-5" />
       )}
 
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
-        <button type="button" disabled={recording} onClick={record} className="btn-primary"><Mic size={16} aria-hidden />{tf.record}</button>
-        <Menu label={ts.addMenu} text={t.common.add} icon={Plus}>
-          <MenuItem icon={ImagePlus} onSelect={() => photoInput.current?.click()}>{tf.addPhotos}</MenuItem>
-          <MenuItem icon={Music} onSelect={() => soundInput.current?.click()}>{tf.addSound}</MenuItem>
-          {course.canEdit && <MenuItem icon={FileUp} onSelect={() => paperInput.current?.click()}>{ts.uploadMaterial}</MenuItem>}
-          {!current && (
-            <>
-              <MenuSeparator />
-              <MenuItem icon={FolderPlus} onSelect={() => setNaming({ id: null })}>{ts.newFolder}</MenuItem>
-            </>
-          )}
-        </Menu>
-        <ViewSwitch value={view} onChange={setView} />
-      </div>
+      {picking ? (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
+          <button type="button" onClick={stopPicking} disabled={!!bulk} className="btn-ghost px-3 py-2 text-sm font-semibold"><X size={16} aria-hidden />{t.common.done}</button>
+          <button type="button" onClick={pickAll} disabled={!!bulk || !here?.length} className="btn-ghost ms-auto px-3 py-2 text-sm font-semibold">
+            <CheckCheck size={16} aria-hidden />{allPicked ? ts.pickNone : ts.pickAll}
+          </button>
+          <p className="w-full text-xs text-muted">{ts.pickHint}</p>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
+          <button type="button" disabled={recording} onClick={record} className="btn-primary"><Mic size={16} aria-hidden />{tf.record}</button>
+          <Menu label={ts.addMenu} text={t.common.add} icon={Plus}>
+            <MenuItem icon={ImagePlus} onSelect={() => photoInput.current?.click()}>{tf.addPhotos}</MenuItem>
+            <MenuItem icon={Music} onSelect={() => soundInput.current?.click()}>{tf.addSound}</MenuItem>
+            {course.canEdit && <MenuItem icon={FileUp} onSelect={() => paperInput.current?.click()}>{ts.uploadMaterial}</MenuItem>}
+            {!current && (
+              <>
+                <MenuSeparator />
+                <MenuItem icon={FolderPlus} onSelect={() => setNaming({ id: null })}>{ts.newFolder}</MenuItem>
+              </>
+            )}
+          </Menu>
+          <div className="ms-auto flex items-center gap-1.5">
+            {!!here?.length && (
+              <button type="button" onClick={() => startPicking()} aria-label={ts.selectFiles} title={ts.selectFiles}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-muted outline-none transition-colors hover:bg-bg-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-blue/50">
+                <SquareCheckBig size={17} aria-hidden /><span aria-hidden className="hidden sm:inline">{ts.select}</span>
+              </button>
+            )}
+            <ViewSwitch value={view} onChange={setView} />
+          </div>
+        </div>
+      )}
 
       <div className="space-y-5 px-4 pb-5 pt-3 sm:px-5">
         {naming && (
@@ -376,7 +536,8 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
         <SendingList items={going} onDismiss={dismiss} />
 
         {!current && folders && (
-          <section>
+          // While files are being chosen, the folders rest: "Move" in the bar below puts the chosen files in one.
+          <section inert={picking} className={`transition-opacity ${picking ? 'opacity-40' : ''}`}>
             <Heading>{ts.folders}<Count n={folders.length} /></Heading>
             {view === 'grid' ? (
               <ul className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
@@ -418,6 +579,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
                 <FileTile
                   key={item.key} item={item} label={labelOf(item)} meta={meta(item, false)} play={playState(item)} saving={saving[item.key]}
                   renaming={renaming === item.key} onOpen={() => openItem(item)} onRename={(text) => void rename(item, text)} menu={itemMenu(item, true)}
+                  chosen={picking ? picked.has(item.key) : null} onChoose={() => (picking && !bulk ? pick(item.key) : startPicking(item.key))}
                 />
               ))}
             </ul>
@@ -427,6 +589,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
                 <FileRow
                   key={item.key} item={item} label={labelOf(item)} meta={meta(item, true)} play={playState(item)} saving={saving[item.key]}
                   renaming={renaming === item.key} onOpen={() => openItem(item)} onRename={(text) => void rename(item, text)} menu={itemMenu(item, false)}
+                  chosen={picking ? picked.has(item.key) : null} onChoose={() => (picking && !bulk ? pick(item.key) : startPicking(item.key))}
                 />
               ))}
             </ul>
@@ -434,7 +597,12 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
         </section>
       </div>
 
-      {playing && <NowPlaying f={playing} player={player} />}
+      {picking ? (
+        <PickBar
+          n={chosenItems.length} bulk={bulk} folders={folders ?? []} deletable={chosenItems.filter(mayChange).length}
+          onMove={(to) => void moveMany(to)} onDelete={() => void removeMany()} onDone={stopPicking}
+        />
+      ) : playing && <NowPlaying f={playing} player={player} />}
 
       {storage && storage.used > 0 && (
         <div className="flex items-center gap-2 border-t border-line px-5 py-3 text-xs text-muted">
@@ -445,6 +613,9 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       )}
 
       {player.element}
+      {reading && (
+        <Reader id={reading.id} title={reading.title} filename={reading.filename} pdf={isPdf(reading)} load={(progress) => openDocument(store, reading, progress)} onClose={() => setReading(null)} />
+      )}
       {viewing && (
         <Viewer
           photos={photosHere} id={viewing} client={store} onMove={setViewing} onClose={() => setViewing(null)} onChange={setMineOne}
@@ -487,7 +658,7 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (v: View) => v
     </button>
   );
   return (
-    <div role="group" aria-label={ts.view} className="ms-auto inline-flex gap-0.5 rounded-xl bg-bg-subtle p-1 ring-1 ring-line">
+    <div role="group" aria-label={ts.view} className="inline-flex gap-0.5 rounded-xl bg-bg-subtle p-1 ring-1 ring-line">
       {choice('grid', LayoutGrid, ts.gridView)}
       {choice('list', List, ts.listView)}
     </div>
@@ -512,12 +683,27 @@ function Loading({ view }: { view: View }) {
 
 type Play = { on: boolean; loading: number | null; current: boolean };
 
-/** One file in the grid: a picture of it (the photo itself, a page, or a play button), and its name under it. */
-function FileTile({ item, label, meta, play, saving, renaming, onOpen, onRename, menu }: {
+/** The round tick on a file while files are being chosen: empty, or filled when this one is chosen. */
+function Tick({ on, onImage, className = '' }: { on: boolean; onImage: boolean; className?: string }) {
+  const off = onImage ? 'bg-black/25 text-transparent ring-2 ring-white/90' : 'bg-surface-solid text-transparent ring-2 ring-line';
+  return (
+    <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full transition-colors ${on ? 'bg-blue-fill text-white ring-2 ring-white' : off} ${className}`}>
+      <Check size={14} strokeWidth={3} />
+    </span>
+  );
+}
+
+/**
+ * One file in the grid: a picture of it (the photo itself, a page, or a play button), and its name under it. While files
+ * are being chosen (`chosen` is not null), a tap chooses it or leaves it out; a long press starts choosing with it.
+ */
+function FileTile({ item, label, meta, play, saving, renaming, onOpen, onRename, menu, chosen, onChoose }: {
   item: Item; label: string; meta: ReactNode; play: Play; saving: number | undefined; renaming: boolean;
-  onOpen: () => void; onRename: (text: string | null) => void; menu: ReactNode;
+  onOpen: () => void; onRename: (text: string | null) => void; menu: ReactNode; chosen: boolean | null; onChoose: () => void;
 }) {
   const { t, fill } = useI18n();
+  const press = useLongPress(onChoose);
+  const choosing = chosen !== null;
   const name = (
     <span className="mt-1.5 block px-0.5">
       <bdi className="line-clamp-2 break-words text-xs font-semibold leading-snug text-ink">{item.title}</bdi>
@@ -526,17 +712,22 @@ function FileTile({ item, label, meta, play, saving, renaming, onOpen, onRename,
   );
   return (
     <li className="relative">
-      <button type="button" onClick={onOpen} aria-label={label} title={item.title} className="group block w-full text-start outline-none">
-        <span className={`relative block aspect-square overflow-hidden rounded-[18px] bg-bg-subtle ring-1 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-focus-visible:ring-2 group-focus-visible:ring-blue group-active:scale-[0.97] ${play.current ? 'ring-2 ring-blue' : 'ring-line'}`}>
+      <button
+        type="button" {...press.handlers} onClick={() => { if (!press.ended()) (choosing ? onChoose : onOpen)(); }}
+        aria-label={choosing ? item.title : label} aria-pressed={choosing ? chosen : undefined} title={item.title}
+        className="group block w-full select-none text-start outline-none [-webkit-touch-callout:none]"
+      >
+        <span className={`relative block aspect-square overflow-hidden rounded-[18px] bg-bg-subtle ring-1 transition-[transform,box-shadow,scale] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-focus-visible:ring-2 group-focus-visible:ring-blue group-active:scale-[0.97] ${chosen ? 'scale-[0.92] ring-[3px] ring-blue' : play.current ? 'ring-2 ring-blue' : 'ring-line'}`}>
           <Preview item={item} play={play} />
           {saving !== undefined && (
             <span role="status" className="absolute inset-0 grid place-items-center bg-black/45 text-sm font-bold tabular-nums text-white">{Math.round(saving * 100)}%</span>
           )}
+          {choosing && <Tick on={chosen} onImage className="absolute start-1.5 top-1.5" />}
         </span>
         {!renaming && name}
       </button>
       {renaming && <div className="mt-1.5"><RenameBox value={item.title} label={fill(t.files.renameAria, { title: item.title })} onDone={onRename} /></div>}
-      {menu}
+      {!choosing && menu}
     </li>
   );
 }
@@ -585,11 +776,13 @@ function PlayIcon({ play, size = 18 }: { play: Play; size?: number }) {
 }
 
 /** One file in the list: a small picture of it, its name, and what it is. */
-function FileRow({ item, label, meta, play, saving, renaming, onOpen, onRename, menu }: {
+function FileRow({ item, label, meta, play, saving, renaming, onOpen, onRename, menu, chosen, onChoose }: {
   item: Item; label: string; meta: ReactNode; play: Play; saving: number | undefined; renaming: boolean;
-  onOpen: () => void; onRename: (text: string | null) => void; menu: ReactNode;
+  onOpen: () => void; onRename: (text: string | null) => void; menu: ReactNode; chosen: boolean | null; onChoose: () => void;
 }) {
   const { t, fill } = useI18n();
+  const press = useLongPress(onChoose);
+  const choosing = chosen !== null;
   const thumb = <Thumb item={item} play={play} />;
   if (renaming) {
     return (
@@ -600,8 +793,13 @@ function FileRow({ item, label, meta, play, saving, renaming, onOpen, onRename, 
     );
   }
   return (
-    <li className={`relative ${play.current ? 'bg-blue-pale/60' : ''}`}>
-      <button type="button" onClick={onOpen} aria-label={label} title={item.title} className="flex w-full min-w-0 items-center gap-3 py-2.5 pe-12 ps-3 text-start outline-none transition-colors hover:bg-bg-subtle focus-visible:bg-bg-subtle">
+    <li className={`relative ${chosen || play.current ? 'bg-blue-pale/60' : ''}`}>
+      <button
+        type="button" {...press.handlers} onClick={() => { if (!press.ended()) (choosing ? onChoose : onOpen)(); }}
+        aria-label={choosing ? item.title : label} aria-pressed={choosing ? chosen : undefined} title={item.title}
+        className={`flex w-full min-w-0 select-none items-center gap-3 py-2.5 ps-3 text-start outline-none transition-colors [-webkit-touch-callout:none] hover:bg-bg-subtle focus-visible:bg-bg-subtle ${choosing ? 'pe-3' : 'pe-12'}`}
+      >
+        {choosing && <Tick on={chosen} onImage={false} />}
         {thumb}
         <span className="min-w-0 flex-1">
           <bdi className="block truncate text-sm font-semibold text-ink">{item.title}</bdi>
@@ -609,7 +807,7 @@ function FileRow({ item, label, meta, play, saving, renaming, onOpen, onRename, 
         </span>
         {saving !== undefined && <span role="status" className="shrink-0 text-2xs font-bold tabular-nums text-blue">{Math.round(saving * 100)}%</span>}
       </button>
-      {menu}
+      {!choosing && menu}
     </li>
   );
 }
@@ -723,6 +921,46 @@ function ItemActions({ item, folders, canEdit, act }: {
           <MenuItem icon={Trash2} danger onSelect={act.remove}>{t.common.delete}</MenuItem>
         </>
       )}
+    </div>
+  );
+}
+
+/** A button in the bar under the chosen files: its icon, with its word under it. */
+const BAR_ACTION = 'flex min-w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-2xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/50 disabled:opacity-40';
+
+function BarButton({ icon: Icon, label, onClick, disabled, danger = false }: { icon: LucideIcon; label: string; onClick: () => void; disabled: boolean; danger?: boolean }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className={`${BAR_ACTION} ${danger ? 'text-error hover:bg-error/10' : 'text-ink hover:bg-bg-subtle'}`}>
+      <Icon size={16} aria-hidden />{label}
+    </button>
+  );
+}
+
+/** What can be done to the files chosen: move them to a folder, or delete them. Stays in view while scrolling. */
+function PickBar({ n, bulk, folders, deletable, onMove, onDelete, onDone }: {
+  n: number; bulk: { done: number; total: number } | null; folders: Folder[]; deletable: number;
+  onMove: (to: string | null) => void; onDelete: () => void; onDone: () => void;
+}) {
+  const { t, fill, plural } = useI18n();
+  const ts = t.study;
+  const idle = !bulk && n > 0;
+  return (
+    <div role="region" aria-label={ts.pickBar} className="fade-in sticky bottom-24 z-10 mx-3 mb-3 flex items-center gap-1 rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)] sm:mx-4 md:bottom-4">
+      <IconButton icon={X} label={t.common.done} disabled={!!bulk} onClick={onDone} />
+      <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums text-ink">
+        {bulk ? fill(ts.pickWorking, { done: bulk.done, total: bulk.total }) : n ? plural(ts.picked, n) : ts.pickNothing}
+      </p>
+      {folders.length > 0 && (
+        <Menu label={ts.moveMany} icon={FolderInput} text={ts.move} disabled={!idle} look={`${BAR_ACTION} text-ink hover:bg-bg-subtle`}>
+          <MenuChoice checked={false} lead={<FolderOutput size={16} aria-hidden className="shrink-0 text-muted" />} onSelect={() => onMove(null)}>{ts.noFolder}</MenuChoice>
+          {folders.map((f) => (
+            <MenuChoice key={f.id} checked={false} lead={<span aria-hidden className={`tone-${folderColor(f)} size-4 shrink-0 rounded-[5px]`} />} onSelect={() => onMove(f.id)}>
+              <bdi>{f.name}</bdi>
+            </MenuChoice>
+          ))}
+        </Menu>
+      )}
+      <BarButton icon={Trash2} label={t.common.delete} danger disabled={!idle || !deletable} onClick={onDelete} />
     </div>
   );
 }

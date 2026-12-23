@@ -91,6 +91,19 @@ export function openFile(client: FilesApi, f: StudyFile, onProgress?: (share: nu
 /** A file this device already has (just recorded or just chosen). */
 export const rememberFile = (id: string, blob: Blob) => opened.set(id, Promise.resolve(blob));
 
+/** Course materials opened in this visit, so reading one again, or saving it after reading, does not fetch it again. */
+const openedDocs = new Map<string, Promise<Blob>>();
+export function openDocument(client: FilesApi, d: { id: string; size: number; mime: string }, onProgress?: (share: number) => void): Promise<Blob> {
+  let blob = openedDocs.get(d.id);
+  if (!blob) {
+    blob = client.fetchDocument(d, onProgress);
+    blob.catch(() => openedDocs.delete(d.id));
+    openedDocs.set(d.id, blob);
+    if (openedDocs.size > 6) openedDocs.delete(openedDocs.keys().next().value!);
+  }
+  return blob;
+}
+
 const APPLE_TOUCH = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
 /**

@@ -19,7 +19,7 @@ export const MENU_ITEMS = '[role^="menuitem"]:not([disabled])';
  * (such as a second page of choices). From the keyboard: the arrows move between items, Escape closes it and goes back to
  * the button. A tap anywhere else, scrolling the page or resizing the window closes it.
  */
-export function Menu({ label, children, className = '', icon: Icon = MoreVertical, text, variant = 'plain' }: {
+export function Menu({ label, children, className = '', icon: Icon = MoreVertical, text, variant = 'plain', look, disabled = false }: {
   label: string;
   children: ReactNode;
   className?: string;
@@ -28,6 +28,9 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
   text?: string;
   /** "onImage": a dark round button that shows up on any photo. */
   variant?: 'plain' | 'onImage';
+  /** The button's own look in place of the usual ones, such as an icon with its word under it in a bar of actions. */
+  look?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
@@ -125,11 +128,11 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
     } else if (e.key === 'Tab') close(); // Back on the button, so Tab goes on from there.
   };
 
-  const looks = text
+  const looks = look ?? (text
     ? `btn-ghost px-3 py-2 text-sm font-semibold ${open ? 'border-blue/40 text-ink' : ''}`
     : variant === 'onImage'
       ? 'grid size-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-colors hover:bg-black/65'
-      : `grid size-8 place-items-center rounded-full transition-colors hover:bg-bg-subtle hover:text-ink ${open ? 'bg-bg-subtle text-ink' : 'text-muted'}`;
+      : `grid size-8 place-items-center rounded-full transition-colors hover:bg-bg-subtle hover:text-ink ${open ? 'bg-bg-subtle text-ink' : 'text-muted'}`);
 
   return (
     <>
@@ -141,6 +144,7 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        disabled={disabled}
         onClick={() => (open ? close() : setOpen(true))}
         className={`${looks} outline-none focus-visible:ring-2 focus-visible:ring-blue/50 ${className}`}
       >
