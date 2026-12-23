@@ -239,7 +239,8 @@ In-app messages for one person. The API code is in `apps/api/src/notifications`,
 - **Turning kinds off:** `PUT /notifications/preferences` with the kinds to mute. Muted kinds are hidden from the list and the count, and their reminders are not written. Messages from staff are kept, so turning a kind back on shows them again.
 - **Routes:** `GET /notifications` (`?unread=true`, `limit`, and `before` for older ones), `GET /notifications/count`, `POST /notifications/:id/read` and `/unread`, `POST /notifications/read-all`, `DELETE /notifications/:id`, and `GET` or `PUT /notifications/preferences`.
 - **Push to phones and browsers:** Settings › Phone notifications turns it on for one device (the Android app, Chrome, Edge, Firefox, Safari; on iPhone only once added to the Home Screen). The API code is in `apps/api/src/push` and the table and functions in migration `20261214000000_push`. Every ten seconds the API takes the new notifications (`app_push_claim`, safe with several API processes), skips read and muted ones and anything over a day old, and sends each to every device of its recipient. Devices the push service says are gone are forgotten. A device belongs to whoever signed in on it last, and signing out removes it. The API only sends to the browsers' own push services, so a made-up address cannot make it call anything else. On when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set (`npm run gen:keys`). Routes: `GET /push/key`, `POST` and `DELETE /push/subscriptions`.
-- **Not done yet:** email, quiet hours and a daily digest. Email needs a sending service (such as Resend or Postmark) and a verified domain.
+- **Daily email:** once a day, between 07:00 and 21:00 where the person is (their planner's time zone, or UTC), a summary of the notifications they have not read: at most 20, none older than 7 days, without the kinds they muted, in their app language. Nothing is sent when there is nothing new. It goes to the address they sign in with, through Gmail (`SMTP_USER` is the Gmail address and `SMTP_PASS` an app password from that Google account; off until both are set). On for everyone. Settings › Daily email turns it off, and so does "Stop these emails" in any email: the `/unsubscribe` page, and mail apps' one-click unsubscribe (`POST /email/unsubscribe`), signed so that only a link the server made works. On Vercel, `/cron/tick` sends the ones that are due; an always-on server checks every 5 minutes. The code is in `apps/api/src/email` and the functions in migration `20261218000000_email_digest`. A personal Gmail account sends at most about 500 emails a day.
+- **Not done yet:** quiet hours for push notifications.
 
 ## Course materials
 
@@ -347,7 +348,7 @@ Everything runs on **Vercel** (two projects: the website and the API) with the d
    - `NODE_ENV` = `production`, `AUTH_AUDIENCE` = `student-companion-api`, `TRUST_PROXY` = `1`
    - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api` (the **website's** address)
    - `WEB_ORIGIN`: `https://<your-site>.vercel.app`
-   - the two database addresses, `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
+   - the two database addresses, `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, and `SMTP_USER` with `SMTP_PASS` for the daily email (see Notifications).
 
    The website's address is known once step 5 has run; until then put a placeholder, then change it and redeploy.
 5. **Website (Vercel).** Add New › Project again, the same repository, **Root Directory** `apps/web`. Environment variables:
@@ -393,6 +394,5 @@ Good to know:
 - Staging infrastructure.
 - Have a lawyer read the privacy policy and terms (`apps/web/app/privacy`, `apps/web/app/terms`) before a wide launch, especially for students under 16 in the EU.
 - An ESLint and Prettier setup.
-- Email delivery for notifications (see Notifications above).
 
 The plan uses pnpm. This repo uses npm workspaces for now because pnpm isn't installed on this machine. Switching later only changes the lockfile and the `workspaces` field.
