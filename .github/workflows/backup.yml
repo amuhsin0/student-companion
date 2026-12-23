@@ -1,0 +1,95 @@
+# Every night: a full copy of the database, kept for two weeks in the app's private file storage. Neon's free plan keeps
+# only a few hours of history, so this is what to go back to after a mistake noticed too late.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions): SITE_URL and CRON_SECRET, as for the tick,
+# and BACKUP_DATABASE_URL, the address of the read-only companion_backup role (README › Backups). Without them it does nothing.
+#
+# Each copy is first read back into an empty database here, so a copy that cannot be restored fails the run, and GitHub
+# sends an email. The repository is public and so is this log: it shows sizes and error codes, never data.
+name: Nightly backup
+on:
+  schedule:
+    - cron: '0 23 * * *' # 02:00 in Baghdad
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      check:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: check
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      SITE_URL: ${{ secrets.SITE_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+    steps:
+      - name: Check the settings
+        id: ready
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ] || [ -z "$BACKUP_DATABASE_URL" ]; then
+            echo "SITE_URL, CRON_SECRET or BACKUP_DATABASE_URL is not set; skipping."
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # pg_dump and psql 18 come from the same image as the empty database, which is already here. SQL goes in on stdin.
+      - name: Copy the database
+        id: dump
+        if: steps.ready.outputs.on == 'true'
+        run: |
+          set -euo pipefail
+          live() { docker run --rm -i --network host -e BACKUP_DATABASE_URL postgres:18 sh -c "$1"; }
+          live 'pg_dump --no-password --quote-all-identifiers "$BACKUP_DATABASE_URL"' < /dev/null > backup.sql
+          echo "SELECT rolname FROM pg_roles WHERE rolname !~ '^pg_'" | live 'psql --no-password -XAtq "$BACKUP_DATABASE_URL"' > roles.txt
+          echo "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'" | live 'psql --no-password -XAtq "$BACKUP_DATABASE_URL"' > tables.txt
+          echo "dumped=$(stat -c%s backup.sql)" >> "$GITHUB_OUTPUT"
+          gzip -9 backup.sql
+          echo "Copied $(cat tables.txt) tables, $(stat -c%s backup.sql.gz) bytes compressed."
+
+      - name: Read it back into an empty database
+        if: steps.dump.outcome == 'success'
+        run: |
+          set -uo pipefail
+          check() { docker run --rm -i --network host -e PGPASSWORD=check postgres:18 psql -XAtq -h localhost -U postgres "$@"; }
+          # The copy names its roles (owners, grants, policies), so they are made here first.
+          sed 's/.*/DO $$ BEGIN CREATE ROLE "&"; EXCEPTION WHEN duplicate_object THEN NULL; END $$;/' roles.txt | check -d postgres > /dev/null
+          check -d postgres -c 'CREATE DATABASE companion' < /dev/null > /dev/null
+          # VERBOSITY=sqlstate: an error shows only its code, since its message could quote a row.
+          if ! gunzip -c backup.sql.gz | check -d companion -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate > /dev/null 2> restore.err; then
+            echo "::error::The copy could not be read back ($(grep -o 'ERROR: *[0-9A-Z]\{5\}' restore.err | head -1 || echo 'no error code'))."
+            exit 1
+          fi
+          got=$(echo "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'" | check -d companion)
+          want=$(cat tables.txt)
+          if [ "$got" != "$want" ]; then echo "::error::Read back $got of $want tables."; exit 1; fi
+          echo "Read back all $got tables."
+
+      # Kept even when reading it back failed: a copy is better than none, and the failed run says to look at it.
+      - name: Keep it in file storage
+        if: ${{ !cancelled() && steps.dump.outcome == 'success' }}
+        env:
+          DUMPED: ${{ steps.dump.outputs.dumped }}
+        run: |
+          set -euo pipefail
+          name=$(date -u +%Y-%m-%d-%H%M)
+          split -b 3145728 -d -a 2 backup.sql.gz piece.
+          parts=$(ls piece.* | wc -l)
+          if [ "$parts" -gt 99 ]; then echo "::error::The copy is too big ($parts pieces)."; exit 1; fi
+          n=0
+          for f in piece.*; do
+            curl --fail-with-body -sS --retry 3 --retry-delay 10 --max-time 120 -o /dev/null -X POST "$SITE_URL/api/cron/backup" \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              --form-string "name=$name" --form-string "n=$n" --form-string "parts=$parts" --form-string "dumped=$DUMPED" \
+              -F "file=@$f;type=application/octet-stream"
+            n=$((n + 1))
+          done
+          echo "Kept as backups/$name in $parts pieces."

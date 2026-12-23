@@ -360,6 +360,26 @@ Everything runs on **Vercel** (two projects: the website and the API) with the d
 6. **Background tick.** Vercel has no always-on server, so `.github/workflows/tick.yml` calls `POST /api/cron/tick` every 15 minutes: it rolls plans forward, writes reminders that have come due and sends push notifications. In GitHub › the repository › Settings › Secrets and variables › Actions, add `SITE_URL` (`https://<your-site>.vercel.app`) and `CRON_SECRET` (the API's). New notifications are also pushed right after the request that wrote them.
 7. **Google sign-in.** In Google Cloud › Clients, add the authorised JavaScript origin `https://<your-site>.vercel.app` and the redirect URI `https://<your-site>.vercel.app/api/auth/google/callback`. On the consent screen (Branding), give the home page `https://<your-site>.vercel.app`, the privacy policy `/privacy` and the terms `/terms` on that address; Google asks for all three before it lets anyone outside the test users sign in. Then publish it.
 8. **File storage (Neon, optional).** Without it, files are kept in the database, 150 MB a person. In the Neon console › the project › Storage, create a private bucket named `zanora-files` (another name goes in `FILES_BUCKET`). Then press Connect › Storage › `.env` › Copy credentials, and paste into the **Key** box of a new environment variable in the API project: Vercel splits it into `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. Choose **Secret** and Production, save and redeploy. `AWS_REGION` does no harm: Vercel sets its own, so the API reads the region from the endpoint. Files already in the database move over on the following ticks.
+9. **Nightly backups.** Neon's free plan keeps only about 6 hours of history, so `.github/workflows/backup.yml` copies the whole database every night at 23:00 UTC. It reads the copy back into an empty database to check it, then keeps it in file storage (step 8) under `backups/<date-time>/` for 14 days (`BACKUP_KEEP_DAYS`). If the check fails, the run fails and GitHub emails you. The log only shows sizes and error codes, because the repository's logs are public. The copy reads as a role that can see every row but change nothing:
+   - In `psql` (not the SQL Editor, which keeps a history), connected to `companion` as the project's own role (`neondb_owner`):
+     ```sql
+     CREATE ROLE companion_backup NOLOGIN BYPASSRLS CONNECTION LIMIT 2 PASSWORD '<any long throwaway password>';
+     ALTER ROLE companion_backup SET default_transaction_read_only = on;
+     ```
+   - As `companion_owner` (`MIGRATE_DATABASE_URL`):
+     ```sql
+     GRANT CONNECT ON DATABASE companion TO companion_backup;
+     GRANT USAGE ON SCHEMA public TO companion_backup;
+     GRANT SELECT ON ALL TABLES IN SCHEMA public TO companion_backup;
+     GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO companion_backup;
+     ALTER DEFAULT PRIVILEGES FOR ROLE companion_owner IN SCHEMA public GRANT SELECT ON TABLES TO companion_backup;
+     ALTER DEFAULT PRIVILEGES FOR ROLE companion_owner IN SCHEMA public GRANT SELECT ON SEQUENCES TO companion_backup;
+     ```
+   - In the Neon console › Roles › `companion_backup` › Reset password, so Neon makes the real password and it never appears in SQL. Then, as `neondb_owner` again: `ALTER ROLE companion_backup LOGIN;`
+   - Connect › role `companion_backup`, database `companion`, connection pooling **off** › copy the address. In GitHub's Actions secrets (as in step 6), add it as `BACKUP_DATABASE_URL`.
+   - GitHub › Actions › Nightly backup › Run workflow makes the first copy at once.
+
+   **To restore a copy**, download its pieces from Neon › Storage › `zanora-files` › `backups/<date-time>/` and join them in order: `cat 00-of-02 01-of-02 | gunzip > backup.sql`. Make a new database owned by `companion_owner` (Neon › Databases › New database) and read the copy into it, never into the live one: `psql "<its direct address, as neondb_owner>" -v ON_ERROR_STOP=1 -f backup.sql`. Once it looks right, point the API's two database addresses at it, or copy back only what was lost. GitHub pauses scheduled workflows after 60 days without a commit; Actions › Nightly backup shows a button to turn it back on.
 
 Good to know:
 - **Rate limits** count visitors by address. The website names the visitor's address in `x-client-ip` (read from Vercel's own headers) beside `PROXY_SECRET` (`apps/web/proxy.ts`); the API refuses requests without the secret (`403`), except `/health`, and only takes the address from requests that carry it. Without `REDIS_URL` the limits are counted in each function instance, which is looser; add a Redis (Upstash has a free plan) for exact limits.

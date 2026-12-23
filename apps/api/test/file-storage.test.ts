@@ -302,3 +302,73 @@ describe('limits', () => {
     expect(Bucket.from(testConfig(s3.env))).not.toBeNull();
   });
 });
+
+describe('nightly copies of the database (POST /cron/backup)', () => {
+  const NAME = '2026-12-24-2300';
+  const send = (fields: Record<string, string | number>, bytes?: Buffer, a = app, secret = CRON) => {
+    let r = request(a.getHttpServer()).post('/cron/backup');
+    if (secret) r = r.set('Authorization', `Bearer ${secret}`);
+    for (const [k, v] of Object.entries(fields)) r = r.field(k, String(v));
+    return bytes ? r.attach('file', bytes, 'piece') : r;
+  };
+
+  it('keeps each piece in file storage, to be deleted after two weeks, and counts what the copy read', async () => {
+    await su.query('DELETE FROM download_month');
+    const pieces = [randomBytes(FILE_PART_BYTES), randomBytes(1000)];
+    expect((await send({ name: NAME, n: 0, parts: 2, dumped: 5_000_000 }, pieces[0])).body).toEqual({ key: `backups/${NAME}/00-of-02` });
+    expect((await send({ name: NAME, n: 1, parts: 2, dumped: 7 }, pieces[1])).status).toBe(200);
+    expect(s3.objects.get(`backups/${NAME}/00-of-02`)!.equals(pieces[0]!)).toBe(true);
+    expect(s3.objects.get(`backups/${NAME}/01-of-02`)!.equals(pieces[1]!)).toBe(true);
+    const rows = (await su.query(`SELECT key, size, delete_after - now() > interval '13 days 23 hours' AND delete_after - now() <= interval '14 days' AS two_weeks FROM stored_object WHERE key LIKE 'backups/%' ORDER BY key`)).rows;
+    expect(rows).toEqual([
+      { key: `backups/${NAME}/00-of-02`, size: FILE_PART_BYTES, two_weeks: true },
+      { key: `backups/${NAME}/01-of-02`, size: 1000, two_weeks: true },
+    ]);
+    // Only the first piece says how much was read from the database.
+    expect(Number((await su.query('SELECT bytes FROM download_month')).rows[0].bytes)).toBe(5_000_000);
+
+    // Sent again (a retry): the same piece, not a second one.
+    expect((await send({ name: NAME, n: 1, parts: 2 }, pieces[1])).status).toBe(200);
+    expect(await n(`stored_object WHERE key LIKE 'backups/%'`)).toBe(2);
+
+    // Two weeks later the sweep that clears deleted files clears them.
+    await su.query(`UPDATE stored_object SET delete_after = now() - interval '1 second' WHERE key LIKE 'backups/%'`);
+    expect(await sweep()).toBe(2);
+    expect([...s3.objects.keys()].filter((k) => k.startsWith('backups/'))).toEqual([]);
+    expect(await n(`stored_object WHERE key LIKE 'backups/%'`)).toBe(0);
+  });
+
+  it('takes pieces only from the scheduler, and only well-formed ones', async () => {
+    const piece = randomBytes(100);
+    expect((await send({ name: NAME, n: 0, parts: 1 }, piece, app, '')).status).toBe(403);
+    expect((await send({ name: NAME, n: 0, parts: 1 }, piece, app, 'd'.repeat(40))).status).toBe(403);
+    expect((await send({ name: '../files/x', n: 0, parts: 1 }, piece)).status).toBe(400);
+    expect((await send({ name: NAME, n: 1, parts: 1 }, piece)).status).toBe(400);
+    expect((await send({ name: NAME, n: 0, parts: 1 })).status).toBe(400);
+    expect((await send({ name: NAME, n: 0, parts: 1 }, randomBytes(FILE_PART_BYTES + 1))).status).toBe(400);
+    expect(await n(`stored_object WHERE key LIKE 'backups/%'`)).toBe(0);
+    expect([...s3.objects.keys()].filter((k) => k.startsWith('backups/'))).toEqual([]);
+  });
+
+  it('never marks a file’s object for deletion', async () => {
+    const api = new pg.Client({ connectionString: inject('apiUrl') });
+    await api.connect();
+    try {
+      await expect(api.query(`SELECT app_backup_keep('files/00000000-0000-0000-0000-000000000000', 1, 1)`)).rejects.toMatchObject({ code: '22023' });
+      await expect(api.query(`SELECT app_backup_keep('backups/2026-12-24-2300/00-of-01/../x', 1, 1)`)).rejects.toMatchObject({ code: '22023' });
+    } finally {
+      await api.end();
+    }
+  });
+
+  it('refuses a copy when file storage is full, and is off without a bucket', async () => {
+    const full = await start({ STORAGE_FILES_TOTAL_MB: '1' });
+    const r = await send({ name: NAME, n: 0, parts: 1 }, randomBytes(FILE_PART_BYTES), full);
+    expect(r.status).toBe(507);
+    const none = await createApp(testConfig({ CRON_SECRET: CRON }));
+    await none.init();
+    apps.push(none);
+    expect((await send({ name: NAME, n: 0, parts: 1 }, randomBytes(10), none)).status).toBe(503);
+    expect(await n(`stored_object WHERE key LIKE 'backups/%'`)).toBe(0);
+  });
+});

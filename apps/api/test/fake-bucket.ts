@@ -34,7 +34,7 @@ export async function fakeBucket() {
       const no = (status: number, code: string) => res.writeHead(status, { 'content-type': 'application/xml' }).end(`<Error><Code>${code}</Code></Error>`);
       if (state.down) return no(402, 'QuotaExceeded');
       if (!signed(req, body)) return no(403, 'SignatureDoesNotMatch');
-      const key = /^\/test-files\/(files\/[0-9a-f-]{36})$/.exec(req.url!)?.[1];
+      const key = /^\/test-files\/(files\/[0-9a-f-]{36}|backups\/[0-9-]{15}\/[0-9]{2}-of-[0-9]{2})$/.exec(req.url!)?.[1];
       if (!key) return no(404, 'NoSuchBucket');
       if (req.method === 'PUT') {
         objects.set(key, body);

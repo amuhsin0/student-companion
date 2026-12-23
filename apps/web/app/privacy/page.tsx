@@ -52,8 +52,9 @@ export default async function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Until you delete it or your account. Deleting your account (Settings › Delete my account) removes your account and your data from the live database at
-        once. Photos, recordings and files you delete, or that go with your account, are cleared from the file storage soon after, normally within the hour. Copies
-        can stay in the database provider’s backups for a short time before they expire.
+        once. Photos, recordings and files you delete, or that go with your account, are cleared from the file storage soon after, normally within the hour. A
+        copy of the whole database is made every night and kept for 14 days, in case something needs to be put back, so what you delete is
+        gone from those copies too within 14 days.
       </p>
 
       <h2>Your rights</h2>

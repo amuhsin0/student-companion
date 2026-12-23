@@ -62,6 +62,8 @@ const Env = z
     STORAGE_FILES_TOTAL_MB: z.coerce.number().int().min(1).default(4700),
     /** Files stop opening once this much was downloaded in a month, in megabytes. Neon's free plan stops the whole database at 5 GB. */
     STORAGE_DOWNLOADS_MB: z.coerce.number().int().min(1).default(4000),
+    /** How many days the nightly copies of the database (.github/workflows/backup.yml) are kept in file storage. */
+    BACKUP_KEEP_DAYS: z.coerce.number().int().min(1).max(90).default(14),
     /** Google Gemini API key for the AI Tutor. Without it the tutor says it is not set up. Never sent to browsers. */
     GEMINI_API_KEY: z.string().optional(),
     /** The Gemini model for tutoring. Pinned rather than an alias such as gemini-flash-latest, whose newest model can be slow under load. */

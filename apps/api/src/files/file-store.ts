@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { ForbiddenException, HttpException, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
 import { randomUUID } from 'node:crypto';
 import { DbService } from '../common/db.service.js';
@@ -109,6 +109,24 @@ export class FileStore implements OnModuleInit, OnModuleDestroy {
     if (!this.bucket) return true;
     const [bucket] = await tx.$queryRaw<{ size: bigint }[]>`SELECT app_object_total() AS size`;
     return Number(bucket!.size) + size <= this.config.STORAGE_FILES_TOTAL_MB * MB;
+  }
+
+  /**
+   * Keeps one piece of a nightly copy of the database (POST /cron/backup), to be deleted after BACKUP_KEEP_DAYS by sweep().
+   * dumped is how many bytes the copy read from the database: that counts against the month's downloads too, since the host's
+   * monthly limit covers everything read from it.
+   */
+  async keepBackup(name: string, n: number, parts: number, bytes: Uint8Array, dumped?: number) {
+    if (!this.bucket) throw new ServiceUnavailableException('File storage is not set up');
+    const key = `backups/${name}/${String(n).padStart(2, '0')}-of-${String(parts).padStart(2, '0')}`;
+    const [total] = await this.db.client.$queryRaw<{ size: bigint }[]>`SELECT app_object_total() AS size`;
+    if (Number(total!.size) + bytes.length > this.config.STORAGE_FILES_TOTAL_MB * MB) {
+      throw new HttpException('File storage is full, so the backup was not kept', 507);
+    }
+    await this.db.client.$queryRaw`SELECT app_backup_keep(${key}, ${bytes.length}::int, ${this.config.BACKUP_KEEP_DAYS}::int)::text`;
+    await this.bucket.put(key, bytes);
+    if (dumped) await this.db.client.$queryRaw`SELECT app_download_count(${dumped}::bigint, ${Number.MAX_SAFE_INTEGER}::bigint)::text`;
+    return { key };
   }
 
   /** Deletes the objects of files that are gone, and moves files still in the database over. Called by the timer or /cron/tick. */
