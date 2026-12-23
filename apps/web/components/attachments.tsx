@@ -2,10 +2,12 @@
 
 import { ArrowLeft, ArrowRight, Check, Download, HardDrive, ImageIcon, ImagePlus, Mic, Music, Pause, PencilLine, Play, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Folder } from '@/lib/courses';
 import { clock, filesApi, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Place, type Storage, type StudyFile } from '@/lib/files';
 import { photoToKeep } from '@/lib/photo';
 import { onRecordingSaved, startRecording, useRecorder } from '@/lib/recorder';
 import { fileSize } from '@/lib/tutor';
+import { MoveToFolder } from './folders';
 import { useI18n } from './i18n-provider';
 import { LoadingLine } from './ui';
 
@@ -32,12 +34,18 @@ function lengthOf(file: Blob): Promise<number | null> {
  * A person's own photos and voice recordings on a course or a note: add, look at, listen to, rename, save to the device and
  * delete. `ready` gives the course or note to put a new one on; a note that was never saved is saved first.
  */
-export function Attachments({ uni, place, ready, name }: {
+export function Attachments({ uni, place, ready, name, folder = null, folders = [], onFoldersChanged }: {
   uni: string;
   place: Place | null;
   ready?: () => Promise<Place | null>;
   /** The course's or note's name, for a recording's title. */
   name: string;
+  /** On a course: the person's open folder. Only its files show, and new ones go into it. */
+  folder?: string | null;
+  /** The person's folders on the course, to move files between. */
+  folders?: Folder[];
+  /** After a file was added to, moved between or taken out of folders, so their counts can be read again. */
+  onFoldersChanged?: () => void;
 }) {
   const { t, err, fill, date } = useI18n();
   const tf = t.files;
@@ -53,6 +61,10 @@ export function Attachments({ uni, place, ready, name }: {
   const at = place ? ('courseId' in place ? place.courseId : place.noteId) : null;
   const here = useRef(at);
   here.current = at;
+  const changed = useRef(onFoldersChanged);
+  changed.current = onFoldersChanged;
+  /** Where new files go: the open folder, on a course. */
+  const into = (to: Place): Place & { folderId?: string | null } => ('courseId' in to && folder ? { ...to, folderId: folder } : to);
 
   const load = useCallback(async () => {
     if (!place) return setFiles([]);
@@ -74,9 +86,13 @@ export function Attachments({ uni, place, ready, name }: {
     setError(null);
     void load();
   }, [load, at]);
-  useEffect(() => onRecordingSaved((f) => (f.courseId ?? f.noteId) === here.current && void load()), [load]);
+  useEffect(() => onRecordingSaved((f) => {
+    if ((f.courseId ?? f.noteId) !== here.current) return;
+    void load();
+    changed.current?.();
+  }), [load]);
 
-  const send = useCallback((to: Place, label: string, make: () => Promise<{ kind: 'photo' | 'audio'; blob: Blob; thumb?: string | null; durationSec?: number | null; filename: string }>) => {
+  const send = useCallback((to: Place & { folderId?: string | null }, label: string, make: () => Promise<{ kind: 'photo' | 'audio'; blob: Blob; thumb?: string | null; durationSec?: number | null; filename: string }>) => {
     const key = nextKey++;
     const patch = (p: Partial<Sending>) => setSending((all) => all.map((s) => (s.key === key ? { ...s, ...p } : s)));
     const go = async () => {
@@ -87,6 +103,7 @@ export function Attachments({ uni, place, ready, name }: {
         rememberFile(f.id, blob);
         setSending((all) => all.filter((s) => s.key !== key));
         await latest.current();
+        if (to.folderId) changed.current?.();
       } catch (e) {
         patch({ error: err(e) });
       }
@@ -99,21 +116,23 @@ export function Attachments({ uni, place, ready, name }: {
   const target = async () => place ?? (await ready?.()) ?? null;
 
   const addPhotos = async (chosen: File[]) => {
-    const to = await target();
-    if (!to) return;
+    const found = await target();
+    if (!found) return;
+    const to = into(found);
     // One after another: a phone has the memory to shrink one large photo at a time.
     for (const file of chosen) await send(to, withoutExtension(file.name), async () => ({ kind: 'photo', filename: file.name, ...(await photoToKeep(file)) }));
   };
   const addSounds = async (chosen: File[]) => {
-    const to = await target();
-    if (!to) return;
+    const found = await target();
+    if (!found) return;
+    const to = into(found);
     for (const file of chosen) await send(to, withoutExtension(file.name), async () => ({ kind: 'audio', filename: file.name, blob: file, durationSec: await lengthOf(file) }));
   };
   const record = async () => {
     const to = await target();
     const now = date(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     // A note without a title of its own is already named after this moment.
-    if (to) void startRecording({ uni, ...to, title: name.includes(now) ? name : `${name.slice(0, 120)} · ${now}`, place: name });
+    if (to) void startRecording({ uni, ...into(to), title: name.includes(now) ? name : `${name.slice(0, 120)} · ${now}`, place: name });
   };
   const pick = (input: React.RefObject<HTMLInputElement | null>) => input.current?.click();
   const chosen = (add: (f: File[]) => Promise<void>) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,9 +142,20 @@ export function Attachments({ uni, place, ready, name }: {
     if (list.length) void add(list);
   };
 
-  const pictures = (files ?? []).filter((f) => f.kind === 'photo');
-  const audio = (files ?? []).filter((f) => f.kind === 'audio');
+  const shown = (files ?? []).filter((f) => !folder || f.folderId === folder);
+  const pictures = shown.filter((f) => f.kind === 'photo');
+  const audio = shown.filter((f) => f.kind === 'audio');
   const change = (f: StudyFile) => setFiles((all) => all?.map((x) => (x.id === f.id ? f : x)) ?? null);
+  const move = async (f: StudyFile, folderId: string | null) => {
+    change({ ...f, folderId });
+    try {
+      change(await client.move(f.id, folderId));
+      changed.current?.();
+    } catch (e) {
+      change(f);
+      setError(err(e));
+    }
+  };
   const remove = async (f: StudyFile) => {
     if (!confirm(fill(tf.deleteConfirm, { title: f.title }))) return false;
     try {
@@ -183,7 +213,7 @@ export function Attachments({ uni, place, ready, name }: {
         <>
           {audio.length > 0 && (
             <ul className="space-y-2">
-              {audio.map((f) => <Recording key={f.id} f={f} client={client} onChange={change} onDelete={() => void remove(f)} onError={(e) => setError(err(e))} />)}
+              {audio.map((f) => <Recording key={f.id} f={f} client={client} folders={folders} onMove={(to) => void move(f, to)} onChange={change} onDelete={() => void remove(f)} onError={(e) => setError(err(e))} />)}
             </ul>
           )}
           {pictures.length > 0 && (
@@ -199,7 +229,7 @@ export function Attachments({ uni, place, ready, name }: {
               ))}
             </ul>
           )}
-          {!files.length && !going.length && <p className="text-sm text-muted">{tf.empty}</p>}
+          {!shown.length && !going.length && <p className="text-sm text-muted">{folder ? t.study.folderEmpty : tf.empty}</p>}
         </>
       )}
 
@@ -210,7 +240,17 @@ export function Attachments({ uni, place, ready, name }: {
           {fill(tf.storage, { used: fileSize(storage.used), limit: fileSize(storage.limit) })}
         </div>
       )}
-      {viewing && <Viewer photos={pictures} id={viewing} client={client} onMove={setViewing} onClose={() => setViewing(null)} onChange={change} onDelete={remove} />}
+      {viewing && (
+        <Viewer
+          photos={pictures} id={viewing} client={client} onMove={setViewing} onClose={() => setViewing(null)} onChange={change} onDelete={remove}
+          folders={folders}
+          onFolder={(f, to) => {
+            void move(f, to);
+            // Moved out of the open folder: it is no longer among the photos shown.
+            if (folder && to !== folder) setViewing(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -286,7 +326,7 @@ const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 /** Only one recording plays at a time. */
 let playing: HTMLAudioElement | null = null;
 
-function Recording({ f, client, onChange, onDelete, onError }: { f: StudyFile; client: FilesApi; onChange: (f: StudyFile) => void; onDelete: () => void; onError: (e: unknown) => void }) {
+function Recording({ f, client, folders, onMove, onChange, onDelete, onError }: { f: StudyFile; client: FilesApi; folders: Folder[]; onMove: (folderId: string | null) => void; onChange: (f: StudyFile) => void; onDelete: () => void; onError: (e: unknown) => void }) {
   const { t, fill, parts, date } = useI18n();
   const tf = t.files;
   const audio = useRef<HTMLAudioElement>(null);
@@ -357,6 +397,7 @@ function Recording({ f, client, onChange, onDelete, onError }: { f: StudyFile; c
           <Title f={f} client={client} onChange={onChange} onError={onError} className="text-ink" />
           <p className="text-xs text-muted">{parts([length ? clock(length) : '', date(f.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), fileSize(f.size)])}</p>
         </div>
+        <MoveToFolder folders={folders} value={f.folderId} title={f.title} onMove={onMove} />
         <SaveButton title={f.title} get={(p) => openFile(client, f, p)} filename={saveName(f)} onError={onError} />
         <IconButton icon={Trash2} label={fill(tf.deleteAria, { title: f.title })} danger onClick={onDelete} />
       </div>
@@ -376,7 +417,7 @@ function Recording({ f, client, onChange, onDelete, onError }: { f: StudyFile; c
 }
 
 /** One photo over the whole screen, with the next and the one before a tap, a key or a swipe away. */
-function Viewer({ photos, id, client, onMove, onClose, onChange, onDelete }: { photos: StudyFile[]; id: string; client: FilesApi; onMove: (id: string) => void; onClose: () => void; onChange: (f: StudyFile) => void; onDelete: (f: StudyFile) => Promise<boolean> }) {
+function Viewer({ photos, id, client, onMove, onClose, onChange, onDelete, folders, onFolder }: { photos: StudyFile[]; id: string; client: FilesApi; onMove: (id: string) => void; onClose: () => void; onChange: (f: StudyFile) => void; onDelete: (f: StudyFile) => Promise<boolean>; folders: Folder[]; onFolder: (f: StudyFile, folderId: string | null) => void }) {
   const { t, fill, err, dir } = useI18n();
   const tf = t.files;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -415,6 +456,7 @@ function Viewer({ photos, id, client, onMove, onClose, onChange, onDelete }: { p
       <div className="flex h-full flex-col">
         <div className="flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <div className="min-w-0 flex-1"><Title key={f.id} f={f} client={client} onChange={onChange} onError={(e) => setError(err(e))} className="text-white" /></div>
+          <MoveToFolder light folders={folders} value={f.folderId} title={f.title} onMove={(to) => onFolder(f, to)} />
           <SaveButton key={`s${f.id}`} light title={f.title} get={(p) => openFile(client, f, p)} filename={saveName(f)} onError={(e) => setError(err(e))} />
           <IconButton light icon={Trash2} label={fill(tf.deleteAria, { title: f.title })} onClick={() => void onDelete(f).then((gone) => gone && onClose())} />
           <IconButton light icon={X} label={t.common.close} onClick={onClose} />

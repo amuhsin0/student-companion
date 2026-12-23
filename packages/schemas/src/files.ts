@@ -28,12 +28,18 @@ export const FileBegin = z
     thumb: z.string().max(60_000).regex(/^[A-Za-z0-9+/]+={0,2}$/).nullish(),
     /** From a backup: the file this one replaces, so restoring twice does not add it twice. */
     restoreOf: z.uuid().optional(),
+    /** One of the person's folders on the course. */
+    folderId: z.uuid().nullish(),
   })
   .refine((f) => !!f.courseId !== !!f.noteId, { message: 'A file goes on a course or a note', path: ['courseId'] })
-  .refine((f) => f.kind !== 'upload' || !!f.courseId, { message: 'Course materials go on a course', path: ['courseId'] });
+  .refine((f) => f.kind !== 'upload' || !!f.courseId, { message: 'Course materials go on a course', path: ['courseId'] })
+  .refine((f) => !f.folderId || !!f.courseId, { message: 'Folders are on courses', path: ['folderId'] });
 export type FileBegin = z.infer<typeof FileBegin>;
 
-export const FilePatch = z.object({ title });
+export const FilePatch = z
+  .object({ title, folderId: z.uuid().nullable() })
+  .partial()
+  .refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
 export type FilePatch = z.infer<typeof FilePatch>;
 export const FileQuery = z
   .object({ courseId: z.uuid().optional(), noteId: z.uuid().optional() })

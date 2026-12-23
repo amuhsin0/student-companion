@@ -5,7 +5,7 @@
 import { api, apiResponse } from './auth';
 
 export interface StudyFile {
-  id: string; kind: 'photo' | 'audio'; courseId: string | null; noteId: string | null; title: string; filename: string; mime: string; size: number; parts: number;
+  id: string; kind: 'photo' | 'audio'; courseId: string | null; noteId: string | null; folderId: string | null; title: string; filename: string; mime: string; size: number; parts: number;
   durationSec: number | null; thumb: string | null; createdAt: string;
 }
 export interface Storage { used: number; limit: number }
@@ -13,7 +13,7 @@ export interface Storage { used: number; limit: number }
 export type Place = { courseId: string } | { noteId: string };
 export interface NewFile {
   kind: 'photo' | 'audio' | 'upload'; title: string; filename: string; durationSec?: number | null; thumb?: string | null;
-  courseId?: string | null; noteId?: string | null; restoreOf?: string;
+  courseId?: string | null; noteId?: string | null; folderId?: string | null; restoreOf?: string;
 }
 
 export const PART_BYTES = 3 * 1024 * 1024;
@@ -49,6 +49,8 @@ export function filesApi(universityId: string) {
   return {
     list: (at: Place) => call<{ files: StudyFile[]; storage: Storage }>(`/files?${new URLSearchParams(at)}`),
     rename: (id: string, title: string) => call<StudyFile>(`/files/${id}`, 'PATCH', { title }),
+    /** Into one of the person's folders on its course, or out of it (null). */
+    move: (id: string, folderId: string | null) => call<StudyFile>(`/files/${id}`, 'PATCH', { folderId }),
     remove: (id: string) => call(`/files/${id}`, 'DELETE'),
     /** Sends a file in parts. onProgress gets the share done, 0 to 1. */
     send: async (meta: NewFile, blob: Blob, onProgress?: (share: number) => void): Promise<StudyFile> => {

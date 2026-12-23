@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
+import { ReminderPrompt } from '@/components/reminder-prompt';
 import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, Star, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { TUTOR_ON } from '@/lib/features';
@@ -208,6 +209,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
       <NextExam upcoming={upcoming} courses={courses} plan={plan} risk={risk} className="col-span-12 lg:col-span-4" />
 
       {error && <div className="col-span-12"><ErrorNote text={error} /></div>}
+      <ReminderPrompt className="col-span-12" />
 
       <StatTile tone="navy" className="col-span-6 lg:col-span-3" icon={Clock} label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} spark={last8} href="/planner" />
       <StatTile

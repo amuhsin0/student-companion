@@ -26,6 +26,8 @@ export interface PushRow {
   title: string;
   body: string | null;
   link: string | null;
+  /** The notification's kind (study, deadline...). */
+  kind?: string;
 }
 
 type Send = (sub: webpush.PushSubscription, payload: string, options: webpush.RequestOptions) => Promise<{ statusCode: number }>;
@@ -104,7 +106,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       await this.forget(r.endpoint);
       return false;
     }
-    const payload = JSON.stringify({ id: r.notification_id, title: r.title, body: r.body ?? '', link: r.link ?? '/notifications' });
+    // A newer study reminder takes the place of an older one still on the phone; everything else stands on its own.
+    const payload = JSON.stringify({ id: r.notification_id, title: r.title, body: r.body ?? '', link: r.link ?? '/notifications', tag: r.kind === 'study' ? 'study' : r.notification_id });
     try {
       await this.send({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, payload, {
         vapidDetails: { subject: this.contact, publicKey: this.config.VAPID_PUBLIC_KEY!, privateKey: this.config.VAPID_PRIVATE_KEY! },

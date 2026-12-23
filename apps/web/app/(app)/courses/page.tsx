@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  ArrowLeft, ArrowRight, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, GraduationCap, Images, ListChecks, Megaphone,
+  ArrowLeft, ArrowRight, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, Folders, GraduationCap, Images, ListChecks, Megaphone,
   Mic, PencilLine, Plus, Trash2, Upload, Users, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Attachments } from '@/components/attachments';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
+import { FolderBar, MoveToFolder } from '@/components/folders';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { TUTOR_ON } from '@/lib/features';
@@ -15,19 +16,14 @@ import { getMe } from '@/lib/me';
 import { startRecording, useRecorder } from '@/lib/recorder';
 import {
   colorOf, coursesApi, freeColor,
-  type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult, type TopicStatus,
+  type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult, type Folder,
 } from '@/lib/courses';
 import { documentsApi, fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
 import { CourseForm } from './course-form';
+import { studyUnits, Topics } from './topics';
 
 const TYPES = ['final', 'midterm', 'quiz', 'lab', 'assignment', 'project', 'report'];
 const KINDS = ['lecture', 'lab', 'tutorial', 'seminar'];
-const STATUS_NEXT: Record<TopicStatus, TopicStatus> = { new: 'studied', studied: 'mastered', mastered: 'new' };
-const STATUS_STYLE: Record<TopicStatus, string> = {
-  new: 'bg-bg-subtle text-muted ring-1 ring-line',
-  studied: 'bg-blue-pale text-blue ring-1 ring-blue/20',
-  mastered: 'bg-success/15 text-success ring-1 ring-success/25',
-};
 
 /** Whole days from today to a date (negative when it has passed). */
 const daysUntil = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00') - new Date(new Date().toDateString()).getTime()) / 86_400_000);
@@ -212,18 +208,26 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
   const [editing, setEditing] = useState(false);
   const photo = useCover(uni, c);
   const recorder = useRecorder();
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [folder, setFolder] = useState<string | null>(null);
+  // Read the photos and recordings again after a folder is deleted: the files in it are out of any folder now.
+  const [cleared, setCleared] = useState(0);
+  const loadFolders = useCallback(() => client.folders(id).then(setFolders).catch(() => {}), [client, id]);
   useEffect(() => {
     client.get(id).then(setC).catch(() => setMissing(true));
   }, [client, id, tick]);
+  useEffect(() => { void loadFolders(); }, [loadFolders, tick]);
 
   const back = <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={15} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;
   if (missing) return <>{back}<EmptyState title={co.unavailableTitle} body={co.unavailableBody} /></>;
   if (!c) return <>{back}<div role="status" className="space-y-4"><span className="sr-only">{co.loadingCourse}</span><Skeleton className="h-44 rounded-3xl" /><LoadingBlock rows={3} /></div></>;
   const topicName = (tid: string) => c.topics.find((x) => x.id === tid)?.title;
-  const mastered = c.topics.filter((x) => x.status === 'mastered').length;
-  const studied = c.topics.filter((x) => x.status === 'studied').length;
-  const student = c.myRole === 'student';
-  const masteredText = plural(co.masteredOf, c.topics.length, { done: mastered });
+  // A lecture with topics in it counts as those topics.
+  const units = studyUnits(c.topics);
+  const mastered = units.filter((x) => x.status === 'mastered').length;
+  const studied = units.filter((x) => x.status === 'studied').length;
+  const student = c.studying;
+  const masteredText = plural(co.masteredOf, units.length, { done: mastered });
   const studiedText = fill(co.studiedN, { n: studied });
   const kindName = (k: string) => co.kinds[k] ?? k;
   const studentCount = c.students?.length ?? 0;
@@ -256,12 +260,12 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl"><bdi>{c.title}</bdi></h1>
             <p className="mt-1 text-sm text-white/80">{parts([c.term, c.department?.name, fill(co.difficultyOf, { n: c.difficulty })])}</p>
             {c.lecturers.length > 0 && <p className="mt-1 text-sm text-white/80">{fill(co.taughtBy, { names: list(c.lecturers.map((l) => l.displayName ?? l.email)) })}</p>}
-            {student && c.topics.length > 0 && (
+            {student && units.length > 0 && (
               <div className="mt-4 max-w-sm">
                 <div className="flex justify-between gap-3 text-xs text-white/85"><span>{masteredText}</span><span>{studiedText}</span></div>
                 <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-white/20" role="img" aria-label={fill(co.progressAria, { mastered: masteredText, studied: studiedText })}>
-                  <span className="bar-reveal h-full bg-white" style={{ width: `${(mastered / c.topics.length) * 100}%` }} />
-                  <span className="bar-reveal h-full bg-white/50" style={cssVars({ width: `${(studied / c.topics.length) * 100}%`, '--d': '150ms' })} />
+                  <span className="bar-reveal h-full bg-white" style={{ width: `${(mastered / units.length) * 100}%` }} />
+                  <span className="bar-reveal h-full bg-white/50" style={cssVars({ width: `${(studied / units.length) * 100}%`, '--d': '150ms' })} />
                 </div>
               </div>
             )}
@@ -286,7 +290,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
       {c.canEdit ? <Description c={c} client={client} run={run} busy={busy} /> : c.description && <p dir="auto" className="mb-6 max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink">{c.description}</p>}
 
       <StatRow>
-        <StatTile icon={ListChecks} tone="emerald" label={co.topicsTitle} value={c.topics.length} hint={c.topics.length ? masteredText : co.noTopics} />
+        <StatTile icon={ListChecks} tone="emerald" label={co.topicsTitle} value={units.length} hint={units.length ? masteredText : co.noTopics} />
         <StatTile icon={CalendarClock} tone="amber" label={co.examsTitle} value={upcoming.length} hint={next ? (nextIn === 0 ? t.calendar.today : nextIn === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, nextIn)) : co.nothingScheduled} warn={!!next && nextIn <= 2} />
         <StatTile icon={Clock} tone="indigo" label={co.timetable} value={c.sessions.length} hint={c.sessions.length ? list([...new Set(c.sessions.map((x) => x.weekday))].sort().map((w) => names.daysShort[w])) : co.noClasses} />
         {student
@@ -296,31 +300,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
 
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
         <Section icon={ListChecks} tone="emerald" title={co.topicsTitle} hint={student ? co.topicsHintStudent : co.topicsHintStaff}>
-          <div className="flex flex-wrap gap-1.5 p-4">
-            {c.topics.map((tp) =>
-              student ? (
-                <button key={tp.id} disabled={busy} onClick={() => run(() => client.setStatus(tp.id, STATUS_NEXT[tp.status ?? 'new']))} title={fill(t.setup.topicTitle, { status: t.setup.status[tp.status ?? 'new'] })} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-all active:scale-95 ${STATUS_STYLE[tp.status ?? 'new']}`}>
-                  {tp.status === 'mastered' && <Check size={12} aria-hidden />}
-                  {tp.title}
-                  <span className="sr-only"> ({t.setup.status[tp.status ?? 'new']})</span>
-                </button>
-              ) : (
-                <span key={tp.id} className="inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2.5 py-1 text-xs text-ink ring-1 ring-line">
-                  {tp.title}
-                  {c.canEdit && <button aria-label={fill(co.removeTopicAria, { title: tp.title })} onClick={() => confirm(fill(co.removeTopicConfirm, { title: tp.title })) && run(() => client.removeTopic(c.id, tp.id))} className="text-muted hover:text-error"><X size={12} /></button>}
-                </span>
-              ),
-            )}
-            {!c.topics.length && <p className="text-sm text-muted">{co.noTopics}</p>}
-          </div>
-          {student && c.topics.length > 0 && (
-            <p className="flex flex-wrap gap-3 border-t border-line px-4 py-2.5 text-2xs text-muted">
-              <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-line" />{co.legend.new}</span>
-              <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-blue" />{co.legend.studied}</span>
-              <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-success" />{co.legend.mastered}</span>
-            </p>
-          )}
-          {c.canEdit && <AddTopic onAdd={(title) => run(() => client.addTopic(c.id, title))} busy={busy} />}
+          <Topics c={c} client={client} run={run} busy={busy} />
         </Section>
 
         <Section icon={CalendarClock} tone="amber" title={co.examsTitle} hint={student ? co.examsHintStudent : co.examsHintStaff}>
@@ -352,12 +332,22 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           {c.canEdit && <AddAssessment c={c} client={client} run={run} busy={busy} />}
         </Section>
 
+        <section className="card overflow-hidden lg:col-span-2">
+          <PanelHead icon={Folders} title={t.study.folders} hint={t.study.foldersHint} className="px-5 pt-5" />
+          <FolderBar
+            folders={folders} open={folder} onOpen={setFolder} busy={busy}
+            onAdd={async (name) => { const f = await run(() => client.addFolder(c.id, name)); void loadFolders(); return f; }}
+            onRename={(fid, name) => run(() => client.renameFolder(fid, name))}
+            onRemove={async (f) => { await run(() => client.removeFolder(f.id)); setCleared((n) => n + 1); }}
+          />
+        </section>
+
         <Section icon={Images} tone="violet" title={t.files.title} hint={personal ? t.files.courseHint : t.files.courseHintPrivate}>
-          <Attachments uni={uni} place={{ courseId: c.id }} name={c.title} />
+          <Attachments key={cleared} uni={uni} place={{ courseId: c.id }} name={c.title} folder={folder} folders={folders} onFoldersChanged={() => void loadFolders()} />
         </Section>
 
         <Section icon={FileText} tone="blue" title={co.materials} hint={c.canEdit ? co.materialsHintStaff : co.materialsHintStudent}>
-          <Materials courseId={c.id} canEdit={c.canEdit} docs={docs} run={run} busy={busy} tick={tick} />
+          <Materials courseId={c.id} canEdit={c.canEdit} docs={docs} client={client} run={run} busy={busy} tick={tick} folder={folder} folders={folders} onFoldersChanged={() => void loadFolders()} />
           {TUTOR_ON && <TutorSetting c={c} client={client} run={run} busy={busy} />}
         </Section>
 
@@ -470,17 +460,6 @@ function Description({ c, client, run, busy }: { c: CourseDetail; client: Course
   );
 }
 
-function AddTopic({ onAdd, busy }: { onAdd: (title: string) => Promise<unknown>; busy: boolean }) {
-  const { t } = useI18n();
-  const [title, setTitle] = useState('');
-  return (
-    <form className="flex gap-2 border-t border-line p-3" onSubmit={async (e) => { e.preventDefault(); if (await onAdd(title.trim())) setTitle(''); }}>
-      <input aria-label={t.courses.newTopic} placeholder={t.setup.addTopic} value={title} onChange={(e) => setTitle(e.target.value)} className="input flex-1" />
-      <button disabled={busy || !title.trim()} className="btn-primary"><Plus size={15} aria-hidden />{t.common.add}</button>
-    </form>
-  );
-}
-
 function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: CoursesApi; run: Run; busy: boolean }) {
   const { t } = useI18n();
   const blank = { title: '', type: 'midterm', date: '', time: '', weight: '', topicIds: [] as string[] };
@@ -579,7 +558,11 @@ function Enroll({ c, client, run, busy }: { c: CourseDetail; client: CoursesApi;
   );
 }
 
-function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: string; canEdit: boolean; docs: DocumentsApi; run: Run; busy: boolean; tick: number }) {
+function Materials({ courseId, canEdit, docs, client, run, busy, tick, folder, folders, onFoldersChanged }: {
+  courseId: string; canEdit: boolean; docs: DocumentsApi; client: CoursesApi; run: Run; busy: boolean; tick: number;
+  /** The person's open folder: only its materials show, and new ones go into it. */
+  folder: string | null; folders: Folder[]; onFoldersChanged: () => void;
+}) {
   const { t, fill, plural, parts } = useI18n();
   const co = t.courses;
   const [list, setList] = useState<CourseDocument[] | null>(null);
@@ -590,11 +573,21 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
   useEffect(() => {
     docs.list(courseId).then(setList).catch(() => setList([]));
   }, [docs, courseId, tick]);
+  const shown = list?.filter((d) => !folder || d.folderId === folder) ?? null;
+  const move = async (d: CourseDocument, folderId: string | null) => {
+    setList((all) => all?.map((x) => (x.id === d.id ? { ...x, folderId } : x)) ?? null);
+    try {
+      await client.placeDocument(d.id, folderId);
+      onFoldersChanged();
+    } catch {
+      setList((all) => all?.map((x) => (x.id === d.id ? d : x)) ?? null);
+    }
+  };
 
   return (
     <>
       <ul className="max-h-80 space-y-2 overflow-y-auto p-4">
-        {list?.map((d) => (
+        {shown?.map((d) => (
           <li key={d.id} className="list-row">
             <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${d.status === 'failed' ? 'bg-error/10 text-error' : 'bg-blue-pale text-blue'}`}><FileText size={16} /></span>
             <div className="min-w-0 flex-1">
@@ -615,11 +608,12 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
                 <Bot size={15} />
               </button>
             )}
+            <MoveToFolder folders={folders} value={d.folderId ?? null} title={d.title} onMove={(to) => void move(d, to)} />
             <button aria-label={fill(co.downloadAria, { title: d.title })} onClick={() => run(() => docs.download(d))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><Download size={15} /></button>
             {canEdit && <button aria-label={fill(t.setup.deleteAria, { title: d.title })} onClick={() => confirm(fill(co.deleteDocConfirm, { title: d.title })) && run(() => docs.remove(d.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={15} /></button>}
           </li>
         ))}
-        {list && !list.length && <li className="px-1 text-sm text-muted">{canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
+        {shown && !shown.length && <li className="px-1 text-sm text-muted">{folder ? t.study.folderEmpty : canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
         {!list && <li className="space-y-2 px-4 py-3" role="status"><span className="sr-only">{co.loadingMaterials}</span><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /></li>}
       </ul>
       {canEdit && (
@@ -629,7 +623,13 @@ function Materials({ courseId, canEdit, docs, run, busy, tick }: { courseId: str
           onSubmit={async (e) => {
             e.preventDefault();
             if (!file) return;
-            const r = await run(() => docs.upload(courseId, file, title.trim() || undefined, setShare));
+            const r = await run(async () => {
+              const d = await docs.upload(courseId, file, title.trim() || undefined, setShare);
+              // Into the open folder.
+              if (folder) await client.placeDocument(d.id, folder);
+              return d;
+            });
+            if (r && folder) onFoldersChanged();
             setShare(null);
             if (r) { setFile(null); setTitle(''); setFormKey((k) => k + 1); }
           }}

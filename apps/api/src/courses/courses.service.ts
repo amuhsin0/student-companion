@@ -47,7 +47,7 @@ export class CoursesService {
           archived: q.archived === 'true',
           ...(isUniAdmin() ? {} : { OR: [{ id: { in: [...roleOf.keys()] } }, { departmentId: { in: adminDepartments() } }] }),
         },
-        include: { department: { select: { code: true } }, _count: { select: { topics: true, enrollments: { where: { role: 'STUDENT' } } } } },
+        include: { department: { select: { code: true } }, _count: { select: { topics: { where: { parts: { none: {} } } }, enrollments: { where: { role: 'STUDENT' } } } } },
         orderBy: [{ term: 'desc' }, { title: 'asc' }],
       });
       return rows.map((c) => ({
@@ -62,7 +62,9 @@ export class CoursesService {
 
   get(id: string) {
     return this.db.tx(async (tx) => {
-      const { course, role } = await this.visible(tx, id);
+      const { course, role, enrolled } = await this.visible(tx, id);
+      // Someone enrolled to study it keeps their own progress, even when they also run it (the owner of a personal space).
+      const studying = enrolled === 'STUDENT';
       const full = await tx.course.findUniqueOrThrow({
         where: { id },
         include: {
@@ -72,7 +74,7 @@ export class CoursesService {
           sessions: { orderBy: [{ weekday: 'asc' }, { start: 'asc' }] },
         },
       });
-      const progress = role === 'student' ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: full.topics.map((t) => t.id) } } }) : [];
+      const progress = studying ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: full.topics.map((t) => t.id) } } }) : [];
       const status = new Map(progress.map((p) => [p.topicId, p.status]));
       const staff = role !== 'student';
       // Everyone sees who teaches; only staff see the students.
@@ -87,7 +89,10 @@ export class CoursesService {
         myRole: role,
         canEdit: staff,
         canEnroll: role === 'admin',
-        topics: full.topics.map((t) => ({ id: t.id, title: t.title, position: t.position, ...(role === 'student' ? { status: status.get(t.id) ?? 'new' } : {}) })),
+        studying,
+        topics: full.topics.map((t) => ({
+          id: t.id, title: t.title, position: t.position, kind: t.kind, parentId: t.parentId, ...(studying ? { status: status.get(t.id) ?? 'new' } : {}),
+        })),
         assessments: full.assessments.map(assessmentDto),
         sessions: full.sessions.map(sessionDto),
         lecturers: roster.filter((r) => r.role === 'LECTURER').map((r) => r.user),
@@ -167,25 +172,35 @@ export class CoursesService {
 
   addTopic(courseId: string, body: CourseTopicInput) {
     return this.content(courseId, 'course.topic.add', async (tx) => {
-      const position = body.position ?? (await tx.courseTopic.count({ where: { courseId } }));
-      const t = await tx.courseTopic.create({ data: { universityId: ctx().universityId!, courseId, title: body.title, position } });
-      return { id: t.id, title: t.title, position: t.position };
+      const parentId = body.kind === 'topic' ? (body.parentId ?? null) : null;
+      if (parentId) await this.lecture(tx, courseId, parentId);
+      const position = body.position ?? (await tx.courseTopic.count({ where: { courseId, parentId } }));
+      const t = await tx.courseTopic.create({ data: { universityId: ctx().universityId!, courseId, title: body.title, position, kind: body.kind, parentId } });
+      return topicDto(t);
     });
   }
   updateTopic(courseId: string, id: string, body: CourseTopicPatch) {
     return this.content(courseId, 'course.topic.update', async (tx) => {
-      await this.child(tx.courseTopic.findFirst({ where: { id, courseId }, select: { id: true } }), 'Topic');
-      const t = await tx.courseTopic.update({ where: { id }, data: body });
-      return { id: t.id, title: t.title, position: t.position };
+      const t = await this.child(tx.courseTopic.findFirst({ where: { id, courseId }, select: { id: true, kind: true, parentId: true } }), 'Topic');
+      let position = body.position;
+      if (body.parentId !== undefined && body.parentId !== t.parentId) {
+        if (t.kind === 'lecture') throw new BadRequestException('A lecture cannot go inside another');
+        if (body.parentId) await this.lecture(tx, courseId, body.parentId);
+        // Moved to the end of where it went, unless a place was given.
+        position ??= await tx.courseTopic.count({ where: { courseId, parentId: body.parentId } });
+      }
+      return topicDto(await tx.courseTopic.update({ where: { id }, data: { title: body.title, position, parentId: body.parentId } }));
     });
   }
   removeTopic(courseId: string, id: string) {
     return this.content(courseId, 'course.topic.remove', async (tx) => {
       await this.child(tx.courseTopic.findFirst({ where: { id, courseId }, select: { id: true } }), 'Topic');
+      // A lecture goes with the topics inside it.
+      const gone = new Set([id, ...(await tx.courseTopic.findMany({ where: { parentId: id }, select: { id: true } })).map((x) => x.id)]);
       await tx.courseTopic.delete({ where: { id } });
-      // Assessments that listed it no longer do.
-      for (const a of await tx.courseAssessment.findMany({ where: { courseId, topicIds: { has: id } }, select: { id: true, topicIds: true } })) {
-        await tx.courseAssessment.update({ where: { id: a.id }, data: { topicIds: a.topicIds.filter((x) => x !== id) } });
+      // Assessments that listed them no longer do.
+      for (const a of await tx.courseAssessment.findMany({ where: { courseId, topicIds: { hasSome: [...gone] } }, select: { id: true, topicIds: true } })) {
+        await tx.courseAssessment.update({ where: { id: a.id }, data: { topicIds: a.topicIds.filter((x) => !gone.has(x)) } });
       }
       return { ok: true };
     });
@@ -348,6 +363,13 @@ export class CoursesService {
     return row;
   }
 
+  /** A lecture of this course, to put a topic in. */
+  private async lecture(tx: Tx, courseId: string, id: string) {
+    const l = await tx.courseTopic.findFirst({ where: { id, courseId }, select: { kind: true } });
+    if (!l) throw new NotFoundException('Lecture not found');
+    if (l.kind !== 'lecture') throw new BadRequestException('Topics go inside a lecture, not inside another topic');
+  }
+
   private async topicsOf(tx: Tx, courseId: string, ids: string[]) {
     if (!ids.length) return;
     const n = await tx.courseTopic.count({ where: { courseId, id: { in: ids } } });
@@ -380,6 +402,9 @@ const summary = (c: CourseRow) => ({
 const assessmentDto = (a: { id: string; title: string; type: string; date: Date; time: string | null; weightPercent: number | null; topicIds: string[] }) => ({
   id: a.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, weightPercent: a.weightPercent, topicIds: a.topicIds,
 });
+const topicDto = (t: { id: string; title: string; position: number; kind: string; parentId: string | null }) => ({
+  id: t.id, title: t.title, position: t.position, kind: t.kind, parentId: t.parentId,
+});
 const sessionDto = (s: { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }) => ({
   id: s.id, kind: s.kind, weekday: s.weekday, start: s.start, end: s.end, location: s.location,
 });
@@ -391,7 +416,7 @@ export async function visibleCourse(tx: Tx, id: string) {
   const e = await tx.enrollment.findFirst({ where: { courseId: id, userId: me() }, select: { role: true } });
   const role = myRole(course.departmentId, e?.role);
   if (!role) throw notFound();
-  return { course, role };
+  return { course, role, enrolled: e?.role ?? null };
 }
 
 /** As visibleCourse(), but the caller must be the course's staff (and admins signed in with two factors). */

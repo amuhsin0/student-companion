@@ -27,8 +27,10 @@ import { AiProvider, GeminiProvider } from './ai/ai.provider.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { DocumentsService } from './documents/documents.service.js';
 import { FilesController } from './files/files.controller.js';
+import { FoldersController } from './files/folders.controller.js';
 import { FileStore } from './files/file-store.js';
 import { FilesService } from './files/files.service.js';
+import { FoldersService } from './files/folders.service.js';
 import { BackupController } from './backup/backup.controller.js';
 import { BackupService } from './backup/backup.service.js';
 import { TutorController } from './tutor/tutor.controller.js';
@@ -70,6 +72,7 @@ export class AppModule implements NestModule {
         NotificationsController,
         DocumentsController,
         FilesController,
+        FoldersController,
         BackupController,
         TutorController,
         PushController,
@@ -91,6 +94,7 @@ export class AppModule implements NestModule {
         DocumentsService,
         FileStore,
         FilesService,
+        FoldersService,
         BackupService,
         TutorService,
         { provide: AiProvider, useClass: GeminiProvider },

@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import { api } from './auth';
 import { currentUniversity } from './me';
 
-export type NotificationKind = 'announcement' | 'course_change' | 'enrolled' | 'deadline' | 'at_risk' | 'ai_budget';
+export type NotificationKind = 'study' | 'announcement' | 'course_change' | 'enrolled' | 'deadline' | 'at_risk' | 'ai_budget';
 export interface AppNotification {
   id: string; kind: NotificationKind; title: string; body: string | null; link: string | null;
   courseId: string | null; read: boolean; createdAt: string;
 }
-export interface NotificationPrefs { kinds: NotificationKind[]; muted: NotificationKind[] }
+/** studyTime: when the daily study reminder comes (HH:MM), or null to learn it from when they study. */
+export interface NotificationPrefs { kinds: NotificationKind[]; muted: NotificationKind[]; studyTime: string | null }
 
 
 export function notificationsApi(universityId: string) {
@@ -30,7 +31,8 @@ export function notificationsApi(universityId: string) {
     readAll: () => call<{ updated: number }>('/read-all', 'POST'),
     remove: (id: string) => call(`/${id}`, 'DELETE'),
     prefs: () => call<NotificationPrefs>('/preferences'),
-    setPrefs: (muted: NotificationKind[]) => call<NotificationPrefs>('/preferences', 'PUT', { muted }),
+    setPrefs: (muted: NotificationKind[], studyTime?: string | null) =>
+      call<NotificationPrefs>('/preferences', 'PUT', { muted, ...(studyTime !== undefined ? { studyTime } : {}) }),
   };
 }
 

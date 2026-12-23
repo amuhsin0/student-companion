@@ -8,6 +8,8 @@ export interface CourseDocument {
   id: string; courseId: string; title: string; filename: string; mime: string; size: number;
   status: 'processing' | 'ready' | 'failed'; error: string | null; pageCount: number; aiEnabled: boolean;
   createdAt: string; updatedAt: string;
+  /** The person's own folder on the course it is in, if any. */
+  folderId?: string | null;
 }
 export interface DocumentText extends CourseDocument { passages: { id: string; page: number; text: string }[] }
 export interface SearchHit { chunkId: string; documentId: string; courseId: string; title: string; page: number; text: string }

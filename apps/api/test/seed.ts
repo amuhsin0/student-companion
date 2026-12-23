@@ -159,6 +159,16 @@ INSERT INTO document_file (document_id, university_id, bytes) VALUES
 INSERT INTO document_chunk (id, university_id, document_id, course_id, page, position, text) VALUES
   (gen_random_uuid(), '${SEED.uniA}', '${SEED.docA}', '${SEED.officialA}', 1, 0, 'Seed passage about entropy in university A'),
   (gen_random_uuid(), '${SEED.uniB}', '${SEED.docB}', '${SEED.officialB}', 1, 0, 'Seed passage about entropy in university B');
+-- A folder of adminA's and adminB's own on their course, with the course document in it, and a study reminder each.
+INSERT INTO course_folder (id, university_id, user_id, course_id, name, updated_at) VALUES
+  ('0193a000-0000-7000-8000-0000000f01a0', '${SEED.uniA}', '${SEED.adminA}', '${SEED.officialA}', 'Seed folder A', now()),
+  ('0193a000-0000-7000-8000-0000000f01b0', '${SEED.uniB}', '${SEED.adminB}', '${SEED.officialB}', 'Seed folder B', now());
+INSERT INTO document_place (user_id, document_id, university_id, folder_id) VALUES
+  ('${SEED.adminA}', '${SEED.docA}', '${SEED.uniA}', '0193a000-0000-7000-8000-0000000f01a0'),
+  ('${SEED.adminB}', '${SEED.docB}', '${SEED.uniB}', '0193a000-0000-7000-8000-0000000f01b0');
+INSERT INTO study_nudge (user_id, university_id, day, slot) VALUES
+  ('${SEED.adminA}', '${SEED.uniA}', '2099-01-01', 'day'),
+  ('${SEED.adminB}', '${SEED.uniB}', '2099-01-01', 'day');
 INSERT INTO tutor_thread (id, university_id, user_id, title, updated_at) VALUES
   ('${SEED.threadA}', '${SEED.uniA}', '${SEED.adminA}', 'Seed thread A', now()),
   ('${SEED.threadB}', '${SEED.uniB}', '${SEED.adminB}', 'Seed thread B', now());

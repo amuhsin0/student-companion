@@ -18,7 +18,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
 });
 
-// Push notifications from the API (see lib/push.ts). The payload is { id, title, body, link }.
+// Push notifications from the API (see lib/push.ts). The payload is { id, title, body, link, tag }. Study reminders share the
+// tag 'study', so a newer one takes the place of one still showing; every other notification stands on its own.
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -27,13 +28,18 @@ self.addEventListener('push', (event) => {
     data = { title: event.data ? event.data.text() : '' };
   }
   const link = typeof data.link === 'string' && data.link.startsWith('/') && !data.link.startsWith('//') ? data.link : '/notifications';
+  const tag = typeof data.tag === 'string' && data.tag ? data.tag : data.id || undefined;
   event.waitUntil(
     self.registration.showNotification(data.title || 'ZANORA', {
       body: data.body || '',
       icon: '/icon-192.png',
       // The phone's status bar draws only a shape, in one colour: this is the mark as a white shape.
       badge: '/badge.png',
-      tag: data.id || undefined,
+      tag,
+      // A replacement still buzzes, as an app's reminder does.
+      renotify: !!tag,
+      vibrate: [80, 40, 80],
+      timestamp: Date.now(),
       data: { link },
     }),
   );

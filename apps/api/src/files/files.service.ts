@@ -21,9 +21,9 @@ const ABANDONED_MS = 24 * 3600_000;
 
 const TOO_BIG: Record<FileKind, string> = { audio: 'Recordings can be up to 60 MB', photo: 'Photos can be up to 15 MB', upload: 'Files can be up to 15 MB' };
 
-type FileRow = { id: string; kind: string; courseId: string | null; noteId: string | null; title: string; filename: string; mime: string; size: number; parts: number; durationSec: number | null; thumb: Uint8Array | null; createdAt: Date };
+type FileRow = { id: string; kind: string; courseId: string | null; noteId: string | null; folderId: string | null; title: string; filename: string; mime: string; size: number; parts: number; durationSec: number | null; thumb: Uint8Array | null; createdAt: Date };
 const dto = (f: FileRow) => ({
-  id: f.id, kind: f.kind, courseId: f.courseId, noteId: f.noteId, title: f.title, filename: f.filename, mime: f.mime, size: f.size, parts: f.parts, durationSec: f.durationSec,
+  id: f.id, kind: f.kind, courseId: f.courseId, noteId: f.noteId, folderId: f.folderId, title: f.title, filename: f.filename, mime: f.mime, size: f.size, parts: f.parts, durationSec: f.durationSec,
   thumb: f.thumb ? `data:${sniff(f.thumb)?.mime ?? 'image/webp'};base64,${Buffer.from(f.thumb).toString('base64')}` : null, createdAt: f.createdAt,
 });
 
@@ -59,6 +59,7 @@ export class FilesService {
       await tx.studyFile.deleteMany({ where: { OR: [{ status: 'uploading' }, { kind: 'upload' }], createdAt: { lt: new Date(Date.now() - ABANDONED_MS) } } });
       if (body.courseId) await (kind === 'upload' ? editableCourse(tx, body.courseId) : visibleCourse(tx, body.courseId));
       if (body.noteId && !(await tx.studyNote.findFirst({ where: { id: body.noteId }, select: { id: true } }))) throw new NotFoundException('Note not found');
+      if (body.folderId) await this.folderOn(tx, body.folderId, body.courseId!);
       let id: string | undefined;
       if (body.restoreOf) {
         id = restoredId(who(), body.restoreOf);
@@ -70,7 +71,7 @@ export class FilesService {
       const f = await tx.studyFile.create({
         data: {
           ...(id ? { id } : {}), ...who(), kind, title: body.title, filename: body.filename.replace(/[\\/]/g, '_'), mime: UNKNOWN, size: body.size, parts: partsOf(body.size),
-          courseId: body.courseId ?? null, noteId: body.noteId ?? null, durationSec: body.durationSec ?? null, thumb: thumb && kind === 'photo' ? new Uint8Array(thumb) : null,
+          courseId: body.courseId ?? null, noteId: body.noteId ?? null, folderId: kind === 'upload' ? null : (body.folderId ?? null), durationSec: body.durationSec ?? null, thumb: thumb && kind === 'photo' ? new Uint8Array(thumb) : null,
         },
       });
       return { id: f.id, parts: f.parts, partBytes: FILE_PART_BYTES };
@@ -127,9 +128,19 @@ export class FilesService {
 
   update(id: string, body: FilePatch) {
     return this.db.tx(async (tx) => {
-      if (!(await tx.studyFile.findFirst({ where: { id }, select: { id: true } }))) throw notFound();
-      return dto(await tx.studyFile.update({ where: { id }, data: { title: body.title } }));
+      const f = await tx.studyFile.findFirst({ where: { id }, select: { courseId: true } });
+      if (!f) throw notFound();
+      if (body.folderId) {
+        if (!f.courseId) throw new BadRequestException('Folders are on courses');
+        await this.folderOn(tx, body.folderId, f.courseId);
+      }
+      return dto(await tx.studyFile.update({ where: { id }, data: { title: body.title, folderId: body.folderId } }));
     });
+  }
+
+  /** One of the person's folders on this course. */
+  private async folderOn(tx: Tx, folderId: string, courseId: string) {
+    if (!(await tx.courseFolder.findFirst({ where: { id: folderId, courseId }, select: { id: true } }))) throw new NotFoundException('Folder not found');
   }
 
   remove(id: string) {

@@ -68,6 +68,9 @@ model University {
   courseCovers        CourseCover[]
   studyFiles          StudyFile[]
   studyFileParts      StudyFilePart[]
+  courseFolders       CourseFolder[]
+  documentPlaces      DocumentPlace[]
+  studyNudges         StudyNudge[]
 
   @@map("university")
 }
@@ -126,6 +129,9 @@ model User {
   pushSubscriptions   PushSubscription[]
   tutorThreads        TutorThread[]
   studyFiles          StudyFile[]
+  courseFolders       CourseFolder[]
+  documentPlaces      DocumentPlace[]
+  studyNudges         StudyNudge[]
 
   @@map("users")
 }
@@ -513,6 +519,7 @@ model Course {
   documents        Document[]
   cover            CourseCover?
   studyFiles       StudyFile[]
+  folders          CourseFolder[]
 
   @@unique([id, universityId])
   @@unique([universityId, code, term])
@@ -526,14 +533,21 @@ model CourseTopic {
   courseId     String                @map("course_id") @db.Uuid
   position     Int                   @default(0)
   title        String
+  /// topic, or lecture: a heading that can hold topics of its own.
+  kind         String                @default("topic")
+  /// The lecture this topic is part of, if any. One level only: a lecture is never inside anything.
+  parentId     String?               @map("parent_id") @db.Uuid
   createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   university   University            @relation(fields: [universityId], references: [id], onDelete: Restrict)
   course       Course                @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  parent       CourseTopic?          @relation("LectureTopics", fields: [parentId, universityId], references: [id, universityId], onDelete: Cascade)
+  parts        CourseTopic[]         @relation("LectureTopics")
   progress     CourseTopicProgress[]
 
   @@unique([id, universityId])
   @@index([courseId])
+  @@index([parentId])
   @@map("course_topic")
 }
 
@@ -645,6 +659,8 @@ model NotificationPreference {
   userId       String     @map("user_id") @db.Uuid
   /// Kinds the person has turned off. They are not shown; reminders of those kinds are not written.
   muted        String[]   @default([])
+  /// When study reminders come, "HH:MM" in the person's time zone. Null: around the time they usually study.
+  studyTime    String?    @map("study_time")
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -694,6 +710,7 @@ model Document {
   course       Course          @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
   file         DocumentFile?
   chunks       DocumentChunk[]
+  places       DocumentPlace[]
 
   @@index([universityId, courseId])
   @@map("document")
@@ -834,6 +851,8 @@ model StudyFile {
   /// How many pieces the bytes are kept in (study_file_part).
   parts        Int
   durationSec  Int?            @map("duration_sec")
+  /// One of the owner's folders on the same course, or none.
+  folderId     String?         @map("folder_id") @db.Uuid
   /// uploading until every part has arrived and been checked, then ready.
   status       String          @default("uploading")
   /// A small preview of a photo, for lists.
@@ -844,12 +863,14 @@ model StudyFile {
   user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   course       Course?         @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
   note         StudyNote?      @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+  folder       CourseFolder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
   pieces       StudyFilePart[]
 
   @@unique([id, userId])
   @@index([universityId, userId])
   @@index([courseId])
   @@index([noteId])
+  @@index([folderId])
   @@map("study_file")
 }
 
@@ -867,6 +888,59 @@ model StudyFilePart {
 
   @@id([fileId, n])
   @@map("study_file_part")
+}
+
+/// A folder a person keeps a course's files in: photos, recordings and the course's materials. Their own: nobody
+/// else sees it, and deleting it leaves the files on the course.
+model CourseFolder {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  universityId String          @map("university_id") @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  courseId     String          @map("course_id") @db.Uuid
+  name         String
+  position     Int             @default(0)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University      @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course       Course          @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  files        StudyFile[]
+  places       DocumentPlace[]
+
+  @@index([universityId, userId])
+  @@index([courseId])
+  @@map("course_folder")
+}
+
+/// Which of a person's folders a course material is in, for that person. Materials are shared by the whole course.
+model DocumentPlace {
+  userId       String       @map("user_id") @db.Uuid
+  documentId   String       @map("document_id") @db.Uuid
+  universityId String       @map("university_id") @db.Uuid
+  folderId     String       @map("folder_id") @db.Uuid
+  university   University   @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  folder       CourseFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@id([userId, documentId])
+  @@index([folderId])
+  @@map("document_place")
+}
+
+/// A study reminder that was written: which day (in the person's time zone) and which one (day: at their study time,
+/// saver: their streak is about to end, streak: a streak to celebrate). Deleting the notification leaves this.
+model StudyNudge {
+  userId       String     @map("user_id") @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  day          DateTime   @db.Date
+  slot         String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, universityId, day, slot])
+  @@map("study_nudge")
 }
 
 /// An object in file storage (an S3 bucket). The API's role reaches it only through the app_object_ functions.

@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Bell, Bot, CalendarClock, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Bell, Bot, CalendarClock, Flame, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -14,6 +14,7 @@ import {
 
 const PAGE = 30;
 const ICON: Record<NotificationKind, { icon: LucideIcon; tone: Tone }> = {
+  study: { icon: Flame, tone: 'amber' },
   announcement: { icon: Megaphone, tone: 'blue' },
   course_change: { icon: PenLine, tone: 'indigo' },
   enrolled: { icon: GraduationCap, tone: 'emerald' },

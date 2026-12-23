@@ -29,7 +29,10 @@ export interface CourseSummary {
   tutorMode: 'open' | 'hints' | 'off';
   departmentId: string | null; department: string | null; topics: number; students: number; myRole: MyRole;
 }
-export interface CourseTopic { id: string; title: string; position: number; status?: TopicStatus }
+/** A topic, or a lecture with topics inside it (parentId names the lecture). */
+export interface CourseTopic { id: string; title: string; position: number; kind: 'topic' | 'lecture'; parentId: string | null; status?: TopicStatus }
+/** A person's own folder on a course, to sort its files into. */
+export interface Folder { id: string; courseId: string; name: string; position: number; count: number }
 export interface CourseAssessment { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[] }
 export interface CourseSession { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }
 export interface Person { id: string; email: string; displayName: string | null }
@@ -39,6 +42,8 @@ export interface CourseDetail {
   tutorMode: 'open' | 'hints' | 'off';
   department: { id: string; code: string; name: string } | null;
   myRole: MyRole; canEdit: boolean; canEnroll: boolean;
+  /** They study it (enrolled as a student, as everyone is on their own courses): topics carry their status. */
+  studying: boolean;
   topics: CourseTopic[]; assessments: CourseAssessment[]; sessions: CourseSession[];
   lecturers: Person[]; students?: (Person & { enrolledAt: string })[];
 }
@@ -62,7 +67,9 @@ export function coursesApi(universityId: string) {
       return api<CourseSummary>(`${c(id)}/cover`, { method: 'PUT', universityId, body: form });
     },
     removeCover: (id: string) => call<CourseSummary>(`${c(id)}/cover`, 'DELETE'),
-    addTopic: (id: string, title: string) => call(`${c(id)}/topics`, 'POST', { title }),
+    addTopic: (id: string, title: string, kind: 'topic' | 'lecture' = 'topic', parentId: string | null = null) =>
+      call<CourseTopic>(`${c(id)}/topics`, 'POST', { title, kind, ...(parentId ? { parentId } : {}) }),
+    moveTopic: (id: string, tid: string, parentId: string | null) => call<CourseTopic>(`${c(id)}/topics/${tid}`, 'PATCH', { parentId }),
     removeTopic: (id: string, tid: string) => call(`${c(id)}/topics/${tid}`, 'DELETE'),
     addAssessment: (id: string, b: Omit<CourseAssessment, 'id'>) => call(`${c(id)}/assessments`, 'POST', b),
     removeAssessment: (id: string, aid: string) => call(`${c(id)}/assessments/${aid}`, 'DELETE'),
@@ -73,6 +80,12 @@ export function coursesApi(universityId: string) {
     /** A student's own status on a topic lives with My Planner. */
     setStatus: (tid: string, status: TopicStatus) => call(`/planner/topics/${tid}`, 'PATCH', { status }),
     announce: (id: string, b: { title: string; body: string }) => call<{ sent: number }>(`${c(id)}/announcements`, 'POST', b),
+    folders: (id: string) => call<Folder[]>(`${c(id)}/folders`),
+    addFolder: (id: string, name: string) => call<Folder>(`${c(id)}/folders`, 'POST', { name }),
+    renameFolder: (fid: string, name: string) => call<Folder>(`/folders/${fid}`, 'PATCH', { name }),
+    removeFolder: (fid: string) => call(`/folders/${fid}`, 'DELETE'),
+    /** Puts a course material in one of the person's folders, or takes it out (null). */
+    placeDocument: (docId: string, folderId: string | null) => call(`/documents/${docId}/folder`, 'PUT', { folderId }),
     departments: () => call<Department[]>('/departments'),
     addDepartment: (name: string) => call<Department>('/departments', 'POST', { name }),
     removeDepartment: (id: string) => call(`/departments/${id}`, 'DELETE'),

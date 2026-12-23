@@ -63,7 +63,10 @@ export class DocumentsService {
   list(courseId: string) {
     return this.db.tx(async (tx) => {
       await visibleCourse(tx, courseId);
-      return (await tx.document.findMany({ where: { courseId }, orderBy: { createdAt: 'desc' } })).map(dto);
+      const docs = await tx.document.findMany({ where: { courseId }, orderBy: { createdAt: 'desc' } });
+      // Which of the caller's own folders each is in (row-level security shows only theirs).
+      const places = new Map((await tx.documentPlace.findMany({ where: { documentId: { in: docs.map((d) => d.id) } } })).map((p) => [p.documentId, p.folderId]));
+      return docs.map((d) => ({ ...dto(d), folderId: places.get(d.id) ?? null }));
     });
   }
 

@@ -26,7 +26,9 @@ export const Backup = z.object({
     }),
     2000,
   ),
-  courseTopics: rows(z.object({ id, courseId: id, position: z.number().int().min(0).max(1_000_000), title: text(160) })),
+  courseTopics: rows(
+    z.object({ id, courseId: id, position: z.number().int().min(0).max(1_000_000), title: text(160), kind: z.enum(['topic', 'lecture']).catch('topic'), parentId: ref.default(null) }),
+  ),
   courseAssessments: rows(
     z.object({ id, courseId: id, title: text(160), type: z.enum(ASSESSMENT_TYPES), date: when, time: hhmm.nullable(), weightPercent: z.number().int().min(0).max(100).nullable(), topicIds: z.array(id).max(100) }),
   ),
@@ -91,8 +93,11 @@ export const Backup = z.object({
   /** Kinds of notification they turned off. */
   muted: z.array(text(40)).max(50).default([]),
   // What is in the backup file beside this JSON: the bytes of files/<id>, documents/<id> and covers/<courseId>.
+  /** Their own folders on courses, and which folder each file and course material was in. */
+  folders: rows(z.object({ id, courseId: id, name: text(80), position: z.number().int().min(0).max(1_000_000) }), 2000),
+  documentPlaces: rows(z.object({ documentId: id, folderId: id })),
   files: rows(
-    z.object({ id, kind: z.enum(['photo', 'audio']), courseId: ref, noteId: ref, title: text(200), filename: text(200), size: z.number().int().min(1), durationSec: z.number().int().min(0).nullable(), thumb: z.string().max(60_000).nullable() }),
+    z.object({ id, kind: z.enum(['photo', 'audio']), courseId: ref, noteId: ref, folderId: ref.default(null), title: text(200), filename: text(200), size: z.number().int().min(1), durationSec: z.number().int().min(0).nullable(), thumb: z.string().max(60_000).nullable() }),
   ),
   documents: rows(z.object({ id, courseId: id, title: text(200), filename: text(200), size: z.number().int().min(1), aiEnabled: z.boolean() })),
   covers: z.array(id).max(2000).default([]),

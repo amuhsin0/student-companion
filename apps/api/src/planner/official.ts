@@ -39,7 +39,36 @@ export async function enrolledCourses(tx: Tx, who: Who) {
   const topicIds = courses.flatMap((c) => c.topics.map((t) => t.id));
   const progress = topicIds.length ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: topicIds } } }) : [];
   const status = new Map(progress.map((p) => [p.topicId, p.status as Status]));
-  return courses.map((c) => ({ ...c, topics: c.topics.map((t) => ({ ...t, status: status.get(t.id) ?? ('new' as Status) })) }));
+  return courses.map((c) => {
+    const { units, partsOf } = studyUnits(c.topics);
+    return {
+      ...c,
+      topics: units.map((t) => ({ ...t, status: status.get(t.id) ?? ('new' as Status) })),
+      // An exam that covers a lecture covers the topics in it.
+      assessments: c.assessments.map((a) => ({ ...a, topicIds: [...new Set(a.topicIds.flatMap((id) => partsOf.get(id) ?? [id]))] })),
+    };
+  });
+}
+
+type TopicLike = { id: string; title: string; kind: string; parentId: string | null };
+/**
+ * What a student studies on a course: its topics, and lectures with nothing inside them. A lecture's topics stand in for
+ * it, in their order, named after it ("Lecture 3 · Fourier series"). partsOf gives each such lecture's topics.
+ */
+export function studyUnits<T extends TopicLike>(topics: T[]): { units: T[]; partsOf: Map<string, string[]> } {
+  const inside = new Map<string, T[]>();
+  for (const t of topics) if (t.parentId) inside.set(t.parentId, [...(inside.get(t.parentId) ?? []), t]);
+  const units: T[] = [];
+  for (const t of topics) {
+    if (t.parentId) continue;
+    const parts = inside.get(t.id);
+    if (parts?.length) units.push(...parts.map((p) => ({ ...p, title: `${t.title} · ${p.title}` })));
+    else units.push(t);
+  }
+  // A topic whose lecture is gone (never left by the database) would still be studied.
+  const known = new Set(topics.map((t) => t.id));
+  for (const t of topics) if (t.parentId && !known.has(t.parentId)) units.push(t);
+  return { units, partsOf: new Map([...inside].map(([id, parts]) => [id, parts.map((p) => p.id)])) };
 }
 export type EnrolledCourse = Awaited<ReturnType<typeof enrolledCourses>>[number];
 
@@ -96,9 +125,40 @@ export async function setTopicStatus(tx: Tx, who: Who, topicId: string, status: 
   if (!(await topicCourse(tx, who, topicId))) return false;
   const cur = await tx.courseTopicProgress.findFirst({ where: { topicId }, select: { id: true, status: true } });
   if (from && (cur?.status ?? 'new') !== from) return true;
+  await putStatus(tx, who, topicId, status);
+  const t = await tx.courseTopic.findFirst({ where: { id: topicId }, select: { kind: true, parentId: true } });
+  if (t?.kind === 'lecture') {
+    // Ticking a lecture ticks what is in it: studied leaves mastered topics as they are, new and mastered set them all.
+    const parts = await tx.courseTopic.findMany({ where: { parentId: topicId }, select: { id: true } });
+    const had = new Map((await tx.courseTopicProgress.findMany({ where: { topicId: { in: parts.map((x) => x.id) } } })).map((x) => [x.topicId, x.status as Status]));
+    for (const x of parts) {
+      const was = had.get(x.id) ?? 'new';
+      if (status === 'studied' && was === 'mastered') continue;
+      if (was !== status) await putStatus(tx, who, x.id, status);
+    }
+    if (parts.length) await settleLecture(tx, who, topicId);
+  } else if (t?.parentId) {
+    await settleLecture(tx, who, t.parentId);
+  }
+  return true;
+}
+
+const RANK: Record<Status, number> = { new: 0, studied: 1, mastered: 2 };
+
+async function putStatus(tx: Tx, who: Who, topicId: string, status: Status) {
+  const cur = await tx.courseTopicProgress.findFirst({ where: { topicId }, select: { id: true, status: true } });
+  if (cur?.status === status) return;
   if (cur) await tx.courseTopicProgress.update({ where: { id: cur.id }, data: { status } });
   else await tx.courseTopicProgress.create({ data: { ...who, topicId, status } });
-  return true;
+}
+
+/** A lecture with topics in it is as far along as the least-studied of them. */
+async function settleLecture(tx: Tx, who: Who, lectureId: string) {
+  const parts = await tx.courseTopic.findMany({ where: { parentId: lectureId }, select: { id: true } });
+  if (!parts.length) return;
+  const had = new Map((await tx.courseTopicProgress.findMany({ where: { topicId: { in: parts.map((x) => x.id) } } })).map((x) => [x.topicId, x.status as Status]));
+  const least = parts.map((x) => had.get(x.id) ?? 'new').reduce<Status>((a, b) => (RANK[b] < RANK[a] ? b : a), 'mastered');
+  await putStatus(tx, who, lectureId, least);
 }
 
 /** How plans name courses. Plans saved with an older fingerprint are rebuilt, and their kept sessions renamed ("EE321 Final" → "Electronic Circuits Final"). */

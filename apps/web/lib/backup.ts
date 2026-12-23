@@ -68,7 +68,11 @@ export async function restoreBackup(universityId: string, file: Blob, onStep: On
   form.set('file', gz, DATA);
   const { added, send } = await api<{
     added: Omit<Restored, 'files' | 'missed' | 'reason'>;
-    send: { files: { id: string; courseId: string | null; noteId: string | null }[]; documents: { id: string; courseId: string }[]; covers: { id: string; courseId: string }[] };
+    send: {
+      files: { id: string; courseId: string | null; noteId: string | null; folderId?: string | null }[];
+      documents: { id: string; courseId: string; folderId?: string | null }[];
+      covers: { id: string; courseId: string }[];
+    };
   }>('/me/restore', { method: 'POST', universityId, body: form });
 
   const files = filesApi(universityId);
@@ -80,7 +84,7 @@ export async function restoreBackup(universityId: string, file: Blob, onStep: On
       name: `files/${s.id}`,
       put: async (b: Blob) => {
         const f = data.files.find((x) => x.id === s.id)!;
-        return files.send({ kind: f.kind, title: f.title, filename: f.filename, durationSec: f.durationSec, thumb: f.thumb, courseId: s.courseId, noteId: s.noteId, restoreOf: s.id }, b);
+        return files.send({ kind: f.kind, title: f.title, filename: f.filename, durationSec: f.durationSec, thumb: f.thumb, courseId: s.courseId, noteId: s.noteId, folderId: s.folderId ?? null, restoreOf: s.id }, b);
       },
     })),
     ...send.documents.map((s) => ({
@@ -88,7 +92,9 @@ export async function restoreBackup(universityId: string, file: Blob, onStep: On
       put: async (b: Blob) => {
         const d = data.documents.find((x) => x.id === s.id)!;
         const sent = await files.send({ kind: 'upload', title: d.title, filename: d.filename, courseId: s.courseId }, b);
-        return api(`/courses/${s.courseId}/documents/from-upload`, { method: 'POST', universityId, body: JSON.stringify({ fileId: sent.id, title: d.title, aiEnabled: d.aiEnabled, restoreOf: s.id }) });
+        const doc = await api<{ id: string }>(`/courses/${s.courseId}/documents/from-upload`, { method: 'POST', universityId, body: JSON.stringify({ fileId: sent.id, title: d.title, aiEnabled: d.aiEnabled, restoreOf: s.id }) });
+        if (s.folderId) await api(`/documents/${doc.id}/folder`, { method: 'PUT', universityId, body: JSON.stringify({ folderId: s.folderId }) }).catch(() => {});
+        return doc;
       },
     })),
   ];

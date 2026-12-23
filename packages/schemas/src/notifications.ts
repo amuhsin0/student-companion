@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 // Requests for Notifications: a person's own in-app messages, and course announcements from staff.
 
-export const NOTIFICATION_KINDS = ['announcement', 'course_change', 'enrolled', 'deadline', 'at_risk', 'ai_budget'] as const;
+export const NOTIFICATION_KINDS = ['study', 'announcement', 'course_change', 'enrolled', 'deadline', 'at_risk', 'ai_budget'] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
@@ -14,7 +14,11 @@ export const NotificationQuery = z.object({
 });
 export type NotificationQuery = z.infer<typeof NotificationQuery>;
 
-export const NotificationPrefsInput = z.object({ muted: z.array(NotificationKind).max(NOTIFICATION_KINDS.length) });
+export const NotificationPrefsInput = z.object({
+  muted: z.array(NotificationKind).max(NOTIFICATION_KINDS.length),
+  /** When study reminders come, "HH:MM" where the person is; null for around the time they usually study. Left out: unchanged. */
+  studyTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)').nullable().optional(),
+});
 export type NotificationPrefsInput = z.infer<typeof NotificationPrefsInput>;
 
 /** A message from a course's lecturers or admins to every student enrolled on it. */

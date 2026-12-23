@@ -37,10 +37,36 @@ export type CoursePatch = z.infer<typeof CoursePatch>;
 export const CourseQuery = z.object({ archived: z.enum(['true', 'false']).optional() });
 export type CourseQuery = z.infer<typeof CourseQuery>;
 
-export const CourseTopicInput = z.object({ title, position: z.number().int().min(0).max(1000).optional() });
+/** A topic, or a lecture: a heading that holds topics of its own. A topic can go inside a lecture (one level only). */
+export const COURSE_TOPIC_KINDS = ['topic', 'lecture'] as const;
+export const CourseTopicInput = z
+  .object({
+    title,
+    position: z.number().int().min(0).max(1000).optional(),
+    kind: z.enum(COURSE_TOPIC_KINDS).default('topic'),
+    /** The lecture to put a topic in. */
+    parentId: z.uuid().nullish(),
+  })
+  .refine((t) => !(t.kind === 'lecture' && t.parentId), { message: 'A lecture cannot go inside another', path: ['parentId'] });
 export type CourseTopicInput = z.infer<typeof CourseTopicInput>;
-export const CourseTopicPatch = CourseTopicInput.partial();
+/** Renames or moves one. A topic can move into a lecture, into another, or out (parentId null). */
+export const CourseTopicPatch = z
+  .object({ title, position: z.number().int().min(0).max(1000), parentId: z.uuid().nullable() })
+  .partial()
+  .refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
 export type CourseTopicPatch = z.infer<typeof CourseTopicPatch>;
+
+/** A person's own folder for a course's files. */
+export const FolderInput = z.object({ name: z.string().trim().min(1).max(80) });
+export type FolderInput = z.infer<typeof FolderInput>;
+export const FolderPatch = z
+  .object({ name: z.string().trim().min(1).max(80), position: z.number().int().min(0).max(1000) })
+  .partial()
+  .refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
+export type FolderPatch = z.infer<typeof FolderPatch>;
+/** Puts a file or a course material in one of the person's folders, or takes it out (null). */
+export const FolderPlace = z.object({ folderId: z.uuid().nullable() });
+export type FolderPlace = z.infer<typeof FolderPlace>;
 
 const assessmentFields = {
   title,

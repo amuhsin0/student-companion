@@ -70,16 +70,21 @@ export class NotificationsService {
   }
 
   prefs() {
-    return this.db.tx(async (tx) => ({ kinds: NOTIFICATION_KINDS, muted: [...(await mutedKinds(tx))] }));
+    return this.db.tx(async (tx) => {
+      const p = await tx.notificationPreference.findFirst({ select: { muted: true, studyTime: true } });
+      return { kinds: NOTIFICATION_KINDS, muted: p?.muted ?? [], studyTime: p?.studyTime ?? null };
+    });
   }
 
   setPrefs(body: NotificationPrefsInput) {
     return this.db.tx(async (tx) => {
       const muted = [...new Set(body.muted)];
+      const data = { muted, ...(body.studyTime !== undefined ? { studyTime: body.studyTime } : {}) };
       const found = await tx.notificationPreference.findFirst({ select: { id: true } });
-      if (found) await tx.notificationPreference.update({ where: { id: found.id }, data: { muted } });
-      else await tx.notificationPreference.create({ data: { ...who(), muted } });
-      return { kinds: NOTIFICATION_KINDS, muted };
+      const p = found
+        ? await tx.notificationPreference.update({ where: { id: found.id }, data })
+        : await tx.notificationPreference.create({ data: { ...who(), ...data } });
+      return { kinds: NOTIFICATION_KINDS, muted: p.muted, studyTime: p.studyTime };
     });
   }
 

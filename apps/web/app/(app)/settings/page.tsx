@@ -247,6 +247,9 @@ function Spaces({ me }: { me: Me }) {
   );
 }
 
+/** The times a study reminder can be set to: on the half hour, 08:00 to 21:00. */
+const STUDY_TIMES = Array.from({ length: 27 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+
 function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
   const { t } = useI18n();
   const tn = t.notifications;
@@ -258,6 +261,11 @@ function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
     const muted = prefs.muted.includes(k) ? prefs.muted.filter((x) => x !== k) : [...prefs.muted, k];
     setPrefs({ ...prefs, muted });
     setPrefs(await client.setPrefs(muted).catch(() => prefs));
+  };
+  const setTime = async (studyTime: string | null) => {
+    if (!prefs) return;
+    setPrefs({ ...prefs, studyTime });
+    setPrefs(await client.setPrefs(prefs.muted, studyTime).catch(() => prefs));
   };
   return (
     <Card icon={BellOff} tone="rose" title={t.nav.items.notifications.label} hint={t.settings.notificationsHint}>
@@ -272,6 +280,16 @@ function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink">{tn.kinds[k].label}</p>
                   <p className="text-xs text-muted">{tn.kinds[k].about}</p>
+                  {k === 'study' && on && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <label className="text-xs font-medium text-ink" htmlFor="study-time">{t.study.reminderTime}</label>
+                      <select id="study-time" value={prefs.studyTime ?? ''} onChange={(e) => void setTime(e.target.value || null)} className="input w-auto py-1 text-xs">
+                        <option value="">{t.study.reminderAuto}</option>
+                        {STUDY_TIMES.map((h) => <option key={h} value={h}>{h}</option>)}
+                      </select>
+                      <p className="basis-full text-2xs text-muted">{t.study.reminderAutoHint}</p>
+                    </div>
+                  )}
                 </div>
                 <button role="switch" aria-checked={on} aria-label={tn.kinds[k].label} onClick={() => toggle(k)} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-blue-fill' : 'bg-line'}`}>
                   <span className={`absolute start-0.5 top-0.5 size-5 rounded-full bg-white shadow-md transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.4,0.64,1)] ${on ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />

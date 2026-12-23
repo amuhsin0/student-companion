@@ -17,6 +17,7 @@ import type {
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { courseLabel, enrolledCourses, ownsCourse, sessionLabel, setTopicStatus } from './official.js';
+import { nudge } from '../notifications/nudge.js';
 import { remind } from '../notifications/notify.js';
 import { fromYmd, itemDto, localNow, needsReplan, replan, settingsFor, toYmd, type PlanReport, type Who } from './planner.store.js';
 
@@ -273,11 +274,15 @@ export class PlannerService {
    * their plan was last built, each under their own identity. One student's failure is logged
    * and does not stop the rest.
    */
-  async sweep(now = this.clock()): Promise<{ checked: number; replanned: number; failed: number }> {
+  async sweep(now = this.clock()): Promise<{ checked: number; replanned: number; failed: number; nudged: number }> {
     const rows = await this.db.client.$queryRaw<{ university_id: string; user_id: string; timezone: string; planned_at: Date | null }[]>`
       SELECT university_id, user_id, timezone, planned_at FROM app_planner_due()`;
     let replanned = 0;
     let failed = 0;
+    let nudged = 0;
+    // Study reminders go to each person from one place only: the one they planned in most recently.
+    const nudgeIn = new Map<string, string>();
+    for (const r of [...rows].sort((a, b) => (a.planned_at?.getTime() ?? 0) - (b.planned_at?.getTime() ?? 0))) nudgeIn.set(r.user_id, r.university_id);
     for (const r of rows) {
       const w = { userId: r.user_id, universityId: r.university_id };
       try {
@@ -294,8 +299,14 @@ export class PlannerService {
         failed++;
         this.log.error(`Replan failed for one student: ${(e as Error).message}`);
       }
+      if (nudgeIn.get(r.user_id) !== r.university_id) continue;
+      try {
+        nudged += await withContext(this.db.client, w, (tx) => nudge(tx, w, r.timezone, now));
+      } catch (e) {
+        this.log.error(`Study reminder failed for one student: ${(e as Error).message}`);
+      }
     }
-    return { checked: rows.length, replanned, failed };
+    return { checked: rows.length, replanned, failed, nudged };
   }
 
   // ---- Helpers ----------------------------------------------------------------------------

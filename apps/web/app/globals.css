@@ -673,3 +673,24 @@ html.js .reveal.is-in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .sheet-in, .typing span { animation: none !important; }
 }
+
+/* In the installed app (the Android app, or added to the home screen) it should feel like an app, not a web page: no pull-to-refresh
+   bounce, no grey flash on tap, and no text selection or long-press menu on buttons, tabs and the navigation. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
+  nav,
+  button,
+  [role='tab'],
+  [role='switch'],
+  [role='radio'] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}

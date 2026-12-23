@@ -22,7 +22,7 @@ interface Table {
 }
 type TableName =
   | 'department' | 'course' | 'courseTopic' | 'courseAssessment' | 'courseSession' | 'studyCourse' | 'studyTopic' | 'assessment' | 'fixedEvent' | 'plannerItem'
-  | 'studyNote' | 'flashcard' | 'quiz' | 'quizQuestion' | 'quizAttempt' | 'mistake' | 'tutorThread' | 'tutorMessage' | 'studyFile' | 'document';
+  | 'studyNote' | 'flashcard' | 'quiz' | 'quizQuestion' | 'quizAttempt' | 'mistake' | 'tutorThread' | 'tutorMessage' | 'studyFile' | 'document' | 'courseFolder';
 
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n));
 const isRow = <T>(x: T | null | undefined | ''): x is T => !!x;
@@ -79,6 +79,8 @@ export class BackupService {
         tutorThreads: await tx.tutorThread.findMany(mine),
         tutorMessages: await tx.tutorMessage.findMany(mine),
         muted: (await tx.notificationPreference.findFirst(mine))?.muted ?? [],
+        folders: await tx.courseFolder.findMany(mine),
+        documentPlaces: await tx.documentPlace.findMany(mine),
         files: files.map((f) => ({ ...f, thumb: f.thumb ? Buffer.from(f.thumb).toString('base64') : null })),
         documents: await tx.document.findMany({ ...own, orderBy: { createdAt: 'asc' } }),
         covers: courses.filter((c) => c.coverAt).map((c) => c.id),
@@ -162,16 +164,23 @@ export class BackupService {
       await tx.enrollment.createMany({ data: placed.fresh.flatMap((c) => (c.role ? [{ ...w, courseId: c.id, role: c.role }] : [])) });
 
       const on = { where: { courseId: { in: [...new Set(courseAt.values())] } } };
-      const topicKey = (x: { courseId: string; title: string }) => `${x.courseId}|${x.title}`;
+      // A topic is matched by its course, its lecture's title and its own (two lectures may each have an "Introduction").
+      const titleIn = (rows: { id: string; title: string }[]) => new Map(rows.map((r) => [r.id, r.title]));
       const testKey = (x: { courseId: string; title: string; date: Date }) => `${x.courseId}|${x.title}|${x.date.toISOString().slice(0, 10)}`;
       const classKey = (x: { courseId: string; weekday: number; start: string; kind: string }) => `${x.courseId}|${x.weekday}|${x.start}|${x.kind}`;
-      const topicsHere = new Map((await tx.courseTopic.findMany(on)).map((x) => [topicKey(x), x.id]));
+      const topicRows = await tx.courseTopic.findMany(on);
+      const hereTitles = titleIn(topicRows);
+      const backupTitles = titleIn(b.courseTopics);
+      const topicKey = (x: { courseId: string; title: string; parentId: string | null }, titles: Map<string, string>) => `${x.courseId}|${(x.parentId && titles.get(x.parentId)) ?? ''}|${x.title}`;
+      const topicsHere = new Map(topicRows.map((x) => [topicKey(x, hereTitles), x.id]));
       const testsHere = new Map((await tx.courseAssessment.findMany(on)).map((x) => [testKey(x), x.id]));
       const classesHere = new Map((await tx.courseSession.findMany(on)).map((x) => [classKey(x), x.id]));
 
-      const topics = await place('courseTopic', under('courseId', courseAt, b.courseTopics), (x) => topicsHere.get(topicKey(x)));
+      const topics = await place('courseTopic', under('courseId', courseAt, b.courseTopics), (x) => topicsHere.get(topicKey(x, backupTitles)));
       join(topicAt, topics.to);
-      await add('courseTopic', topics.fresh.map((x) => ({ ...x, universityId: w.universityId })));
+      // Lectures before the topics inside them.
+      const lecturesFirst = [...topics.fresh].sort((x, y) => Number(!!x.parentId) - Number(!!y.parentId));
+      await add('courseTopic', lecturesFirst.map((x) => ({ ...x, universityId: w.universityId, parentId: (x.parentId && topics.to.get(x.parentId)) || null })));
       const tests = await place('courseAssessment', under('courseId', courseAt, b.courseAssessments), (x) => testsHere.get(testKey(x)));
       join(testAt, tests.to);
       await add('courseAssessment', tests.fresh.map((x) => ({ ...x, universityId: w.universityId, topicIds: topicsOf(x.topicIds) })));
@@ -232,6 +241,11 @@ export class BackupService {
 
     if (b.muted.length && !(await tx.notificationPreference.findFirst())) await tx.notificationPreference.create({ data: { ...w, muted: b.muted } });
 
+    // ---- Folders, on the courses that are here now.
+    const folders = await place('courseFolder', under('courseId', courseAt, b.folders));
+    await add('courseFolder', folders.fresh.map((x) => ({ ...x, ...w })));
+    const placedDocs = new Set((await tx.documentPlace.findMany({ select: { documentId: true } })).map((p) => p.documentId));
+
     // ---- The files the website sends next: each one's id in the backup, and the course or note it goes on now.
     const copies = b.files.map((f) => restoredId(w, f.id));
     await tx.studyFile.deleteMany({ where: { status: 'uploading', id: { in: copies } } }); // Left half-sent by a restore that was interrupted.
@@ -241,9 +255,12 @@ export class BackupService {
     const send = {
       files: b.files
         .filter((f) => newFiles.has(restoredId(w, f.id)))
-        .map((f) => ({ id: f.id, ...courseOf(f), noteId: (f.noteId && notesAt.to.get(f.noteId)) || null }))
+        .map((f) => ({ id: f.id, ...courseOf(f), noteId: (f.noteId && notesAt.to.get(f.noteId)) || null, folderId: (f.folderId && folders.to.get(f.folderId)) || null }))
         .filter((f) => !!f.courseId !== !!f.noteId),
-      documents: under('courseId', courseAt, b.documents).filter((d) => newDocuments.has(restoredId(w, d.id))).map((d) => ({ id: d.id, courseId: d.courseId })),
+      documents: under('courseId', courseAt, b.documents).filter((d) => newDocuments.has(restoredId(w, d.id))).map((d) => {
+        const p = b.documentPlaces.find((x) => x.documentId === d.id);
+        return { id: d.id, courseId: d.courseId, folderId: (p && !placedDocs.has(restoredId(w, d.id)) && folders.to.get(p.folderId)) || null };
+      }),
       covers: personal ? b.covers.flatMap((id) => (courseAt.has(id) && !covered.has(courseAt.get(id)!) ? [{ id, courseId: courseAt.get(id)! }] : [])) : [],
     };
 

@@ -10,6 +10,8 @@ export interface Target {
   uni: string;
   courseId?: string;
   noteId?: string;
+  /** The person's folder on the course to put it in. */
+  folderId?: string | null;
   /** What the recording will be called, and the course or note it goes on. */
   title: string;
   place: string;
@@ -211,7 +213,7 @@ async function upload(target: Target, ms: number) {
   set({ phase: 'saving', target, progress: 0 });
   try {
     const f = await filesApi(target.uni).send(
-      { kind: 'audio', title: target.title, filename: `${target.title}.webm`, durationSec: Math.round(ms / 1000), ...(target.noteId ? { noteId: target.noteId } : { courseId: target.courseId }) },
+      { kind: 'audio', title: target.title, filename: `${target.title}.webm`, durationSec: Math.round(ms / 1000), ...(target.noteId ? { noteId: target.noteId } : { courseId: target.courseId, folderId: target.folderId ?? null }) },
       blob,
       (progress) => state.phase === 'saving' && set({ phase: 'saving', target, progress }),
     );
