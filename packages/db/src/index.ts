@@ -35,8 +35,19 @@ class OneQueryAtATime extends pg.Client {
   }
 }
 
+/**
+ * pg 8 treats sslmode=prefer, require and verify-ca as verify-full: it checks the server's certificate and its name.
+ * pg 9 will give them libpq's weaker meaning (require then encrypts without checking who answers), so they are
+ * named verify-full here to keep today's check. Hosted addresses, Neon's included, say require. Only the API's
+ * connection changes: migrations go through Prisma's own engine and keep the address as given.
+ */
+export function strictSsl(connectionString: string): string {
+  if (/[?&]uselibpqcompat=true(&|$)/.test(connectionString)) return connectionString;
+  return connectionString.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|#|$)/, '$1verify-full');
+}
+
 export function createClient(connectionString: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, Client: OneQueryAtATime }) });
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: strictSsl(connectionString), Client: OneQueryAtATime }) });
 }
 
 /**
