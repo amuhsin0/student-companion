@@ -501,7 +501,7 @@ function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: Cour
             if (tp.kind !== 'lecture') return chip(tp);
             if (!parts.length) return chip(tp, true);
             return (
-              <span key={tp.id} className="inline-flex flex-wrap items-center gap-1 rounded-full border border-dashed border-line p-0.5">
+              <span key={tp.id} className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-dashed border-line p-0.5">
                 {chip(tp, true)}
                 {parts.map((p) => chip(p))}
               </span>
