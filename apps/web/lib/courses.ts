@@ -1,5 +1,6 @@
 // Calls to the API's /courses routes (My Courses) and the shapes they return.
 import { api, apiResponse } from './auth';
+import { isWaitingId, updateWaiting } from './offline-store';
 
 export type MyRole = 'admin' | 'lecturer' | 'student';
 export type TopicStatus = 'new' | 'studied' | 'mastered';
@@ -96,7 +97,11 @@ export function coursesApi(universityId: string) {
     updateFolder: (fid: string, change: { name?: string; color?: CourseColor }) => call<Folder>(`/folders/${fid}`, 'PATCH', change),
     removeFolder: (fid: string) => call(`/folders/${fid}`, 'DELETE'),
     /** Puts a course material in one of the person's folders, or takes it out (null). */
-    placeDocument: (docId: string, folderId: string | null) => call(`/documents/${docId}/folder`, 'PUT', { folderId }),
+    /** Into one of the person's folders, or out of it (null). A material still waiting on this device just changes there. */
+    placeDocument: async (docId: string, folderId: string | null) => {
+      if (isWaitingId(docId)) return void (await updateWaiting(docId, { folderId }));
+      await call(`/documents/${docId}/folder`, 'PUT', { folderId });
+    },
     departments: () => call<Department[]>('/departments'),
     addDepartment: (name: string) => call<Department>('/departments', 'POST', { name }),
     removeDepartment: (id: string) => call(`/departments/${id}`, 'DELETE'),

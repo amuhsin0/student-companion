@@ -1,18 +1,22 @@
 'use client';
 
 import {
-  ArrowLeft, Bot, Check, CheckCheck, ChevronRight, CircleAlert, Download, FileText, FileUp, Files, FolderInput, FolderOpen, FolderOutput,
-  FolderPlus, HardDrive, ImageIcon, ImagePlus, LayoutGrid, List, Mic, Music, Pause, PencilLine, Play, Plus, SquareCheckBig, Trash2, X,
-  type LucideIcon,
+  ArrowLeft, Bot, Check, CheckCheck, ChevronRight, CircleAlert, CloudCheck, CloudDownload, CloudUpload, Download, FileText, FileUp, Files,
+  FolderInput, FolderOpen, FolderOutput, FolderPlus, HardDrive, ImageIcon, ImagePlus, LayoutGrid, List, Mic, Music, Pause, PencilLine, Play,
+  Plus, RotateCw, SquareCheckBig, Trash2, X, type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TUTOR_ON } from '@/lib/features';
 import { folderColor, freeFolderColor, type CoursesApi, type Folder } from '@/lib/courses';
 import { clock, filesApi, openDocument, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Storage, type StudyFile } from '@/lib/files';
+import { isOfflineError, useOffline } from '@/lib/network';
+import { keepKey, useKept, useWaiting, type Waiting } from '@/lib/offline-store';
+import { onSent, retryWaiting } from '@/lib/outbox';
 import { photoToKeep } from '@/lib/photo';
 import { onRecordingSaved, startRecording, useRecorder } from '@/lib/recorder';
 import { fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
 import { IconButton, lengthOf, SendingList, useSending, Viewer, withoutExtension } from './attachments';
+import { useAuth } from './auth-provider';
 import { FolderCard, FolderMenu, FolderNameForm, FolderRow, NewFolderButton, type FolderChange } from './folders';
 import { useI18n } from './i18n-provider';
 import { Menu, MenuChoice, MenuItem, MenuSeparator, MENU_ITEMS } from './menu';
@@ -103,6 +107,15 @@ const isPdf = (d: CourseDocument) => d.mime === 'application/pdf' || /\.pdf$/i.t
 /** "PDF", "TXT" or "MD", for the corner of a material. */
 const endingOf = (d: CourseDocument) => (isPdf(d) ? 'PDF' : (d.filename.split('.').pop() ?? '').slice(0, 4).toUpperCase() || 'TXT');
 
+const idOf = (i: Item) => (i.kind === 'doc' ? i.doc.id : i.file.id);
+/** Still only on this device, waiting to be uploaded. */
+const waitingItem = (i: Item) => !!(i.kind === 'doc' ? i.doc.waiting : i.file.waiting);
+/** The name a file is kept under on this device for offline. */
+const keptKeyOf = (i: Item) => keepKey(i.kind === 'doc' ? 'doc' : 'file', idOf(i));
+
+/** Where a file still on this device is: waiting, being uploaded (how far), or refused by the server. */
+type Upload = { state: 'waiting' } | { state: 'sending'; share: number } | { state: 'refused'; entry: Waiting };
+
 /** Grid or list, as the person last chose on this device. (The box shows only after the course is read, in the browser.) */
 function useView(): [View, (v: View) => void] {
   const [view, setView] = useState<View>(() => {
@@ -140,6 +153,11 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const ts = t.study;
   const tf = t.files;
   const co = t.courses;
+  const tn = t.offline;
+  const { user } = useAuth();
+  const offline = useOffline();
+  const kept = useKept();
+  const outbox = useWaiting(user.id);
   const courseId = course.id;
   const store = useMemo(() => filesApi(uni), [uni]);
   const [view, setView] = useView();
@@ -160,11 +178,13 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   // Choosing several files, to move or delete them together: whether it is on, the files chosen, and how far the work is.
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const [bulk, setBulk] = useState<{ done: number; total: number; keeping?: boolean } | null>(null);
   const { sending, start, dismiss } = useSending();
   const recorder = useRecorder();
   const onError = useCallback((e: unknown) => setError(err(e)), [err]);
-  const player = usePlayer(store, onError);
+  // Opening a file without the internet that this device does not have: that is said plainly.
+  const openError = useCallback((e: unknown) => setError(isOfflineError(e) ? t.offline.notKept : err(e)), [err, t]);
+  const player = usePlayer(store, openError);
   const photoInput = useRef<HTMLInputElement>(null);
   const soundInput = useRef<HTMLInputElement>(null);
   const paperInput = useRef<HTMLInputElement>(null);
@@ -186,9 +206,33 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   useEffect(() => { void loadMine(); }, [loadMine]);
   useEffect(() => onRecordingSaved((f) => {
     if (f.courseId !== courseId) return;
+    // Kept on this device to upload later: shown at once (the list may not be readable offline).
+    if (f.waiting) return setMine((all) => (all && !all.some((x) => x.id === f.id) ? [...all, f] : all));
     void loadMine();
     if (f.folderId) void loadFolders();
   }), [courseId, loadMine, loadFolders]);
+  // A file that waited on this device was uploaded: it takes its new place, and whatever was open on it follows.
+  const follow = player.follow;
+  useEffect(() => onSent((w, made) => {
+    if (w.courseId !== courseId || w.noteId) return;
+    const swap = <T extends { id: string }>(all: T[] | null, now: T) => all && (all.some((x) => x.id === w.id) ? all.map((x) => (x.id === w.id ? now : x)) : [...all, now]);
+    if (w.kind === 'doc') setPapers((all) => swap(all, made as CourseDocument));
+    else setMine((all) => swap(all, made as StudyFile));
+    const [from, into] = w.kind === 'doc' ? [`d${w.id}`, `d${made.id}`] : [`f${w.id}`, `f${made.id}`];
+    setRenaming((r) => (r === from ? into : r));
+    setPicked((was) => (was.has(from) ? new Set([...was].map((k) => (k === from ? into : k))) : was));
+    setViewing((v) => (v === w.id ? made.id : v));
+    follow(w.id, made.id);
+    if (w.folderId) void loadFolders();
+  }), [courseId, loadFolders, follow]);
+  // One deleted from the waiting files elsewhere (or after signing out in another tab) goes from here too.
+  const waitingKey = outbox.list.map((w) => w.id).join(' ');
+  useEffect(() => {
+    const still = new Set(waitingKey ? waitingKey.split(' ') : []);
+    const drop = <T extends { id: string; waiting?: boolean }>(all: T[] | null) => (all?.some((x) => x.waiting && !still.has(x.id)) ? all.filter((x) => !x.waiting || still.has(x.id)) : all);
+    setMine(drop);
+    setPapers(drop);
+  }, [waitingKey]);
 
   const current = (open && folders?.find((f) => f.id === open)) || null;
   const at = current?.id ?? null;
@@ -269,6 +313,17 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     if (failed) onError(failed);
     await Promise.all([loadMine(), loadPapers(), loadFolders()]);
   };
+  /** Saves the chosen files on this device, to open without the internet. */
+  const keepMany = async () => {
+    const list = chosenItems.filter((i) => !onDevice(i));
+    if (!list.length) return stopPicking();
+    setError(null);
+    setBulk({ done: 0, total: list.length, keeping: true });
+    const failed = await inTurn(list, (i) => fetchToDevice(i), step);
+    setBulk(null);
+    stopPicking();
+    if (failed) openError(failed);
+  };
 
   // ---- Adding ----
   const send = (into: string | null, label: string, make: () => Promise<{ kind: 'photo' | 'audio'; blob: Blob; thumb?: string | null; durationSec?: number | null; filename: string }>) =>
@@ -276,6 +331,11 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       const { blob, ...meta } = await make();
       const f = await store.send({ ...meta, title: label, courseId, folderId: into }, blob, progress);
       rememberFile(f.id, blob);
+      // Kept on this device to upload later: shown at once (the list may not be readable offline).
+      if (f.waiting) {
+        setMine((all) => [...(all ?? []), f]);
+        return;
+      }
       await loadMine();
       if (into) void loadFolders();
     });
@@ -294,6 +354,10 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       await start(courseId, file.name, async (progress) => {
         const d = await docs.upload(courseId, file, withoutExtension(file.name), progress);
         if (into) await client.placeDocument(d.id, into);
+        if (d.waiting) {
+          setPapers((all) => [...(all ?? []), { ...d, folderId: into }]);
+          return;
+        }
         await loadPapers();
         if (into) void loadFolders();
       });
@@ -357,7 +421,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       if (item.kind === 'doc') await saveToDevice(await openDocument(store, item.doc, progress), item.doc.filename);
       else await saveToDevice(await openFile(store, item.file, progress), saveName(item.file));
     } catch (e) {
-      onError(e);
+      openError(e);
     } finally {
       setSaving(({ [item.key]: _, ...rest }) => rest);
     }
@@ -380,7 +444,36 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       return false;
     }
   };
+  // ---- On this device ----
+  /** Where a file still on this device is: waiting, being uploaded, or refused by the server. */
+  const uploadOf = (item: Item): Upload | null => {
+    if (!waitingItem(item)) return null;
+    const id = idOf(item);
+    const share = outbox.sending[id];
+    if (share !== undefined) return { state: 'sending', share };
+    const entry = outbox.list.find((w) => w.id === id);
+    return entry?.error ? { state: 'refused', entry } : { state: 'waiting' };
+  };
+  const onDevice = (item: Item) => waitingItem(item) || kept(keptKeyOf(item));
+  // Offline, a file this device does not have cannot open: it shows faded.
+  const faded = (item: Item) => offline && !onDevice(item);
+  /** Fetches a file once, which keeps it on this device (lib/files.ts). */
+  const fetchToDevice = (item: Item) => (item.kind === 'doc' ? openDocument(store, item.doc) : openFile(store, item.file));
+  const keepOne = async (item: Item) => {
+    if (saving[item.key] !== undefined) return;
+    const progress = (share: number) => setSaving((s) => ({ ...s, [item.key]: share }));
+    progress(0);
+    try {
+      await (item.kind === 'doc' ? openDocument(store, item.doc, progress) : openFile(store, item.file, progress));
+    } catch (e) {
+      openError(e);
+    } finally {
+      setSaving(({ [item.key]: _, ...rest }) => rest);
+    }
+  };
+
   const openItem = (item: Item) => {
+    if (faded(item)) return setError(tn.notKept);
     if (item.kind === 'photo') setViewing(item.file.id);
     else if (item.kind === 'audio') void player.toggle(item.file);
     else if (item.kind === 'doc') setReading(item.doc);
@@ -424,7 +517,15 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     if (d.status === 'processing') return co.reading;
     return parts([long ? endingOf(d) : '', plural(co.pages, d.pageCount), long ? fileSize(d.size) : '', TUTOR_ON && course.canEdit && !d.aiEnabled ? co.hiddenFromTutor : '']);
   };
+  const uploadText = (up: Upload) => (up.state === 'refused'
+    ? fill(tn.refused, { reason: err(up.entry.error) })
+    : up.state === 'sending' ? fill(tn.uploadingBadge, { n: Math.round(up.share * 100) }) : tn.waitingBadge);
+  const uploadNote = (up: Upload): ReactNode => (up.state === 'refused'
+    ? <span className="text-error">{uploadText(up)}</span>
+    : <span className="font-medium text-blue"><CloudUpload size={12} aria-hidden className="me-1 inline-block align-[-2px]" />{uploadText(up)}</span>);
   const meta = (item: Item, long: boolean): ReactNode => {
+    const up = uploadOf(item);
+    if (up) return uploadNote(up);
     if (item.kind === 'doc') return docMeta(item.doc, long);
     const f = item.file;
     if (!long) return shortDate(f.createdAt);
@@ -432,6 +533,11 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     return parts([f.kind === 'audio' && length ? clock(length) : '', longDate(f.createdAt), fileSize(f.size)]);
   };
   const labelOf = (item: Item) => {
+    const up = uploadOf(item);
+    const base = labelBase(item);
+    return up ? `${base} · ${uploadText(up)}` : base;
+  };
+  const labelBase = (item: Item) => {
     if (item.kind === 'photo') return fill(tf.openPhoto, { title: item.title });
     if (item.kind === 'audio') return fill(player.current === item.file.id && player.on ? tf.pauseAria : tf.playAria, { title: item.title });
     return fill(tf.openPhoto, { title: item.title });
@@ -448,9 +554,11 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
         move: (to) => void move(item, to),
         save: () => void save(item),
         remove: () => void remove(item),
-        tutor: TUTOR_ON && course.canEdit && item.kind === 'doc' && item.doc.status === 'ready'
+        tutor: TUTOR_ON && course.canEdit && item.kind === 'doc' && item.doc.status === 'ready' && !item.doc.waiting
           ? () => void run(() => docs.update(item.doc.id, { aiEnabled: !item.doc.aiEnabled }))
           : undefined,
+        keep: !offline && !onDevice(item) ? () => void keepOne(item) : undefined,
+        retry: uploadOf(item)?.state === 'refused' ? () => { setError(null); void retryWaiting(user.id, idOf(item)); } : undefined,
       }}
     />
   );
@@ -578,6 +686,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
               {here.map((item) => (
                 <FileTile
                   key={item.key} item={item} label={labelOf(item)} meta={meta(item, false)} play={playState(item)} saving={saving[item.key]}
+                  up={uploadOf(item)} faded={faded(item)}
                   renaming={renaming === item.key} onOpen={() => openItem(item)} onRename={(text) => void rename(item, text)} menu={itemMenu(item, true)}
                   chosen={picking ? picked.has(item.key) : null} onChoose={() => (picking && !bulk ? pick(item.key) : startPicking(item.key))}
                 />
@@ -588,6 +697,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
               {here.map((item) => (
                 <FileRow
                   key={item.key} item={item} label={labelOf(item)} meta={meta(item, true)} play={playState(item)} saving={saving[item.key]}
+                  up={uploadOf(item)} faded={faded(item)} kept={!waitingItem(item) && kept(keptKeyOf(item))}
                   renaming={renaming === item.key} onOpen={() => openItem(item)} onRename={(text) => void rename(item, text)} menu={itemMenu(item, false)}
                   chosen={picking ? picked.has(item.key) : null} onChoose={() => (picking && !bulk ? pick(item.key) : startPicking(item.key))}
                 />
@@ -600,7 +710,8 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       {picking ? (
         <PickBar
           n={chosenItems.length} bulk={bulk} folders={folders ?? []} deletable={chosenItems.filter(mayChange).length}
-          onMove={(to) => void moveMany(to)} onDelete={() => void removeMany()} onDone={stopPicking}
+          keepable={offline ? 0 : chosenItems.filter((i) => !onDevice(i)).length}
+          onMove={(folder) => void moveMany(folder)} onDelete={() => void removeMany()} onKeep={() => void keepMany()} onDone={stopPicking}
         />
       ) : playing && <NowPlaying f={playing} player={player} />}
 
@@ -697,8 +808,8 @@ function Tick({ on, onImage, className = '' }: { on: boolean; onImage: boolean; 
  * One file in the grid: a picture of it (the photo itself, a page, or a play button), and its name under it. While files
  * are being chosen (`chosen` is not null), a tap chooses it or leaves it out; a long press starts choosing with it.
  */
-function FileTile({ item, label, meta, play, saving, renaming, onOpen, onRename, menu, chosen, onChoose }: {
-  item: Item; label: string; meta: ReactNode; play: Play; saving: number | undefined; renaming: boolean;
+function FileTile({ item, label, meta, play, saving, up, faded, renaming, onOpen, onRename, menu, chosen, onChoose }: {
+  item: Item; label: string; meta: ReactNode; play: Play; saving: number | undefined; up: Upload | null; faded: boolean; renaming: boolean;
   onOpen: () => void; onRename: (text: string | null) => void; menu: ReactNode; chosen: boolean | null; onChoose: () => void;
 }) {
   const { t, fill } = useI18n();
@@ -715,10 +826,11 @@ function FileTile({ item, label, meta, play, saving, renaming, onOpen, onRename,
       <button
         type="button" {...press.handlers} onClick={() => { if (!press.ended()) (choosing ? onChoose : onOpen)(); }}
         aria-label={choosing ? item.title : label} aria-pressed={choosing ? chosen : undefined} title={item.title}
-        className="group block w-full select-none text-start outline-none [-webkit-touch-callout:none]"
+        className={`group block w-full select-none text-start outline-none transition-opacity [-webkit-touch-callout:none] ${faded ? 'opacity-45' : ''}`}
       >
         <span className={`relative block aspect-square overflow-hidden rounded-[18px] bg-bg-subtle ring-1 transition-[transform,box-shadow,scale] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-focus-visible:ring-2 group-focus-visible:ring-blue group-active:scale-[0.97] ${chosen ? 'scale-[0.92] ring-[3px] ring-blue' : play.current ? 'ring-2 ring-blue' : 'ring-line'}`}>
           <Preview item={item} play={play} />
+          {up && <UploadChip up={up} />}
           {saving !== undefined && (
             <span role="status" className="absolute inset-0 grid place-items-center bg-black/45 text-sm font-bold tabular-nums text-white">{Math.round(saving * 100)}%</span>
           )}
@@ -770,14 +882,22 @@ function Preview({ item, play }: { item: Item; play: Play }) {
   );
 }
 
+/** The corner of a file still on this device: waiting to upload, how far it is, or refused by the server. */
+function UploadChip({ up }: { up: Upload }) {
+  const base = 'absolute bottom-1.5 end-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-surface-solid px-1 shadow-sm ring-1 ring-line';
+  if (up.state === 'refused') return <span aria-hidden className={`${base} text-error`}><CircleAlert size={14} /></span>;
+  if (up.state === 'sending') return <span aria-hidden className={`${base} text-3xs font-bold tabular-nums text-blue`}>{Math.round(up.share * 100)}%</span>;
+  return <span aria-hidden className={`${base} text-blue`}><CloudUpload size={14} /></span>;
+}
+
 function PlayIcon({ play, size = 18 }: { play: Play; size?: number }) {
   if (play.loading !== null) return <span role="status" className="text-3xs font-bold tabular-nums">{Math.round(play.loading * 100)}%</span>;
   return play.on ? <Pause size={size} fill="currentColor" aria-hidden /> : <Play size={size} fill="currentColor" aria-hidden className="translate-x-px" />;
 }
 
 /** One file in the list: a small picture of it, its name, and what it is. */
-function FileRow({ item, label, meta, play, saving, renaming, onOpen, onRename, menu, chosen, onChoose }: {
-  item: Item; label: string; meta: ReactNode; play: Play; saving: number | undefined; renaming: boolean;
+function FileRow({ item, label, meta, play, saving, up, faded, kept, renaming, onOpen, onRename, menu, chosen, onChoose }: {
+  item: Item; label: string; meta: ReactNode; play: Play; saving: number | undefined; up: Upload | null; faded: boolean; kept: boolean; renaming: boolean;
   onOpen: () => void; onRename: (text: string | null) => void; menu: ReactNode; chosen: boolean | null; onChoose: () => void;
 }) {
   const { t, fill } = useI18n();
@@ -797,13 +917,20 @@ function FileRow({ item, label, meta, play, saving, renaming, onOpen, onRename, 
       <button
         type="button" {...press.handlers} onClick={() => { if (!press.ended()) (choosing ? onChoose : onOpen)(); }}
         aria-label={choosing ? item.title : label} aria-pressed={choosing ? chosen : undefined} title={item.title}
-        className={`flex w-full min-w-0 select-none items-center gap-3 py-2.5 ps-3 text-start outline-none transition-colors [-webkit-touch-callout:none] hover:bg-bg-subtle focus-visible:bg-bg-subtle ${choosing ? 'pe-3' : 'pe-12'}`}
+        className={`flex w-full min-w-0 select-none items-center gap-3 py-2.5 ps-3 text-start outline-none transition-[background-color,opacity] [-webkit-touch-callout:none] hover:bg-bg-subtle focus-visible:bg-bg-subtle ${choosing ? 'pe-3' : 'pe-12'} ${faded ? 'opacity-45' : ''}`}
       >
         {choosing && <Tick on={chosen} onImage={false} />}
         {thumb}
         <span className="min-w-0 flex-1">
           <bdi className="block truncate text-sm font-semibold text-ink">{item.title}</bdi>
-          <span className="block truncate text-xs text-muted">{meta}</span>
+          <span className="block truncate text-xs text-muted">
+            {meta}
+            {kept && !up && (
+              <span title={t.offline.kept} className="ms-1.5 inline-block align-[-2px]">
+                <CloudCheck size={13} aria-hidden /><span className="sr-only">{t.offline.kept}</span>
+              </span>
+            )}
+          </span>
         </span>
         {saving !== undefined && <span role="status" className="shrink-0 text-2xs font-bold tabular-nums text-blue">{Math.round(saving * 100)}%</span>}
       </button>
@@ -859,7 +986,7 @@ function RenameBox({ value, label, onDone }: { value: string; label: string; onD
 /** A file's ⋮ menu. */
 function ItemMenu({ item, folders, canEdit, variant, className, act }: {
   item: Item; folders: Folder[]; canEdit: boolean; variant: 'plain' | 'onImage'; className: string;
-  act: { rename: () => void; move: (to: string | null) => void; save: () => void; remove: () => void; tutor?: () => void };
+  act: { rename: () => void; move: (to: string | null) => void; save: () => void; remove: () => void; tutor?: () => void; keep?: () => void; retry?: () => void };
 }) {
   const { t, fill } = useI18n();
   return (
@@ -872,7 +999,7 @@ function ItemMenu({ item, folders, canEdit, variant, className, act }: {
 /** What can be done to a file. "Move to folder" shows the folders in the same menu, with the way back. */
 function ItemActions({ item, folders, canEdit, act }: {
   item: Item; folders: Folder[]; canEdit: boolean;
-  act: { rename: () => void; move: (to: string | null) => void; save: () => void; remove: () => void; tutor?: () => void };
+  act: { rename: () => void; move: (to: string | null) => void; save: () => void; remove: () => void; tutor?: () => void; keep?: () => void; retry?: () => void };
 }) {
   const { t } = useI18n();
   const ts = t.study;
@@ -907,6 +1034,12 @@ function ItemActions({ item, folders, canEdit, act }: {
   }
   return (
     <div ref={box} role="none">
+      {act.retry && (
+        <>
+          <MenuItem icon={RotateCw} onSelect={act.retry}>{t.offline.tryAgain}</MenuItem>
+          <MenuSeparator />
+        </>
+      )}
       {mayChange && <MenuItem icon={PencilLine} onSelect={act.rename}>{ts.rename}</MenuItem>}
       {folders.length > 0 && (
         <MenuItem icon={FolderInput} keep onSelect={() => setMoving(true)} end={<ChevronRight size={15} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />}>
@@ -914,6 +1047,7 @@ function ItemActions({ item, folders, canEdit, act }: {
         </MenuItem>
       )}
       <MenuItem icon={Download} onSelect={act.save}>{t.files.saveToDevice}</MenuItem>
+      {act.keep && <MenuItem icon={CloudDownload} onSelect={act.keep}>{t.offline.keepOffline}</MenuItem>}
       {act.tutor && item.kind === 'doc' && <MenuItem icon={Bot} onSelect={act.tutor}>{item.doc.aiEnabled ? co.tutorUsesTitle : co.tutorHiddenTitle}</MenuItem>}
       {mayChange && (
         <>
@@ -928,18 +1062,21 @@ function ItemActions({ item, folders, canEdit, act }: {
 /** A button in the bar under the chosen files: its icon, with its word under it. */
 const BAR_ACTION = 'flex min-w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-2xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/50 disabled:opacity-40';
 
-function BarButton({ icon: Icon, label, onClick, disabled, danger = false }: { icon: LucideIcon; label: string; onClick: () => void; disabled: boolean; danger?: boolean }) {
+function BarButton({ icon: Icon, label, title, onClick, disabled, danger = false }: { icon: LucideIcon; label: string; title?: string; onClick: () => void; disabled: boolean; danger?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`${BAR_ACTION} ${danger ? 'text-error hover:bg-error/10' : 'text-ink hover:bg-bg-subtle'}`}>
+    <button type="button" disabled={disabled} onClick={onClick} title={title} className={`${BAR_ACTION} ${danger ? 'text-error hover:bg-error/10' : 'text-ink hover:bg-bg-subtle'}`}>
       <Icon size={16} aria-hidden />{label}
     </button>
   );
 }
 
-/** What can be done to the files chosen: move them to a folder, or delete them. Stays in view while scrolling. */
-function PickBar({ n, bulk, folders, deletable, onMove, onDelete, onDone }: {
-  n: number; bulk: { done: number; total: number } | null; folders: Folder[]; deletable: number;
-  onMove: (to: string | null) => void; onDelete: () => void; onDone: () => void;
+/**
+ * What can be done to the files chosen: move them to a folder, keep them on this device for offline, or delete them. Stays
+ * in view while scrolling.
+ */
+function PickBar({ n, bulk, folders, deletable, keepable, onMove, onDelete, onKeep, onDone }: {
+  n: number; bulk: { done: number; total: number; keeping?: boolean } | null; folders: Folder[]; deletable: number; keepable: number;
+  onMove: (to: string | null) => void; onDelete: () => void; onKeep: () => void; onDone: () => void;
 }) {
   const { t, fill, plural } = useI18n();
   const ts = t.study;
@@ -948,7 +1085,7 @@ function PickBar({ n, bulk, folders, deletable, onMove, onDelete, onDone }: {
     <div role="region" aria-label={ts.pickBar} className="fade-in sticky bottom-24 z-10 mx-3 mb-3 flex items-center gap-1 rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)] sm:mx-4 md:bottom-4">
       <IconButton icon={X} label={t.common.done} disabled={!!bulk} onClick={onDone} />
       <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums text-ink">
-        {bulk ? fill(ts.pickWorking, { done: bulk.done, total: bulk.total }) : n ? plural(ts.picked, n) : ts.pickNothing}
+        {bulk ? fill(bulk.keeping ? t.offline.keeping : ts.pickWorking, { done: bulk.done, total: bulk.total }) : n ? plural(ts.picked, n) : ts.pickNothing}
       </p>
       {folders.length > 0 && (
         <Menu label={ts.moveMany} icon={FolderInput} text={ts.move} disabled={!idle} look={`${BAR_ACTION} text-ink hover:bg-bg-subtle`}>
@@ -960,6 +1097,7 @@ function PickBar({ n, bulk, folders, deletable, onMove, onDelete, onDone }: {
           ))}
         </Menu>
       )}
+      <BarButton icon={CloudDownload} label={t.offline.keepOffline} title={t.offline.keepMany} disabled={!idle || !keepable} onClick={onKeep} />
       <BarButton icon={Trash2} label={t.common.delete} danger disabled={!idle || !deletable} onClick={onDelete} />
     </div>
   );
@@ -1021,6 +1159,12 @@ function usePlayer(store: FilesApi, onError: (e: unknown) => void) {
     setAt(to);
     if (audio.current) audio.current.currentTime = to;
   };
+  /** A recording that waited on this device was uploaded: the player keeps it, under its new name. */
+  const follow = useCallback((from: string, to: string) => {
+    setCurrent((c) => (c === from ? to : c));
+    setLoading((l) => (l?.id === from ? { ...l, id: to } : l));
+    if (wanted.current === from) wanted.current = to;
+  }, []);
   const faster = () => {
     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!;
     setSpeed(next);
@@ -1056,7 +1200,7 @@ function usePlayer(store: FilesApi, onError: (e: unknown) => void) {
       onTimeUpdate={(e) => { if (!measuring.current) setAt(e.currentTarget.currentTime); }}
     />
   );
-  return { current, loading, on, at, length, speed, toggle, stop, seek, faster, element };
+  return { current, loading, on, at, length, speed, toggle, stop, seek, faster, follow, element };
 }
 
 /** The recording playing now: play and pause, where in it, how fast, and a way to close it. Stays in view while scrolling. */

@@ -1099,6 +1099,28 @@ export const en = {
     cannotShow: 'This browser can’t show this photo. Save it to your device to open it.',
   },
 
+  offline: {
+    /** The pill at the top while the server cannot be reached. */
+    pill: 'Offline · showing what’s saved',
+    waiting: forms({ one: '{n} file waiting to upload', other: '{n} files waiting to upload' }),
+    uploading: 'Uploading your files…',
+    /** On a file still only on this device. */
+    waitingBadge: 'Waiting to upload',
+    uploadingBadge: 'Uploading {n}%',
+    refused: 'Not uploaded: {reason}',
+    tryAgain: 'Try uploading again',
+    kept: 'Saved on this device',
+    keepOffline: 'Keep offline',
+    keepMany: 'Save the selected files on this device, to open without the internet',
+    keeping: 'Saving on this device… {done} of {total}',
+    notKept: 'This file isn’t saved on this device yet. Open it once while you’re online, and it will open offline too.',
+    signOutOffline: 'You’re offline. Connect to the internet to sign out, so your account is signed out on the server too.',
+    signOutWaiting: forms({
+      one: '{n} file hasn’t been uploaded yet, and it will be lost if you sign out now. Sign out anyway?',
+      other: '{n} files haven’t been uploaded yet, and they will be lost if you sign out now. Sign out anyway?',
+    }),
+  },
+
   reader: {
     page: 'Page',
     zoomIn: 'Zoom in',
@@ -1137,6 +1159,7 @@ export const en = {
 
   errors: {
     generic: 'Something went wrong. Try again.',
+    offline: 'You’re offline. This needs the internet: try again once you’re connected.',
     form: 'Some of what you entered isn’t right. Check it and try again.',
     rateLimited: 'Too many requests. Wait a moment, then try again.',
     /** The API's own messages, by their English text. Anything not listed shows the generic message. */

@@ -1,5 +1,7 @@
 // The access token lives only in memory; the refresh token is an httpOnly cookie
 // the browser sends to the API's /auth routes, which this code never sees.
+import { offlineError, SAVED_HEADER, setOffline } from './network';
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 export interface SessionUser {
@@ -44,29 +46,43 @@ function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T> {
   return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('sc-refresh', fn) : fn();
 }
 
-/** Gets a fresh access token from the refresh cookie. Null means signed out. */
+/**
+ * Gets a fresh access token from the refresh cookie. Null means signed out. Throws an offline error (see lib/network.ts)
+ * when the server could not be reached or could not answer: that is not being signed out, and the app then opens with what
+ * this device saved. The request is never cut short: an answer lost on the way would leave a used cookie, which the API takes
+ * for a stolen one.
+ */
 export function refreshSession(): Promise<SessionUser | null> {
   pending ??= oneTabAtATime(async () => {
-    try {
-      let r = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
-      // Too many requests is not being signed out: wait as asked (up to 10 seconds) and try again, at most twice.
-      for (let tries = 0; r.status === 429 && tries < 2; tries++) {
-        const wait = Math.min(10, Number(r.headers.get('retry-after')) || 5);
-        await new Promise((done) => setTimeout(done, wait * 1000));
-        r = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
+    const ask = async () => {
+      try {
+        return await fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
+      } catch (e) {
+        setOffline(true);
+        throw offlineError(e);
       }
-      if (!r.ok) {
-        accessToken = null;
-        return null;
-      }
-      const body = (await r.json()) as { accessToken: string; expiresIn: number; user: SessionUser };
-      accessToken = body.accessToken;
-      // Renew a minute before it runs out.
-      setTimeout(() => void refreshSession(), Math.max(30, body.expiresIn - 60) * 1000);
-      return body.user;
-    } catch {
+    };
+    let r = await ask();
+    // Too many requests is not being signed out: wait as asked (up to 10 seconds) and try again, at most twice.
+    for (let tries = 0; r.status === 429 && tries < 2; tries++) {
+      const wait = Math.min(10, Number(r.headers.get('retry-after')) || 5);
+      await new Promise((done) => setTimeout(done, wait * 1000));
+      r = await ask();
+    }
+    if (r.status >= 500 || r.status === 429) {
+      setOffline(true);
+      throw offlineError(new Error(`API ${r.status}`));
+    }
+    setOffline(false);
+    if (!r.ok) {
+      accessToken = null;
       return null;
     }
+    const body = (await r.json()) as { accessToken: string; expiresIn: number; user: SessionUser };
+    accessToken = body.accessToken;
+    // Renew a minute before it runs out (offline, the next request after the connection is back renews it).
+    setTimeout(() => void refreshSession().catch(() => {}), Math.max(30, body.expiresIn - 60) * 1000);
+    return body.user;
   }).finally(() => {
     pending = null;
   });
@@ -83,16 +99,28 @@ export async function api<T>(path: string, init: RequestInit & { universityId?: 
 
 /** As api(), but returns the response itself (for downloads). A FormData body is sent as multipart. */
 export async function apiResponse(path: string, init: RequestInit & { universityId?: string } = {}): Promise<Response> {
-  const send = () =>
-    fetch(`${API_URL}${path}`, {
-      ...init,
-      headers: {
-        ...(init.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
-        ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-        ...(init.universityId ? { 'x-university-id': init.universityId } : {}),
-        ...init.headers,
-      },
-    });
+  const send = async () => {
+    let r: Response;
+    try {
+      r = await fetch(`${API_URL}${path}`, {
+        ...init,
+        headers: {
+          ...(init.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
+          ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+          ...(init.universityId ? { 'x-university-id': init.universityId } : {}),
+          ...init.headers,
+        },
+      });
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw e;
+      // The request could not be sent at all, and this device had no saved answer for it.
+      setOffline(true);
+      throw offlineError(e);
+    }
+    // An answer the service worker gave from what this device saved means the server is out of reach.
+    setOffline(r.headers.has(SAVED_HEADER));
+    return r;
+  };
   let r = await send();
   if (r.status === 401 && (await refreshSession())) r = await send();
   if (r.status === 403 && mfaHandler && !path.startsWith('/me/mfa')) {
@@ -107,9 +135,23 @@ export async function apiResponse(path: string, init: RequestInit & { university
   return r;
 }
 
-export async function signOut() {
+/**
+ * Signs out on the server. Returns false, changing nothing, when the server cannot be reached: the session would then live
+ * on in its cookie, so signing out needs the internet.
+ */
+export async function signOut(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setOffline(true);
+    return false;
+  }
   // Stop pushes to this device for the person signing out (while they are still signed in to ask).
   if (accessToken) await import('./push').then((m) => m.forgetThisDevice()).catch(() => {});
-  await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+  try {
+    await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+  } catch {
+    setOffline(true);
+    return false;
+  }
   accessToken = null;
+  return true;
 }

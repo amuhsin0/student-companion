@@ -1,0 +1,340 @@
+'use client';
+
+// What this device keeps so the app works without the internet. All of it belongs to the person signed in here, and all
+// of it is removed when they sign out:
+// - Files opened or added on this device (photos, recordings, course materials), so they open again offline. They are
+//   kept in the Cache Storage "zanora-files", up to 300 MB; past that, the ones opened longest ago make room.
+// - Files added while offline, waiting to be uploaded (the outbox), in IndexedDB until they are sent.
+// - The pages and the server's answers, which the service worker (public/sw.js) keeps in its own caches.
+import { useSyncExternalStore } from 'react';
+import type { StudyFile } from './files';
+import { isOfflineError } from './network';
+import type { CourseDocument } from './tutor';
+
+// ---- Files kept for offline -------------------------------------------------------------------
+
+const FILES = 'zanora-files';
+const INDEX = 'zanora-files-index';
+const LIMIT = 300 * 1024 * 1024;
+type Index = Record<string, { size: number; used: number }>;
+
+let version = 0;
+const listeners = new Set<() => void>();
+const changed = () => {
+  version++;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+function readIndex(): Index {
+  try {
+    return JSON.parse(localStorage.getItem(INDEX) ?? '{}') as Index;
+  } catch {
+    return {};
+  }
+}
+function writeIndex(i: Index) {
+  try {
+    localStorage.setItem(INDEX, JSON.stringify(i));
+  } catch { /* Kept without the note: it is found again when opened. */ }
+}
+
+/** The name a file is kept under: one of the person's own ("file") or a course material ("doc"). */
+export const keepKey = (kind: 'file' | 'doc', id: string) => `${kind}:${id}`;
+// A name in the cache, never fetched.
+const address = (key: string) => `/offline-files/${encodeURIComponent(key)}`;
+const cacheOk = () => typeof caches !== 'undefined';
+
+/** A file kept on this device, or null. */
+export async function keptFile(key: string): Promise<Blob | null> {
+  if (!cacheOk()) return null;
+  try {
+    const r = await (await caches.open(FILES)).match(address(key));
+    const i = readIndex();
+    if (!r) {
+      // The browser made room by itself: the note goes too.
+      if (i[key]) {
+        delete i[key];
+        writeIndex(i);
+        changed();
+      }
+      return null;
+    }
+    const blob = await r.blob();
+    if (i[key]) {
+      i[key].used = Date.now();
+      writeIndex(i);
+    }
+    return blob;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a file on this device for offline. Quietly does nothing where the browser will not keep it. */
+export async function keepFile(key: string, blob: Blob): Promise<void> {
+  if (!cacheOk() || !blob.size || blob.size > LIMIT / 3) return;
+  try {
+    const cache = await caches.open(FILES);
+    const i = readIndex();
+    // Room first: the files opened longest ago go.
+    let total = Object.entries(i).reduce((n, [k, x]) => n + (k === key ? 0 : x.size), 0) + blob.size;
+    const oldest = Object.entries(i).filter(([k]) => k !== key).sort((a, b) => a[1].used - b[1].used);
+    while (total > LIMIT && oldest.length) {
+      const [k, x] = oldest.shift()!;
+      await cache.delete(address(k));
+      delete i[k];
+      total -= x.size;
+    }
+    await cache.put(address(key), new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream' } }));
+    i[key] = { size: blob.size, used: Date.now() };
+    writeIndex(i);
+    changed();
+  } catch { /* The device is full, or this is a private window: it is fetched again next time. */ }
+}
+
+export async function forgetFile(key: string): Promise<void> {
+  const i = readIndex();
+  if (!i[key]) return;
+  delete i[key];
+  writeIndex(i);
+  changed();
+  if (cacheOk()) await caches.open(FILES).then((c) => c.delete(address(key))).catch(() => {});
+}
+
+/** Whether a file is kept on this device, for showing it. Re-renders when that changes. */
+export function useKept(): (key: string) => boolean {
+  useSyncExternalStore(subscribe, () => version, () => 0);
+  const i = typeof window === 'undefined' ? {} : readIndex();
+  return (key) => !!i[key];
+}
+
+// ---- Files waiting to be uploaded (the outbox) ------------------------------------------------
+
+/** A file added while the server could not be reached. `error` is why the server refused it, once it has. */
+export interface Waiting {
+  id: string;
+  /** Whose it is: only they see it, and it is sent only while they are signed in. */
+  user: string;
+  uni: string;
+  kind: 'photo' | 'audio' | 'doc';
+  courseId: string | null;
+  noteId: string | null;
+  folderId: string | null;
+  title: string;
+  filename: string;
+  mime: string;
+  size: number;
+  durationSec: number | null;
+  thumb: string | null;
+  createdAt: string;
+  error: unknown;
+}
+
+const DB = 'zanora-outbox';
+const STORE = 'files';
+/** The id of a file still on this device only. */
+export const WAITING_PREFIX = 'local-';
+export const isWaitingId = (id: string) => id.startsWith(WAITING_PREFIX);
+
+function db(): Promise<IDBDatabase> {
+  return new Promise((done, failed) => {
+    const open = indexedDB.open(DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: 'id' });
+    open.onerror = () => failed(open.error);
+    open.onsuccess = () => done(open.result);
+  });
+}
+async function inStore<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const d = await db();
+  return new Promise((done, failed) => {
+    const tx = d.transaction(STORE, mode);
+    const req = work(tx.objectStore(STORE));
+    tx.oncomplete = () => { d.close(); done(req ? req.result : undefined); };
+    tx.onerror = tx.onabort = () => { d.close(); failed(tx.error); };
+  });
+}
+
+let waiting: Waiting[] = [];
+let loaded: Promise<void> | null = null;
+/** How far each file being sent is, 0 to 1. */
+let sending: Record<string, number> = {};
+let outboxVersion = 0;
+const outboxListeners = new Set<() => void>();
+const outboxChanged = () => {
+  outboxVersion++;
+  outboxListeners.forEach((l) => l());
+};
+
+/** Reads the outbox from this device (once). */
+export function loadWaiting(): Promise<void> {
+  loaded ??= (async () => {
+    if (typeof indexedDB === 'undefined') return;
+    try {
+      const all = (await inStore('readonly', (s) => s.getAll())) as (Waiting & { blob?: Blob })[] | undefined;
+      waiting = (all ?? []).map(({ blob: _, ...w }) => w).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      outboxChanged();
+    } catch { /* No storage here: nothing waits. */ }
+  })();
+  return loaded;
+}
+
+export const waitingFor = (user: string) => waiting.filter((w) => w.user === user);
+
+/** Keeps a file until it can be sent. Throws if this device will not keep it (then it must be sent now, or saved by hand). */
+export async function addWaiting(w: Omit<Waiting, 'id' | 'createdAt' | 'error'>, blob: Blob): Promise<Waiting> {
+  await loadWaiting();
+  const entry: Waiting = { ...w, id: WAITING_PREFIX + crypto.randomUUID(), createdAt: new Date().toISOString(), error: null };
+  await inStore('readwrite', (s) => s.put({ ...entry, blob }));
+  waiting = [...waiting, entry];
+  outboxChanged();
+  addedListeners.forEach((l) => l());
+  // Ask the browser not to clear this site's storage when the phone is short of space: this is work not yet saved anywhere else.
+  void navigator.storage?.persist?.().catch(() => false);
+  return entry;
+}
+
+/** Changes a waiting file (its name, its folder, or why it was refused) and returns it as it now is. */
+export async function updateWaiting(id: string, change: Partial<Pick<Waiting, 'title' | 'folderId' | 'error'>>): Promise<Waiting> {
+  await loadWaiting();
+  const was = waiting.find((w) => w.id === id);
+  if (!was) throw Object.assign(new Error('Not found'), { status: 404, body: null });
+  const d = await db();
+  await new Promise<void>((done, failed) => {
+    const tx = d.transaction(STORE, 'readwrite');
+    const s = tx.objectStore(STORE);
+    const get = s.get(id);
+    get.onsuccess = () => { if (get.result) s.put({ ...get.result, ...change }); };
+    tx.oncomplete = () => { d.close(); done(); };
+    tx.onerror = tx.onabort = () => { d.close(); failed(tx.error); };
+  });
+  const now = { ...was, ...change };
+  waiting = waiting.map((w) => (w.id === id ? now : w));
+  outboxChanged();
+  return now;
+}
+
+export async function removeWaiting(id: string): Promise<void> {
+  await inStore('readwrite', (s) => s.delete(id));
+  waiting = waiting.filter((w) => w.id !== id);
+  const { [id]: _, ...rest } = sending;
+  sending = rest;
+  outboxChanged();
+}
+
+export async function waitingBlob(id: string): Promise<Blob | null> {
+  try {
+    const row = (await inStore('readonly', (s) => s.get(id))) as { blob?: Blob } | undefined;
+    return row?.blob ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function setSending(id: string, share: number | null) {
+  if (share === null) {
+    const { [id]: _, ...rest } = sending;
+    sending = rest;
+  } else {
+    sending = { ...sending, [id]: share };
+  }
+  outboxChanged();
+}
+
+/** The person's files waiting to be uploaded, and how far each one being sent is. Re-renders when that changes. */
+export function useWaiting(user: string | null): { list: Waiting[]; sending: Record<string, number> } {
+  useSyncExternalStore((l) => { outboxListeners.add(l); return () => void outboxListeners.delete(l); }, () => outboxVersion, () => 0);
+  return { list: user ? waiting.filter((w) => w.user === user) : [], sending };
+}
+
+const addedListeners = new Set<() => void>();
+/** Calls fn each time a file starts waiting. Returns a function that stops it. */
+export function onWaitingAdded(fn: () => void) {
+  addedListeners.add(fn);
+  return () => void addedListeners.delete(fn);
+}
+
+/** The signed-in person's files waiting on a course (not in a note) or in a note. */
+export async function waitingAt(at: { courseId: string } | { noteId: string }, kinds: Waiting['kind'][]): Promise<Waiting[]> {
+  await loadWaiting();
+  const user = savedUser()?.id;
+  if (!user) return [];
+  return waitingFor(user).filter((w) => kinds.includes(w.kind) && ('courseId' in at ? w.courseId === at.courseId && !w.noteId : w.noteId === at.noteId));
+}
+
+/** A waiting photo or recording, as the lists show it. */
+export const asFile = (w: Waiting): StudyFile => ({
+  id: w.id, kind: w.kind === 'audio' ? 'audio' : 'photo', courseId: w.courseId, noteId: w.noteId, folderId: w.folderId, title: w.title,
+  filename: w.filename, mime: w.mime, size: w.size, parts: 1, durationSec: w.durationSec, thumb: w.thumb, createdAt: w.createdAt, waiting: true,
+});
+/** A waiting course material, as the lists show it. */
+export const asDoc = (w: Waiting): CourseDocument => ({
+  id: w.id, courseId: w.courseId ?? '', title: w.title, filename: w.filename, mime: w.mime, size: w.size, status: 'ready', error: null,
+  pageCount: 0, aiEnabled: false, createdAt: w.createdAt, updatedAt: w.createdAt, folderId: w.folderId, waiting: true,
+});
+
+/**
+ * Whether a failed upload should wait on this device and go later: the server was out of reach, or could not answer (it is
+ * down, or busy). A refusal (too large, no room left, no longer allowed) is shown at once instead.
+ */
+export function lostConnection(e: unknown): boolean {
+  const status = (e as { status?: number } | null)?.status;
+  return isOfflineError(e) || status === 429 || (status !== undefined && status >= 500);
+}
+
+/** Calls fn whenever the outbox changes (a file added, sent or deleted). Returns a function that stops it. */
+export function onWaitingChange(fn: () => void) {
+  outboxListeners.add(fn);
+  return () => void outboxListeners.delete(fn);
+}
+
+// ---- Clearing ---------------------------------------------------------------------------------
+
+const SAVED_USER = 'zanora-user';
+
+export interface SavedUser { id: string; email: string; displayName: string | null; isPlatformOwner: boolean; locale?: string | null }
+
+/** The person last signed in on this device, for opening the app without the internet. */
+export function savedUser(): SavedUser | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(SAVED_USER) ?? 'null') as SavedUser | null;
+    return u && typeof u.id === 'string' ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers who is signed in. If it is someone else than last time, what this device kept for them goes. */
+export async function rememberUser(u: SavedUser): Promise<void> {
+  const before = savedUser();
+  if (before && before.id !== u.id) await clearKept();
+  try {
+    localStorage.setItem(SAVED_USER, JSON.stringify({ id: u.id, email: u.email, displayName: u.displayName, isPlatformOwner: u.isPlatformOwner, locale: u.locale ?? null }));
+  } catch { /* Then the app needs the internet to open. */ }
+}
+
+/** The service worker's caches of pages and answers, and the files kept for offline. */
+async function clearKept() {
+  try {
+    localStorage.removeItem(INDEX);
+  } catch { /* Nothing kept. */ }
+  changed();
+  if (!cacheOk()) return;
+  const names = await caches.keys().catch(() => [] as string[]);
+  await Promise.all(names.filter((n) => n === FILES || n.startsWith('zanora-data')).map((n) => caches.delete(n).catch(() => false)));
+}
+
+/** On sign-out: everything this device kept for the person, the files still waiting to be uploaded included. */
+export async function forgetEverything(): Promise<void> {
+  await clearKept();
+  try {
+    localStorage.removeItem(SAVED_USER);
+  } catch { /* Not saved. */ }
+  waiting = [];
+  sending = {};
+  outboxChanged();
+  if (typeof indexedDB !== 'undefined') await inStore('readwrite', (s) => s.clear()).catch(() => {});
+}

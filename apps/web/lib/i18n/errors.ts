@@ -1,3 +1,4 @@
+import { isOfflineError } from '../network';
 import type { Lang } from './config';
 import type { Messages } from './messages/en';
 
@@ -6,6 +7,7 @@ import type { Messages } from './messages/en';
  * app knows them; any other message shows as is in English and as a general "something went wrong" in other languages.
  */
 export function errorText(t: Messages, lang: Lang, e: unknown): string {
+  if (isOfflineError(e)) return t.errors.offline;
   const body = (e as { body?: { code?: unknown; message?: unknown; issues?: { path?: string; message?: string }[] } } | null)?.body;
   if (body?.code === 'rate_limited') return t.errors.rateLimited;
   if (Array.isArray(body?.issues) && body.issues.length) {

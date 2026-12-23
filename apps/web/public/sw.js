@@ -1,21 +1,184 @@
-// Shows a friendly page when the phone is offline, instead of the browser's error, and shows push notifications. Nothing else is cached:
-// the app's data always comes fresh from the server.
-const CACHE = 'companion-offline-v3';
+// ZANORA's service worker: the app opens and reads without the internet, and push notifications show.
+//
+// What it keeps on the device, in caches of its own:
+// - zanora-shell: the pages (by address, without the query) and the offline page. Always fetched fresh when online; the
+//   kept copy is used offline, or when the server takes more than 6 seconds to answer.
+// - zanora-static: the app's code and fonts (/_next/static/, whose names change with every version, so a kept copy never
+//   goes stale). Kept once fetched; the oldest go past 800 files.
+// - zanora-data: the server's answers to reading requests (GET /api/...), for each university, so the app shows what it
+//   last loaded. Fetched fresh when online; the kept copy is used offline, after 8 seconds without an answer, or when the
+//   server fails, and is marked with the x-zanora-saved header so the app knows. Sign-ins, file contents, exports and the
+//   AI tutor are never kept. The oldest go past 500 answers.
+// The app clears zanora-data, and the files it keeps itself (zanora-files), when the person signs out (lib/offline-store.ts).
+// It also asks, after each new version and once a day, for its main pages and their code to be kept ("warm").
+const SHELL = 'zanora-shell-v1';
+const STATIC = 'zanora-static-v1';
+const DATA = 'zanora-data-v1';
+const KEEP = [SHELL, STATIC, DATA, 'zanora-files'];
 const OFFLINE = '/offline.html';
+const SAVED_HEADER = 'x-zanora-saved';
+// Requests whose answers are never kept: signing in, file contents, downloads and exports, the AI tutor, live streams.
+const NOT_KEPT = [/^\/api\/auth\//, /^\/api\/push\//, /\/parts\//, /\/file$/, /\/export/, /\/tutor/, /\/health$/, /\/events/, /\/stream/];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.add(OFFLINE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(SHELL)
+      .then((cache) => cache.addAll([OFFLINE, '/icon-192.png', '/badge.png']))
+      .catch(() => {})
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   );
 });
 
+/** A promise that fails after ms milliseconds without an answer. */
+function within(promise, ms) {
+  return new Promise((done, fail) => {
+    const timer = setTimeout(() => fail(new Error('timeout')), ms);
+    promise.then((r) => { clearTimeout(timer); done(r); }, (e) => { clearTimeout(timer); fail(e); });
+  });
+}
+const typeOf = (r) => r.headers.get('content-type') || '';
+async function trim(cache, max) {
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+}
+/** A kept answer, marked as such for the app. */
+async function marked(saved) {
+  const headers = new Headers(saved.headers);
+  headers.set(SAVED_HEADER, '1');
+  return new Response(await saved.blob(), { status: saved.status, statusText: saved.statusText, headers });
+}
+
+/**
+ * A copy of the answer, taken before the page reads it (a body can be read only once). Registered first, so it runs
+ * before anything hands the answer on.
+ */
+const copyOf = (fresh) => fresh.then((r) => r.clone());
+
+/** A page: fresh when online, else the kept copy, else the offline page. */
+function page(event) {
+  const url = new URL(event.request.url);
+  const key = url.origin + url.pathname;
+  const fresh = fetch(event.request);
+  const copy = copyOf(fresh);
+  event.waitUntil(
+    copy.then(async (r) => {
+      if (r.status === 200 && typeOf(r).includes('text/html')) await (await caches.open(SHELL)).put(key, r);
+    }).catch(() => {}),
+  );
+  event.respondWith((async () => {
+    const saved = await (await caches.open(SHELL)).match(key);
+    try {
+      const r = saved ? await within(fresh, 6000) : await fresh;
+      return r.status >= 500 && saved ? saved : r;
+    } catch {
+      return saved || (await caches.match(OFFLINE)) || Response.error();
+    }
+  })());
+}
+
+/** The app's code: kept once fetched (its names change with every version). */
+function code(event) {
+  event.respondWith((async () => {
+    const cache = await caches.open(STATIC);
+    const saved = await cache.match(event.request, { ignoreVary: true });
+    if (saved) return saved;
+    const r = await fetch(event.request);
+    if (r.status === 200) event.waitUntil(cache.put(event.request, r.clone()).then(() => trim(cache, 800)).catch(() => {}));
+    return r;
+  })());
+}
+
+/** A reading request to the server: fresh when online, else the answer kept for it (marked). */
+function data(event) {
+  const req = event.request;
+  const url = new URL(req.url);
+  // The same address answers differently in each university.
+  url.searchParams.set('__uni', req.headers.get('x-university-id') || '');
+  const key = url.href;
+  const fresh = fetch(req);
+  const copy = copyOf(fresh);
+  event.waitUntil(
+    copy.then(async (r) => {
+      if (r.status !== 200 || !typeOf(r).includes('application/json')) return;
+      const cache = await caches.open(DATA);
+      await cache.put(key, r);
+      await trim(cache, 500);
+    }).catch(() => {}),
+  );
+  event.respondWith((async () => {
+    const saved = await (await caches.open(DATA)).match(key, { ignoreVary: true });
+    if (!saved) return fresh;
+    try {
+      const r = await within(fresh, 8000);
+      return r.status >= 500 ? marked(saved) : r;
+    } catch {
+      return marked(saved);
+    }
+  })());
+}
+
+/** Icons and other files of the site: the kept copy at once, refreshed in the background. */
+function asset(event) {
+  const fresh = fetch(event.request);
+  const copy = copyOf(fresh);
+  event.waitUntil(copy.then(async (r) => {
+    if (r.status === 200) await (await caches.open(SHELL)).put(event.request, r);
+  }).catch(() => {}));
+  event.respondWith(caches.open(SHELL).then(async (cache) => (await cache.match(event.request, { ignoreVary: true })) || fresh));
+}
+
 self.addEventListener('fetch', (event) => {
-  if (event.request.mode !== 'navigate') return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  // The app's own moves between pages fetch them in a form of their own: left alone (offline, the app then loads the page
+  // itself, which is answered below).
+  if (req.headers.get('RSC') || url.searchParams.has('_rsc')) return;
+  if (req.mode === 'navigate') {
+    if (!url.pathname.startsWith('/api/')) page(event);
+    return;
+  }
+  if (url.pathname.startsWith('/_next/static/')) return code(event);
+  if (url.pathname.startsWith('/api/')) {
+    if (!NOT_KEPT.some((re) => re.test(url.pathname))) data(event);
+    return;
+  }
+  if (['image', 'font', 'manifest', 'style', 'script'].includes(req.destination)) asset(event);
+});
+
+/** Keeps the given pages, and the code they load, for opening offline. */
+async function warm(pages) {
+  const shell = await caches.open(SHELL);
+  const cache = await caches.open(STATIC);
+  for (const path of pages) {
+    try {
+      const url = new URL(path, self.location.origin);
+      const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+      if (r.status !== 200 || r.redirected || !typeOf(r).includes('text/html')) continue;
+      const html = await r.clone().text();
+      await shell.put(url.origin + url.pathname, r);
+      for (const file of new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g) || [])) {
+        if (await cache.match(file)) continue;
+        const got = await fetch(file).catch(() => null);
+        if (got && got.status === 200) await cache.put(file, got);
+      }
+    } catch { /* Kept next time. */ }
+  }
+  await trim(cache, 800);
+}
+
+self.addEventListener('message', (event) => {
+  const pages = event.data && event.data.type === 'warm' && Array.isArray(event.data.pages) ? event.data.pages : null;
+  if (pages) event.waitUntil(warm(pages.filter((p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//')).slice(0, 20)));
 });
 
 // Push notifications from the API (see lib/push.ts). The payload is { id, title, body, link, tag }. Study reminders share the

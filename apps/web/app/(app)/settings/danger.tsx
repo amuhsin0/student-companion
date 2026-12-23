@@ -40,7 +40,8 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
               setError(null);
               try {
                 await apiResponse('/me', { method: 'DELETE', body: JSON.stringify({ confirm: typed.trim() }) });
-                await signOut();
+                // The account is gone: files still waiting to upload go with it, without asking.
+                await signOut({ force: true });
               } catch (e) {
                 setError(err(e));
                 setBusy(false);

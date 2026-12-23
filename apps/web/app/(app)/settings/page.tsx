@@ -212,6 +212,8 @@ function SignIn({ me }: { me: Me }) {
             setEnding(true);
             await api('/me/sign-out-everywhere', { method: 'POST' }).catch(() => {});
             await signOut();
+            // Still here: offline, or kept to upload waiting files.
+            setEnding(false);
           }}
           className="btn-ghost"
         >

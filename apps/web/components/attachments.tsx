@@ -1,12 +1,15 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Check, Download, HardDrive, ImageIcon, ImagePlus, Mic, Music, Pause, PencilLine, Play, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CloudUpload, Download, HardDrive, ImageIcon, ImagePlus, Mic, Music, Pause, PencilLine, Play, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Folder } from '@/lib/courses';
 import { clock, filesApi, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Place, type Storage, type StudyFile } from '@/lib/files';
+import { useWaiting } from '@/lib/offline-store';
+import { onSent } from '@/lib/outbox';
 import { photoToKeep } from '@/lib/photo';
 import { onRecordingSaved, startRecording, useRecorder } from '@/lib/recorder';
 import { fileSize } from '@/lib/tutor';
+import { useAuth } from './auth-provider';
 import { MoveToFolder } from './folders';
 import { useI18n } from './i18n-provider';
 import { LoadingLine } from './ui';
@@ -112,6 +115,8 @@ export function Attachments({ uni, place, ready, name }: {
   const photos = useRef<HTMLInputElement>(null);
   const sounds = useRef<HTMLInputElement>(null);
   const recorder = useRecorder();
+  const { user } = useAuth();
+  const outbox = useWaiting(user.id);
   const at = place ? ('courseId' in place ? place.courseId : place.noteId) : null;
   const here = useRef(at);
   here.current = at;
@@ -138,14 +143,34 @@ export function Attachments({ uni, place, ready, name }: {
   }, [load, at]);
   useEffect(() => onRecordingSaved((f) => {
     if ((f.courseId ?? f.noteId) !== here.current) return;
+    // Kept on this device to upload later: shown at once (the list may not be readable offline).
+    if (f.waiting) return setFiles((all) => (all && !all.some((x) => x.id === f.id) ? [...all, f] : all));
     void load();
   }), [load]);
+  // A file that waited on this device was uploaded: it takes its new place.
+  useEffect(() => onSent((w, made) => {
+    if (w.kind === 'doc' || (w.noteId ?? w.courseId) !== here.current) return;
+    const f = made as StudyFile;
+    setFiles((all) => all && (all.some((x) => x.id === w.id) ? all.map((x) => (x.id === w.id ? f : x)) : [...all, f]));
+    setViewing((v) => (v === w.id ? f.id : v));
+  }), []);
+  // One deleted from the waiting files elsewhere goes from here too.
+  const waitingKey = outbox.list.map((w) => w.id).join(' ');
+  useEffect(() => {
+    const still = new Set(waitingKey ? waitingKey.split(' ') : []);
+    setFiles((all) => (all?.some((x) => x.waiting && !still.has(x.id)) ? all.filter((x) => !x.waiting || still.has(x.id)) : all));
+  }, [waitingKey]);
 
   const send = (to: Place, label: string, make: () => Promise<{ kind: 'photo' | 'audio'; blob: Blob; thumb?: string | null; durationSec?: number | null; filename: string }>) =>
     start('courseId' in to ? to.courseId : to.noteId, label, async (progress) => {
       const { blob, ...meta } = await make();
       const f = await client.send({ ...meta, title: label, ...to }, blob, progress);
       rememberFile(f.id, blob);
+      // Kept on this device to upload later: shown at once (the list may not be readable offline).
+      if (f.waiting) {
+        if (('courseId' in to ? to.courseId : to.noteId) === here.current) setFiles((all) => [...(all ?? []), f]);
+        return;
+      }
       await latest.current();
     });
 
@@ -221,10 +246,11 @@ export function Attachments({ uni, place, ready, name }: {
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {pictures.map((f) => (
                 <li key={f.id}>
-                  <button type="button" onClick={() => setViewing(f.id)} aria-label={fill(tf.openPhoto, { title: f.title })} title={f.title} className="group relative block aspect-square w-full overflow-hidden rounded-2xl border border-line bg-bg-subtle">
+                  <button type="button" onClick={() => setViewing(f.id)} aria-label={`${fill(tf.openPhoto, { title: f.title })}${f.waiting ? ` · ${t.offline.waitingBadge}` : ''}`} title={f.title} className="group relative block aspect-square w-full overflow-hidden rounded-2xl border border-line bg-bg-subtle">
                     {f.thumb
                       ? <img src={f.thumb} alt="" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
                       : <span className="grid size-full place-items-center p-2 text-muted"><ImageIcon size={24} aria-hidden /></span>}
+                    {f.waiting && <span aria-hidden className="absolute bottom-1.5 end-1.5 grid size-6 place-items-center rounded-full bg-surface-solid text-blue shadow-sm ring-1 ring-line"><CloudUpload size={13} /></span>}
                   </button>
                 </li>
               ))}
@@ -387,6 +413,7 @@ function Recording({ f, client, onChange, onDelete, onError }: { f: StudyFile; c
         <div className="min-w-0 flex-1">
           <Title f={f} client={client} onChange={onChange} onError={onError} className="text-ink" />
           <p className="text-xs text-muted">{parts([length ? clock(length) : '', date(f.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), fileSize(f.size)])}</p>
+          {f.waiting && <p className="text-xs font-medium text-blue"><CloudUpload size={12} aria-hidden className="me-1 inline-block align-[-2px]" />{t.offline.waitingBadge}</p>}
         </div>
         <SaveButton title={f.title} get={(p) => openFile(client, f, p)} filename={saveName(f)} onError={onError} />
         <IconButton icon={Trash2} label={fill(tf.deleteAria, { title: f.title })} danger onClick={onDelete} />

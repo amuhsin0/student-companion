@@ -6,7 +6,7 @@ import { LanguageMenu } from './language-switcher';
 /** Who to write to about privacy and the terms. Set NEXT_PUBLIC_CONTACT_EMAIL where the website is built (Vercel). */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
 /** When the privacy policy and terms last changed. */
-export const UPDATED = '2026-12-20';
+export const UPDATED = '2026-12-24';
 export const MIN_AGE = 13;
 
 export function Contact() {

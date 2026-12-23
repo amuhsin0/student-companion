@@ -6,11 +6,16 @@ import { refreshSession, signOut, type SessionUser } from '@/lib/auth';
 import { isLang } from '@/lib/i18n/config';
 import { chosenLang, rememberLang, saveLangOnAccount } from '@/lib/i18n/choose';
 import { forgetMe } from '@/lib/me';
+import { isOfflineError, onBackOnline, setOffline } from '@/lib/network';
+import { forgetEverything, loadWaiting, rememberUser, savedUser, waitingFor } from '@/lib/offline-store';
 import { useI18n } from './i18n-provider';
 import { MfaPrompt } from './mfa-prompt';
+import { OfflineSupport } from './offline';
 import { Splash } from './splash';
 
-const AuthContext = createContext<{ user: SessionUser; signOut: () => Promise<void> } | null>(null);
+/** `force`: no question about files still waiting to be uploaded (the account is being deleted). */
+type SignOut = (opts?: { force?: boolean }) => Promise<void>;
+const AuthContext = createContext<{ user: SessionUser; signOut: SignOut } | null>(null);
 
 export function useAuth() {
   const value = useContext(AuthContext);
@@ -18,21 +23,26 @@ export function useAuth() {
   return value;
 }
 
-/** Shows the app only to a signed-in user; anyone else goes to the sign-in page and comes back afterwards. */
+/** How long the app waits for the server before opening with what this device saved. */
+const PATIENCE_MS = 10_000;
+
+/**
+ * Shows the app only to a signed-in user; anyone else goes to the sign-in page and comes back afterwards. Without the
+ * internet, the person last signed in on this device sees what it saved, until the connection is back.
+ */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
   const router = useRouter();
   const path = usePathname();
-  const { lang } = useI18n();
+  const { t, plural, lang } = useI18n();
 
   useEffect(() => {
     let live = true;
-    refreshSession().then((u) => {
-      if (!live) return;
-      if (!u) {
-        router.replace(`/sign-in?returnTo=${encodeURIComponent(path)}`);
-        return;
-      }
+    let settled = false;
+    let stopWaiting = () => {};
+    const toSignIn = () => router.replace(`/sign-in?returnTo=${encodeURIComponent(path)}`);
+    const signedIn = (u: SessionUser) => {
+      void rememberUser(u);
       // The language follows the person: one chosen on this device is saved on the account (for reminders and their
       // other devices); with none chosen here, the account's own is used, and failing that the one on screen is saved.
       const here = chosenLang();
@@ -48,9 +58,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         void saveLangOnAccount(lang);
       }
       setUser(u);
+    };
+    /** Opens with what this device saved, and signs in properly once the connection is back. */
+    const openOffline = () => {
+      const saved = savedUser();
+      if (!saved) return false;
+      setOffline(true);
+      setUser((u) => u ?? saved);
+      stopWaiting();
+      stopWaiting = onBackOnline(() => {
+        refreshSession().then((u) => {
+          if (!live) return;
+          stopWaiting();
+          if (u) signedIn(u);
+          else toSignIn();
+        }, () => { /* Still out of reach: the next time the connection is back. */ });
+      });
+      return true;
+    };
+
+    refreshSession().then((u) => {
+      settled = true;
+      if (!live) return;
+      if (!u) return toSignIn();
+      stopWaiting();
+      signedIn(u);
+    }, (e) => {
+      settled = true;
+      if (!live) return;
+      if (!isOfflineError(e) || !openOffline()) toSignIn();
     });
+    // A connection that is there but does not answer: open with what was saved meanwhile (the request goes on, and
+    // replaces it when it is answered).
+    const slow = window.setTimeout(() => { if (!settled && live) openOffline(); }, PATIENCE_MS);
     return () => {
       live = false;
+      window.clearTimeout(slow);
+      stopWaiting();
     };
     // Only on first load: later navigation keeps the session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,8 +107,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        signOut: async () => {
-          await signOut();
+        signOut: async ({ force = false } = {}) => {
+          await loadWaiting();
+          const waiting = waitingFor(user.id).length;
+          if (waiting && !force && !confirm(plural(t.offline.signOutWaiting, waiting))) return;
+          if (!(await signOut())) {
+            alert(t.offline.signOutOffline);
+            return;
+          }
+          // What this device kept for the person goes with them.
+          await forgetEverything();
           forgetMe();
           router.replace('/sign-in');
         },
@@ -72,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       <MfaPrompt />
+      <OfflineSupport user={user} />
     </AuthContext.Provider>
   );
 }
