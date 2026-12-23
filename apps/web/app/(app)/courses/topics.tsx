@@ -55,7 +55,6 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
 
   return (
     <>
-      {c.studying && c.topics.length > 0 && <p className="px-5 pt-1 text-xs text-muted">{ts.tickHint}</p>}
       <ul className="space-y-1 p-3">
         {top.map((x) => {
           if (x.kind !== 'lecture') return <li key={x.id} className="rounded-xl px-2 hover:bg-bg-subtle/60">{row(x)}</li>;

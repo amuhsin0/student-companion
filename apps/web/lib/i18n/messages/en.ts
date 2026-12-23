@@ -235,7 +235,6 @@ export const en = {
     archive: 'Archive course',
     archivedNote: 'Archived: students no longer get this course in My Planner.',
     topicsTitle: 'Topics',
-    topicsHintStudent: 'Tap a topic to mark how far you are: new, studied, mastered. My Planner plans by it.',
     topicsHintStaff: 'In teaching order. Students mark their own progress on each.',
     removeTopicAria: 'Remove topic {title}',
     removeTopicConfirm: 'Remove {title}? Students lose their progress on it.',

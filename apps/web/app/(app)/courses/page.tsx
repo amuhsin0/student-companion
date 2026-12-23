@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  ArrowLeft, ArrowRight, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, Folders, GraduationCap, Images, ListChecks, Megaphone,
+  ArrowLeft, ArrowRight, BookOpen, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, Folders, GraduationCap, Images, ListChecks, Megaphone,
   Mic, PencilLine, Plus, Trash2, Upload, Users, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -299,7 +299,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
       </StatRow>
 
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
-        <Section icon={ListChecks} tone="emerald" title={co.topicsTitle} hint={student ? co.topicsHintStudent : co.topicsHintStaff}>
+        <Section icon={ListChecks} tone="emerald" title={co.topicsTitle} hint={student ? t.study.tickHint : co.topicsHintStaff}>
           <Topics c={c} client={client} run={run} busy={busy} />
         </Section>
 
@@ -464,6 +464,17 @@ function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: Cour
   const { t } = useI18n();
   const blank = { title: '', type: 'midterm', date: '', time: '', weight: '', topicIds: [] as string[] };
   const [f, setF] = useState(blank);
+  // A lecture's chip covers all its topics (the server expands it); its topics can also be picked one by one.
+  const chip = (tp: CourseDetail['topics'][number], lecture = false) => {
+    const on = f.topicIds.includes(tp.id);
+    return (
+      <button type="button" key={tp.id} aria-pressed={on} onClick={() => setF({ ...f, topicIds: on ? f.topicIds.filter((x) => x !== tp.id) : [...f.topicIds, tp.id] })}
+        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
+        {lecture && <BookOpen size={12} aria-hidden />}
+        <bdi>{tp.title}</bdi>
+      </button>
+    );
+  };
   return (
     <form
       className="space-y-2 border-t border-line p-3"
@@ -485,13 +496,15 @@ function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: Cour
       {c.topics.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted">{t.courses.coversLabel}</span>
-          {c.topics.map((tp) => {
-            const on = f.topicIds.includes(tp.id);
+          {c.topics.filter((tp) => !tp.parentId).map((tp) => {
+            const parts = c.topics.filter((p) => p.parentId === tp.id);
+            if (tp.kind !== 'lecture') return chip(tp);
+            if (!parts.length) return chip(tp, true);
             return (
-              <button type="button" key={tp.id} aria-pressed={on} onClick={() => setF({ ...f, topicIds: on ? f.topicIds.filter((x) => x !== tp.id) : [...f.topicIds, tp.id] })}
-                className={`rounded-full border px-2 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
-                {tp.title}
-              </button>
+              <span key={tp.id} className="inline-flex flex-wrap items-center gap-1 rounded-full border border-dashed border-line p-0.5">
+                {chip(tp, true)}
+                {parts.map((p) => chip(p))}
+              </span>
             );
           })}
         </div>

@@ -229,7 +229,6 @@ export const ar: Messages = {
     archive: 'أرشفة المقرر',
     archivedNote: 'مؤرشف: لم يعد الطلاب يجدون هذا المقرر في «مخطِّطي».',
     topicsTitle: 'الموضوعات',
-    topicsHintStudent: 'انقر على موضوع لتحدد مدى تقدمك: جديد، مدروس، متقن. يخطط «مخطِّطي» على أساسه.',
     topicsHintStaff: 'بترتيب التدريس. يحدد كل طالب تقدمه في كل موضوع بنفسه.',
     removeTopicAria: 'إزالة الموضوع {title}',
     removeTopicConfirm: 'هل تريد إزالة {title}؟ سيفقد الطلاب تقدمهم فيه.',
