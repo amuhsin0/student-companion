@@ -29,7 +29,7 @@ export function Menu({ label, children, className = '' }: { label: string; child
     if (back) button.current?.focus({ preventScroll: true });
   }, []);
 
-  // Once the list has a size: place it, then put the keyboard on its first item.
+  // Once the list has a size: place it.
   useLayoutEffect(() => {
     if (!open || !button.current || !list.current) return;
     const b = button.current.getBoundingClientRect();
@@ -41,8 +41,12 @@ export function Menu({ label, children, className = '' }: { label: string; child
     const below = b.bottom + gap + h <= floor || b.top - gap - h < edge;
     const left = Math.min(Math.max(rtl ? b.left : b.right - w, edge), window.innerWidth - edge - w);
     setAt({ top: Math.max(edge, below ? b.bottom + gap : b.top - gap - h), left });
-    list.current.querySelector<HTMLElement>(ITEMS)?.focus({ preventScroll: true });
   }, [open]);
+
+  // Once it is placed, and so no longer hidden (a hidden item cannot take the keyboard): put the keyboard on its first item.
+  useEffect(() => {
+    if (open && at) list.current?.querySelector<HTMLElement>(ITEMS)?.focus({ preventScroll: true });
+  }, [open, at]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +84,7 @@ export function Menu({ label, children, className = '' }: { label: string; child
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === 'Tab') close(false);
+    } else if (e.key === 'Tab') close(); // Back on the ⋮ button, so Tab goes on from there.
   };
 
   return (

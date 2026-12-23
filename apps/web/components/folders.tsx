@@ -78,21 +78,24 @@ export function CourseFolders({ folders, open, onOpen, onAdd, onUpdate, onRemove
   );
 
   if (current) {
+    // The open folder: its name large (whole, however long), then the way back to all the folders.
     return (
       <div className="p-4 sm:px-5">
-        <nav aria-label={ts.folders} className="flex min-w-0 items-center gap-1">
-          <button type="button" onClick={() => go(null)} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-bg-subtle hover:text-ink">
-            <FoldersIcon size={16} aria-hidden />{ts.folders}
-          </button>
-          <ChevronRight size={16} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
-          <span aria-current="page" className="flex min-w-0 flex-1 items-center gap-2 ps-1">
-            <span aria-hidden className={`tone-${folderColor(current)} grid size-8 shrink-0 place-items-center rounded-xl text-white shadow-sm`}><FolderOpen size={16} /></span>
-            <bdi className="truncate text-md font-bold text-ink">{current.name}</bdi>
-            <span className="chip shrink-0 bg-bg-subtle tabular-nums text-muted">{plural(ts.filesN, current.count)}</span>
-          </span>
+        <div className="flex items-start gap-3">
+          <span aria-hidden className={`tone-${folderColor(current)} mt-0.5 grid size-10 shrink-0 place-items-center rounded-2xl text-white shadow-sm`}><FolderOpen size={19} /></span>
+          <h2 className="min-w-0 flex-1 break-words pt-2 text-lg font-bold leading-snug text-ink"><bdi>{current.name}</bdi></h2>
           {menu(current, 'shrink-0')}
+        </div>
+        <nav aria-label={ts.folders} className="mt-2 flex min-w-0 items-center gap-1 text-sm">
+          <button type="button" onClick={() => go(null)} className="-ms-2 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-blue transition-colors hover:bg-bg-subtle">
+            <FoldersIcon size={15} aria-hidden />{ts.folders}
+          </button>
+          <ChevronRight size={14} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
+          <bdi aria-current="page" className="min-w-0 truncate font-medium text-muted">{current.name}</bdi>
+          <span aria-hidden className="shrink-0 text-muted">·</span>
+          <span className="shrink-0 tabular-nums text-muted">{plural(ts.filesN, current.count)}</span>
         </nav>
-        {form ? <div className="mt-3">{form}</div> : <p className="mt-2 text-xs text-muted">{ts.inFolder}</p>}
+        {form ? <div className="mt-3">{form}</div> : <p className="mt-1 text-xs text-muted">{ts.inFolder}</p>}
       </div>
     );
   }
