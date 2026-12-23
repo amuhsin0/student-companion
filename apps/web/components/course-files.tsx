@@ -926,8 +926,8 @@ function FileRow({ item, label, meta, play, saving, up, faded, kept, renaming, o
           <span className="block truncate text-xs text-muted">
             {meta}
             {kept && !up && (
-              <span title={t.offline.kept} className="ms-1.5 inline-block align-[-2px]">
-                <CloudCheck size={13} aria-hidden /><span className="sr-only">{t.offline.kept}</span>
+              <span title={t.offline.kept} className="ms-1.5 inline-block align-[-3px] text-success">
+                <CloudCheck size={14} aria-hidden /><span className="sr-only">{t.offline.kept}</span>
               </span>
             )}
           </span>
@@ -1060,11 +1060,11 @@ function ItemActions({ item, folders, canEdit, act }: {
 }
 
 /** A button in the bar under the chosen files: its icon, with its word under it. */
-const BAR_ACTION = 'flex min-w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-2xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/50 disabled:opacity-40';
+const BAR_ACTION = 'flex min-w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-center text-2xs font-semibold leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/50 disabled:opacity-40';
 
 function BarButton({ icon: Icon, label, title, onClick, disabled, danger = false }: { icon: LucideIcon; label: string; title?: string; onClick: () => void; disabled: boolean; danger?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} title={title} className={`${BAR_ACTION} ${danger ? 'text-error hover:bg-error/10' : 'text-ink hover:bg-bg-subtle'}`}>
+    <button type="button" disabled={disabled} onClick={onClick} title={title} aria-label={title ? label : undefined} className={`${BAR_ACTION} ${danger ? 'text-error hover:bg-error/10' : 'text-ink hover:bg-bg-subtle'}`}>
       <Icon size={16} aria-hidden />{label}
     </button>
   );
@@ -1082,23 +1082,26 @@ function PickBar({ n, bulk, folders, deletable, keepable, onMove, onDelete, onKe
   const ts = t.study;
   const idle = !bulk && n > 0;
   return (
-    <div role="region" aria-label={ts.pickBar} className="fade-in sticky bottom-24 z-10 mx-3 mb-3 flex items-center gap-1 rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)] sm:mx-4 md:bottom-4">
+    <div role="region" aria-label={ts.pickBar} className="fade-in sticky bottom-24 z-10 mx-3 mb-3 flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)] sm:mx-4 sm:flex-nowrap md:bottom-4">
       <IconButton icon={X} label={t.common.done} disabled={!!bulk} onClick={onDone} />
       <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums text-ink">
         {bulk ? fill(bulk.keeping ? t.offline.keeping : ts.pickWorking, { done: bulk.done, total: bulk.total }) : n ? plural(ts.picked, n) : ts.pickNothing}
       </p>
-      {folders.length > 0 && (
-        <Menu label={ts.moveMany} icon={FolderInput} text={ts.move} disabled={!idle} look={`${BAR_ACTION} text-ink hover:bg-bg-subtle`}>
-          <MenuChoice checked={false} lead={<FolderOutput size={16} aria-hidden className="shrink-0 text-muted" />} onSelect={() => onMove(null)}>{ts.noFolder}</MenuChoice>
-          {folders.map((f) => (
-            <MenuChoice key={f.id} checked={false} lead={<span aria-hidden className={`tone-${folderColor(f)} size-4 shrink-0 rounded-[5px]`} />} onSelect={() => onMove(f.id)}>
-              <bdi>{f.name}</bdi>
-            </MenuChoice>
-          ))}
-        </Menu>
-      )}
-      <BarButton icon={CloudDownload} label={t.offline.keepOffline} title={t.offline.keepMany} disabled={!idle || !keepable} onClick={onKeep} />
-      <BarButton icon={Trash2} label={t.common.delete} danger disabled={!idle || !deletable} onClick={onDelete} />
+      {/* On a phone the actions have a row of their own, so the count and the longer words of some languages both fit. */}
+      <div className="flex w-full items-start justify-around gap-1 border-t border-line pt-1 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
+        {folders.length > 0 && (
+          <Menu label={ts.moveMany} icon={FolderInput} text={ts.move} disabled={!idle} look={`${BAR_ACTION} text-ink hover:bg-bg-subtle`}>
+            <MenuChoice checked={false} lead={<FolderOutput size={16} aria-hidden className="shrink-0 text-muted" />} onSelect={() => onMove(null)}>{ts.noFolder}</MenuChoice>
+            {folders.map((f) => (
+              <MenuChoice key={f.id} checked={false} lead={<span aria-hidden className={`tone-${folderColor(f)} size-4 shrink-0 rounded-[5px]`} />} onSelect={() => onMove(f.id)}>
+                <bdi>{f.name}</bdi>
+              </MenuChoice>
+            ))}
+          </Menu>
+        )}
+        <BarButton icon={CloudDownload} label={t.offline.keepOffline} title={t.offline.keepMany} disabled={!idle || !keepable} onClick={onKeep} />
+        <BarButton icon={Trash2} label={t.common.delete} danger disabled={!idle || !deletable} onClick={onDelete} />
+      </div>
     </div>
   );
 }
