@@ -898,6 +898,8 @@ model CourseFolder {
   userId       String          @map("user_id") @db.Uuid
   courseId     String          @map("course_id") @db.Uuid
   name         String
+  /// One of the course colours, for its tab; null for folders made before colours: the app picks one from the position.
+  color        String?
   position     Int             @default(0)
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)

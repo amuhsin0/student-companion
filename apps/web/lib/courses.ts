@@ -20,6 +20,16 @@ export function freeColor(courses: { color: CourseColor | null; code: string | n
   return OFFER.find((c) => !used.has(c)) ?? OFFER[courses.length % OFFER.length]!;
 }
 
+/** A folder's colour: the chosen one, or for a folder from before colours, one from its place in the list (which never changes). */
+export function folderColor(f: { color: CourseColor | null; position: number }): CourseColor {
+  return f.color ?? OFFER[f.position % OFFER.length]!;
+}
+/** The colour a new folder gets: the first one none of the others has. */
+export function freeFolderColor(folders: { color: CourseColor | null; position: number }[]): CourseColor {
+  const used = new Set(folders.map(folderColor));
+  return OFFER.find((c) => !used.has(c)) ?? OFFER[folders.length % OFFER.length]!;
+}
+
 export interface CourseSummary {
   id: string; code: string | null; title: string; term: string; description: string; difficulty: number; archived: boolean;
   color: CourseColor | null;
@@ -32,7 +42,7 @@ export interface CourseSummary {
 /** A topic, or a lecture with topics inside it (parentId names the lecture). */
 export interface CourseTopic { id: string; title: string; position: number; kind: 'topic' | 'lecture'; parentId: string | null; status?: TopicStatus }
 /** A person's own folder on a course, to sort its files into. */
-export interface Folder { id: string; courseId: string; name: string; position: number; count: number }
+export interface Folder { id: string; courseId: string; name: string; color: CourseColor | null; position: number; count: number }
 export interface CourseAssessment { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[] }
 export interface CourseSession { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }
 export interface Person { id: string; email: string; displayName: string | null }
@@ -81,8 +91,9 @@ export function coursesApi(universityId: string) {
     setStatus: (tid: string, status: TopicStatus) => call(`/planner/topics/${tid}`, 'PATCH', { status }),
     announce: (id: string, b: { title: string; body: string }) => call<{ sent: number }>(`${c(id)}/announcements`, 'POST', b),
     folders: (id: string) => call<Folder[]>(`${c(id)}/folders`),
-    addFolder: (id: string, name: string) => call<Folder>(`${c(id)}/folders`, 'POST', { name }),
-    renameFolder: (fid: string, name: string) => call<Folder>(`/folders/${fid}`, 'PATCH', { name }),
+    addFolder: (id: string, name: string, color: CourseColor) => call<Folder>(`${c(id)}/folders`, 'POST', { name, color }),
+    /** Renames a folder or gives it another colour. */
+    updateFolder: (fid: string, change: { name?: string; color?: CourseColor }) => call<Folder>(`/folders/${fid}`, 'PATCH', change),
     removeFolder: (fid: string) => call(`/folders/${fid}`, 'DELETE'),
     /** Puts a course material in one of the person's folders, or takes it out (null). */
     placeDocument: (docId: string, folderId: string | null) => call(`/documents/${docId}/folder`, 'PUT', { folderId }),

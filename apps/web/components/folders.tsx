@@ -1,87 +1,169 @@
 'use client';
 
-import { Check, Folder as FolderIcon, FolderInput, FolderOpen, FolderPlus, PencilLine, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, FolderInput, FolderOpen, FolderPlus, Folders as FoldersIcon, PencilLine, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import type { Folder } from '@/lib/courses';
+import { COURSE_COLORS, folderColor, type CourseColor, type Folder } from '@/lib/courses';
 import { useI18n } from './i18n-provider';
+import { Menu, MenuItem, MenuSeparator, useMenuClose } from './menu';
+import { PanelHead } from './ui';
+
+type Change = { name?: string; color?: CourseColor };
 
 /**
- * A person's own folders on a course, as a row of tabs: All files, each folder with how much is in it, and New folder.
- * The open folder can be renamed or deleted (its files stay on the course).
+ * A person's own folders on a course. With none open: a grid of folders, each in its colour with how many files are in it,
+ * and New folder. With one open: the way back to all the folders, and the open folder's name. Each folder's ⋮ menu renames
+ * it, gives it another colour or deletes it (its files stay on the course).
  */
-export function FolderBar({ folders, open, onOpen, onAdd, onRename, onRemove, busy }: {
+export function CourseFolders({ folders, open, onOpen, onAdd, onUpdate, onRemove, busy }: {
   folders: Folder[];
-  /** The open folder's id, or null for all files. */
+  /** The open folder's id, or null for the folders themselves. */
   open: string | null;
   onOpen: (id: string | null) => void;
-  onAdd: (name: string) => Promise<Folder | undefined>;
-  onRename: (id: string, name: string) => Promise<unknown>;
+  /** Makes a folder. Resolves to nothing when it could not be made. */
+  onAdd: (name: string) => Promise<unknown>;
+  /** Renames a folder or gives it another colour. Resolves to nothing when that failed. */
+  onUpdate: (f: Folder, change: Change) => Promise<unknown>;
+  /** Deletes a folder. Resolves to nothing when it could not be deleted. */
   onRemove: (f: Folder) => Promise<unknown>;
   busy: boolean;
 }) {
-  const { t, fill } = useI18n();
+  const { t, fill, plural } = useI18n();
   const ts = t.study;
+  // The name being typed: for a new folder (id null) or to rename one.
   const [naming, setNaming] = useState<{ id: string | null; text: string } | null>(null);
   const current = folders.find((f) => f.id === open) ?? null;
+  const renaming = naming?.id ? folders.find((f) => f.id === naming.id) : undefined;
 
-  const tab = (on: boolean) =>
-    `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all active:scale-95 ${on ? 'tone-navy text-white shadow-sm' : 'bg-bg-subtle text-ink ring-1 ring-line hover:ring-blue/40'}`;
-
+  const go = (id: string | null) => {
+    setNaming(null);
+    onOpen(id);
+  };
   const save = async () => {
     if (!naming) return;
     const name = naming.text.trim();
-    if (!name) return setNaming(null);
-    if (naming.id) {
-      await onRename(naming.id, name);
-    } else {
-      const made = await onAdd(name);
-      if (made) onOpen(made.id);
-    }
-    setNaming(null);
+    if (!name || name === renaming?.name) return setNaming(null);
+    const done = renaming ? await onUpdate(renaming, { name }) : await onAdd(name);
+    if (done) setNaming(null);
+  };
+  const remove = async (f: Folder) => {
+    if (!confirm(fill(ts.deleteFolderConfirm, { name: f.name }))) return;
+    if ((await onRemove(f)) && open === f.id) go(null);
   };
 
-  return (
-    <div className="space-y-3 p-4">
-      <div role="tablist" aria-label={ts.folders} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        <button type="button" role="tab" aria-selected={open === null} onClick={() => onOpen(null)} className={tab(open === null)}>
-          {ts.allFiles}
-        </button>
-        {folders.map((f) => (
-          <button key={f.id} type="button" role="tab" aria-selected={open === f.id} onClick={() => onOpen(f.id)} className={tab(open === f.id)}>
-            {open === f.id ? <FolderOpen size={15} aria-hidden /> : <FolderIcon size={15} aria-hidden />}
-            <bdi className="max-w-40 truncate">{f.name}</bdi>
-            <span className={`rounded-full px-1.5 text-2xs font-bold tabular-nums ${open === f.id ? 'bg-white/20' : 'bg-surface text-muted'}`}>{f.count}</span>
+  const menu = (f: Folder, className = '') => (
+    <Menu label={fill(ts.folderMenu, { name: f.name })} className={className}>
+      <MenuItem icon={PencilLine} onSelect={() => setNaming({ id: f.id, text: f.name })}>{ts.rename}</MenuItem>
+      <Colors value={folderColor(f)} onPick={(color) => void onUpdate(f, { color })} />
+      <MenuSeparator />
+      <MenuItem icon={Trash2} danger onSelect={() => void remove(f)}>{t.common.delete}</MenuItem>
+    </Menu>
+  );
+
+  const form = naming && (
+    <form className="fade-in flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <input
+        autoFocus
+        dir="auto"
+        aria-label={renaming ? fill(ts.renameFolder, { name: renaming.name }) : ts.newFolder}
+        placeholder={ts.folderName}
+        maxLength={80}
+        value={naming.text}
+        onChange={(e) => setNaming({ ...naming, text: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNaming(null); } }}
+        className="input min-w-0 flex-1"
+      />
+      <button disabled={busy || !naming.text.trim()} className="btn-primary"><Check size={15} aria-hidden />{t.common.save}</button>
+      <button type="button" onClick={() => setNaming(null)} aria-label={t.common.cancel} className="btn-ghost px-2.5"><X size={15} aria-hidden /></button>
+    </form>
+  );
+
+  if (current) {
+    return (
+      <div className="p-4 sm:px-5">
+        <nav aria-label={ts.folders} className="flex min-w-0 items-center gap-1">
+          <button type="button" onClick={() => go(null)} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-bg-subtle hover:text-ink">
+            <FoldersIcon size={16} aria-hidden />{ts.folders}
           </button>
-        ))}
-        {!naming && (
-          <button type="button" disabled={busy} onClick={() => setNaming({ id: null, text: '' })} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-line px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:border-blue/40 hover:text-ink">
-            <FolderPlus size={15} aria-hidden />{ts.newFolder}
-          </button>
-        )}
+          <ChevronRight size={16} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
+          <span aria-current="page" className="flex min-w-0 flex-1 items-center gap-2 ps-1">
+            <span aria-hidden className={`tone-${folderColor(current)} grid size-8 shrink-0 place-items-center rounded-xl text-white shadow-sm`}><FolderOpen size={16} /></span>
+            <bdi className="truncate text-md font-bold text-ink">{current.name}</bdi>
+            <span className="chip shrink-0 bg-bg-subtle tabular-nums text-muted">{plural(ts.filesN, current.count)}</span>
+          </span>
+          {menu(current, 'shrink-0')}
+        </nav>
+        {form ? <div className="mt-3">{form}</div> : <p className="mt-2 text-xs text-muted">{ts.inFolder}</p>}
       </div>
+    );
+  }
 
-      {naming && (
-        <form className="fade-in flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <input autoFocus dir="auto" aria-label={ts.folderName} placeholder={ts.folderName} maxLength={80} value={naming.text}
-            onChange={(e) => setNaming({ ...naming, text: e.target.value })}
-            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNaming(null); } }}
-            className="input min-w-0 flex-1" />
-          <button disabled={busy || !naming.text.trim()} className="btn-primary"><Check size={15} aria-hidden />{t.common.save}</button>
-          <button type="button" onClick={() => setNaming(null)} aria-label={t.common.cancel} className="btn-ghost px-2.5"><X size={15} aria-hidden /></button>
-        </form>
-      )}
+  return (
+    <>
+      <PanelHead icon={FoldersIcon} title={ts.folders} hint={ts.foldersHint} className="px-5 pt-5" />
+      <div className="space-y-4 p-4">
+        {form}
+        <ul className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+          {folders.map((f) => (
+            <li key={f.id} className="relative">
+              <FolderCard f={f} label={fill(ts.openFolder, { name: f.name, files: plural(ts.filesN, f.count) })} onOpen={() => go(f.id)} />
+              {menu(f, 'absolute end-1 top-4')}
+            </li>
+          ))}
+          <li>
+            <button type="button" disabled={busy} onClick={() => setNaming({ id: null, text: '' })} className="group block w-full pt-3 text-start outline-none">
+              <span className="flex aspect-square flex-col sm:aspect-[6/5] items-center justify-center gap-1.5 rounded-[18px] border-2 border-dashed border-line px-2 text-center text-muted transition-colors group-hover:border-blue/50 group-hover:text-blue group-focus-visible:border-blue group-focus-visible:text-blue">
+                <FolderPlus size={22} aria-hidden />
+                <span className="text-xs font-semibold leading-tight">{ts.newFolder}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </>
+  );
+}
 
-      {current && !naming && (
-        <p className="fade-in flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          <span className="min-w-0 flex-1">{fill(ts.inFolder, { name: current.name })}</span>
-          <button type="button" onClick={() => setNaming({ id: current.id, text: current.name })} className="inline-flex items-center gap-1 font-medium text-blue hover:underline">
-            <PencilLine size={12} aria-hidden />{fill(ts.renameFolder, { name: current.name })}
-          </button>
-          <button type="button" disabled={busy} onClick={() => confirm(fill(ts.deleteFolderConfirm, { name: current.name })) && void onRemove(current).then(() => onOpen(null))} className="inline-flex items-center gap-1 font-medium text-error hover:underline">
-            <Trash2 size={12} aria-hidden />{fill(ts.deleteFolder, { name: current.name })}
-          </button>
-        </p>
-      )}
+/** A folder as a card shaped like one: its colour on the tab behind, how many files at the top, and its name. */
+function FolderCard({ f, label, onOpen }: { f: Folder; label: string; onOpen: () => void }) {
+  const color = folderColor(f);
+  return (
+    <button type="button" onClick={onOpen} aria-label={label} title={f.name} className="group relative block w-full pt-3 text-start outline-none">
+      <span aria-hidden className={`tone-${color} absolute end-0 top-0 h-8 w-[56%] rounded-t-[14px] [clip-path:polygon(16%_0,100%_0,100%_100%,0_100%)] rtl:[clip-path:polygon(0_0,84%_0,100%_100%,0_100%)]`} />
+      <span className="relative flex aspect-square flex-col sm:aspect-[6/5] justify-between overflow-hidden rounded-[18px] bg-surface-solid p-3 shadow-[var(--shadow-sm)] ring-1 ring-line transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-focus-visible:ring-2 group-focus-visible:ring-blue group-active:scale-[0.97]">
+        <span aria-hidden className={`tone-${color} pointer-events-none absolute inset-0 opacity-[0.09]`} />
+        <span aria-hidden className="relative text-xs font-bold tabular-nums text-muted">{f.count}</span>
+        <bdi className="relative line-clamp-2 break-words text-sm font-bold leading-snug text-ink">{f.name}</bdi>
+      </span>
+    </button>
+  );
+}
+
+/** The colours a folder can have, in its ⋮ menu. */
+function Colors({ value, onPick }: { value: CourseColor; onPick: (c: CourseColor) => void }) {
+  const { t } = useI18n();
+  const close = useMenuClose();
+  return (
+    <div role="group" aria-label={t.study.folderColor} className="px-3 pb-2 pt-1.5">
+      <p aria-hidden className="mb-2 text-xs font-semibold text-muted">{t.study.folderColor}</p>
+      <div className="grid grid-cols-8 gap-1.5">
+        {COURSE_COLORS.map((c) => {
+          const on = c === value;
+          return (
+            <button
+              key={c}
+              type="button"
+              role="menuitemradio"
+              aria-checked={on}
+              aria-label={t.courses.colors[c]}
+              title={t.courses.colors[c]}
+              onClick={() => { close(); if (!on) onPick(c); }}
+              className={`tone-${c} grid size-6 place-items-center rounded-full text-white outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-surface-solid ${on ? 'ring-2 ring-ink/60 ring-offset-2 ring-offset-surface-solid' : ''}`}
+            >
+              {on && <Check size={12} strokeWidth={3} aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

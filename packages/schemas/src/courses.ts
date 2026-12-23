@@ -57,10 +57,10 @@ export const CourseTopicPatch = z
 export type CourseTopicPatch = z.infer<typeof CourseTopicPatch>;
 
 /** A person's own folder for a course's files. */
-export const FolderInput = z.object({ name: z.string().trim().min(1).max(80) });
+export const FolderInput = z.object({ name: z.string().trim().min(1).max(80), color: z.enum(COURSE_COLORS).optional() });
 export type FolderInput = z.infer<typeof FolderInput>;
 export const FolderPatch = z
-  .object({ name: z.string().trim().min(1).max(80), position: z.number().int().min(0).max(1000) })
+  .object({ name: z.string().trim().min(1).max(80), position: z.number().int().min(0).max(1000), color: z.enum(COURSE_COLORS) })
   .partial()
   .refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
 export type FolderPatch = z.infer<typeof FolderPatch>;

@@ -180,6 +180,18 @@ describe('folders', () => {
     expect((await me.call('patch', `/files/${loose.body.id}`, { folderId: null })).body.folderId).toBeNull();
   });
 
+  it('gives a folder one of the course colours, and changes it', async () => {
+    // Folders made before colours have none: the app picks one.
+    expect((await me.call('get', `/courses/${course}/folders`)).body[0].color).toBeNull();
+    const red = await me.call('post', `/courses/${course}/folders`, { name: 'Labs', color: 'rose' });
+    expect(red.body).toMatchObject({ name: 'Labs', color: 'rose', count: 0 });
+    expect((await me.call('post', `/courses/${course}/folders`, { name: 'Odd', color: 'gold' })).status).toBe(400);
+    expect((await me.call('patch', `/folders/${folder}`, { color: 'teal' })).body).toMatchObject({ name: 'Week one', color: 'teal', count: 2 });
+    expect((await me.call('patch', `/folders/${folder}`, { color: 'nope' })).status).toBe(400);
+    expect((await me.call('get', `/courses/${course}/folders`)).body.map((x: { color: string }) => x.color)).toEqual(['teal', 'rose']);
+    expect((await me.call('delete', `/folders/${red.body.id}`)).status).toBe(204);
+  });
+
   it('deleting a folder leaves its files on the course', async () => {
     expect((await me.call('delete', `/folders/${folder}`)).status).toBe(204);
     const files = (await me.call('get', `/files?courseId=${course}`)).body.files as { id: string; folderId: string | null }[];

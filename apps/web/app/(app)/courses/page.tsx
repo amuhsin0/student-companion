@@ -1,21 +1,21 @@
 'use client';
 
 import {
-  ArrowLeft, ArrowRight, BookOpen, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, Folders, GraduationCap, Images, ListChecks, Megaphone,
+  ArrowLeft, ArrowRight, BookOpen, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, GraduationCap, Images, ListChecks, Megaphone,
   Mic, PencilLine, Plus, Trash2, Upload, Users, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Attachments } from '@/components/attachments';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
-import { FolderBar, MoveToFolder } from '@/components/folders';
+import { CourseFolders, MoveToFolder } from '@/components/folders';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { TUTOR_ON } from '@/lib/features';
 import { getMe } from '@/lib/me';
 import { startRecording, useRecorder } from '@/lib/recorder';
 import {
-  colorOf, coursesApi, freeColor,
+  colorOf, coursesApi, freeColor, freeFolderColor,
   type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult, type Folder,
 } from '@/lib/courses';
 import { documentsApi, fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
@@ -333,12 +333,21 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
         </Section>
 
         <section className="card overflow-hidden lg:col-span-2">
-          <PanelHead icon={Folders} title={t.study.folders} hint={t.study.foldersHint} className="px-5 pt-5" />
-          <FolderBar
+          <CourseFolders
             folders={folders} open={folder} onOpen={setFolder} busy={busy}
-            onAdd={async (name) => { const f = await run(() => client.addFolder(c.id, name)); void loadFolders(); return f; }}
-            onRename={(fid, name) => run(() => client.renameFolder(fid, name))}
-            onRemove={async (f) => { await run(() => client.removeFolder(f.id)); setCleared((n) => n + 1); }}
+            onAdd={(name) => run(() => client.addFolder(c.id, name, freeFolderColor(folders)))}
+            onUpdate={async (f, change) => {
+              // Shown at once. The list is read again after it is saved, or at once if that failed, to show it as it was.
+              setFolders((all) => all.map((x) => (x.id === f.id ? { ...x, ...change } : x)));
+              const done = await run(() => client.updateFolder(f.id, change));
+              if (!done) void loadFolders();
+              return done;
+            }}
+            onRemove={async (f) => {
+              const done = await run(async () => { await client.removeFolder(f.id); return true; });
+              if (done) setCleared((n) => n + 1);
+              return done;
+            }}
           />
         </section>
 
@@ -586,7 +595,7 @@ function Materials({ courseId, canEdit, docs, client, run, busy, tick, folder, f
   useEffect(() => {
     docs.list(courseId).then(setList).catch(() => setList([]));
   }, [docs, courseId, tick]);
-  const shown = list?.filter((d) => !folder || d.folderId === folder) ?? null;
+  const shown = list?.filter((d) => (d.folderId ?? null) === folder) ?? null;
   const move = async (d: CourseDocument, folderId: string | null) => {
     setList((all) => all?.map((x) => (x.id === d.id ? { ...x, folderId } : x)) ?? null);
     try {
@@ -626,7 +635,7 @@ function Materials({ courseId, canEdit, docs, client, run, busy, tick, folder, f
             {canEdit && <button aria-label={fill(t.setup.deleteAria, { title: d.title })} onClick={() => confirm(fill(co.deleteDocConfirm, { title: d.title })) && run(() => docs.remove(d.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={15} /></button>}
           </li>
         ))}
-        {shown && !shown.length && <li className="px-1 text-sm text-muted">{folder ? t.study.folderEmpty : canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
+        {shown && !shown.length && <li className="px-1 text-sm text-muted">{folder ? t.study.folderEmpty : list?.some((d) => d.folderId) ? t.study.allInFolders : canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
         {!list && <li className="space-y-2 px-4 py-3" role="status"><span className="sr-only">{co.loadingMaterials}</span><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /></li>}
       </ul>
       {canEdit && (

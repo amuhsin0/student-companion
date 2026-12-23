@@ -40,7 +40,7 @@ export function Attachments({ uni, place, ready, name, folder = null, folders = 
   ready?: () => Promise<Place | null>;
   /** The course's or note's name, for a recording's title. */
   name: string;
-  /** On a course: the person's open folder. Only its files show, and new ones go into it. */
+  /** On a course: the person's open folder. Only its files show, and new ones go into it. With none open, only the files in no folder show. */
   folder?: string | null;
   /** The person's folders on the course, to move files between. */
   folders?: Folder[];
@@ -142,7 +142,7 @@ export function Attachments({ uni, place, ready, name, folder = null, folders = 
     if (list.length) void add(list);
   };
 
-  const shown = (files ?? []).filter((f) => !folder || f.folderId === folder);
+  const shown = (files ?? []).filter((f) => (f.folderId ?? null) === folder);
   const pictures = shown.filter((f) => f.kind === 'photo');
   const audio = shown.filter((f) => f.kind === 'audio');
   const change = (f: StudyFile) => setFiles((all) => all?.map((x) => (x.id === f.id ? f : x)) ?? null);
@@ -229,7 +229,7 @@ export function Attachments({ uni, place, ready, name, folder = null, folders = 
               ))}
             </ul>
           )}
-          {!shown.length && !going.length && <p className="text-sm text-muted">{folder ? t.study.folderEmpty : tf.empty}</p>}
+          {!shown.length && !going.length && <p className="text-sm text-muted">{folder ? t.study.folderEmpty : files.some((f) => f.folderId) ? t.study.allInFolders : tf.empty}</p>}
         </>
       )}
 
@@ -246,8 +246,8 @@ export function Attachments({ uni, place, ready, name, folder = null, folders = 
           folders={folders}
           onFolder={(f, to) => {
             void move(f, to);
-            // Moved out of the open folder: it is no longer among the photos shown.
-            if (folder && to !== folder) setViewing(null);
+            // Moved somewhere else: it is no longer among the photos shown here.
+            if (to !== folder) setViewing(null);
           }}
         />
       )}

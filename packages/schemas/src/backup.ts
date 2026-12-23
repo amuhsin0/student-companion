@@ -94,7 +94,7 @@ export const Backup = z.object({
   muted: z.array(text(40)).max(50).default([]),
   // What is in the backup file beside this JSON: the bytes of files/<id>, documents/<id> and covers/<courseId>.
   /** Their own folders on courses, and which folder each file and course material was in. */
-  folders: rows(z.object({ id, courseId: id, name: text(80), position: z.number().int().min(0).max(1_000_000) }), 2000),
+  folders: rows(z.object({ id, courseId: id, name: text(80), position: z.number().int().min(0).max(1_000_000), color: z.enum(COURSE_COLORS).nullable().catch(null) }), 2000),
   documentPlaces: rows(z.object({ documentId: id, folderId: id })),
   files: rows(
     z.object({ id, kind: z.enum(['photo', 'audio']), courseId: ref, noteId: ref, folderId: ref.default(null), title: text(200), filename: text(200), size: z.number().int().min(1), durationSec: z.number().int().min(0).nullable(), thumb: z.string().max(60_000).nullable() }),

@@ -10,8 +10,8 @@ const notFound = () => new NotFoundException('Folder not found');
 /** Plenty for one course, and keeps a slip of the finger from making thousands. */
 const MOST = 50;
 
-type FolderRow = { id: string; courseId: string; name: string; position: number; _count?: { files: number; places: number } };
-const dto = (f: FolderRow) => ({ id: f.id, courseId: f.courseId, name: f.name, position: f.position, count: (f._count?.files ?? 0) + (f._count?.places ?? 0) });
+type FolderRow = { id: string; courseId: string; name: string; color: string | null; position: number; _count?: { files: number; places: number } };
+const dto = (f: FolderRow) => ({ id: f.id, courseId: f.courseId, name: f.name, color: f.color, position: f.position, count: (f._count?.files ?? 0) + (f._count?.places ?? 0) });
 const counted = { _count: { select: { files: { where: { status: 'ready', kind: { in: ['photo', 'audio'] } } }, places: true } } } satisfies Prisma.CourseFolderInclude;
 
 /**
@@ -35,7 +35,7 @@ export class FoldersService {
       await visibleCourse(tx, courseId);
       const n = await tx.courseFolder.count({ where: { courseId } });
       if (n >= MOST) throw new BadRequestException(`A course can have up to ${MOST} folders`);
-      return dto(await tx.courseFolder.create({ data: { ...who(), courseId, name: body.name, position: n } }));
+      return dto(await tx.courseFolder.create({ data: { ...who(), courseId, name: body.name, color: body.color ?? null, position: n } }));
     });
   }
 
