@@ -6,6 +6,7 @@ import type { Folder } from '@/lib/courses';
 import { clock, filesApi, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Place, type Storage, type StudyFile } from '@/lib/files';
 import { useWaiting } from '@/lib/offline-store';
 import { onSent } from '@/lib/outbox';
+import { realId } from '@/lib/pending-ids';
 import { photoToKeep } from '@/lib/photo';
 import { onRecordingSaved, startRecording, useRecorder } from '@/lib/recorder';
 import { fileSize } from '@/lib/tutor';
@@ -149,7 +150,7 @@ export function Attachments({ uni, place, ready, name }: {
   }), [load]);
   // A file that waited on this device was uploaded: it takes its new place.
   useEffect(() => onSent((w, made) => {
-    if (w.kind === 'doc' || (w.noteId ?? w.courseId) !== here.current) return;
+    if (w.kind === 'doc' || realId(w.noteId ?? w.courseId ?? '') !== realId(here.current ?? '')) return;
     const f = made as StudyFile;
     setFiles((all) => all && (all.some((x) => x.id === w.id) ? all.map((x) => (x.id === w.id ? f : x)) : [...all, f]));
     setViewing((v) => (v === w.id ? f.id : v));

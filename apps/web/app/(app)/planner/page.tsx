@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, StatRow, StatTile, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { useSynced } from '@/lib/changes';
 import { kindTone } from '@/lib/kind-style';
 import { currentUniversity } from '@/lib/me';
 import {
@@ -71,6 +72,9 @@ function Planner({ client }: { client: PlannerApi }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Changes made offline have reached the server (which may have planned around them).
+  useSynced(() => void refresh());
 
   // Use the browser's time zone until the student picks one.
   useEffect(() => {

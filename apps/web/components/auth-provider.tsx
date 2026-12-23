@@ -3,17 +3,18 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { refreshSession, signOut, type SessionUser } from '@/lib/auth';
+import { flushChanges, forgetChanges, loadChanges, waitingChanges } from '@/lib/changes';
 import { isLang } from '@/lib/i18n/config';
 import { chosenLang, rememberLang, saveLangOnAccount } from '@/lib/i18n/choose';
 import { forgetMe } from '@/lib/me';
-import { isOfflineError, onBackOnline, setOffline } from '@/lib/network';
+import { isOffline, isOfflineError, onBackOnline, setOffline } from '@/lib/network';
 import { forgetEverything, loadWaiting, rememberUser, savedUser, waitingFor } from '@/lib/offline-store';
 import { useI18n } from './i18n-provider';
 import { MfaPrompt } from './mfa-prompt';
 import { OfflineSupport } from './offline';
 import { Splash } from './splash';
 
-/** `force`: no question about files still waiting to be uploaded (the account is being deleted). */
+/** `force`: no question about files and changes still waiting to be uploaded (the account is being deleted). */
 type SignOut = (opts?: { force?: boolean }) => Promise<void>;
 const AuthContext = createContext<{ user: SessionUser; signOut: SignOut } | null>(null);
 
@@ -108,14 +109,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         signOut: async ({ force = false } = {}) => {
-          await loadWaiting();
-          const waiting = waitingFor(user.id).length;
-          if (waiting && !force && !confirm(plural(t.offline.signOutWaiting, waiting))) return;
+          await Promise.all([loadWaiting(), loadChanges()]);
+          // Changes on their way go first, if that takes only a moment.
+          if (waitingChanges(user.id).length && !force && !isOffline()) {
+            await Promise.race([flushChanges(user.id, true), new Promise((done) => setTimeout(done, 5000))]);
+          }
+          const files = waitingFor(user.id).length;
+          const changes = waitingChanges(user.id).length;
+          if (files + changes && !force && !confirm(plural(changes ? t.offline.signOutChanges : t.offline.signOutWaiting, files + changes))) return;
           if (!(await signOut())) {
             alert(t.offline.signOutOffline);
             return;
           }
           // What this device kept for the person goes with them.
+          await forgetChanges();
           await forgetEverything();
           forgetMe();
           router.replace('/sign-in');

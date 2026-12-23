@@ -10,6 +10,7 @@ import { CodeBadge, Cover, useCover } from '@/components/course-cover';
 import { CourseFiles } from '@/components/course-files';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
+import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
 import { getMe } from '@/lib/me';
 import { startRecording, useRecorder } from '@/lib/recorder';
@@ -81,6 +82,8 @@ function Courses({ uni, admin, personal }: { uni: string; admin: boolean; person
       window.history.replaceState(null, '', '/courses');
     }
   }, []);
+
+  useSynced(() => setTick((n) => n + 1));
 
   const run = useCallback(async <T,>(fn: () => Promise<T>) => {
     setBusy(true);
@@ -208,7 +211,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
   const photo = useCover(uni, c);
   const recorder = useRecorder();
   useEffect(() => {
-    client.get(id).then(setC).catch(() => setMissing(true));
+    client.get(id).then((d) => { setC(d); setMissing(false); }).catch(() => setMissing(true));
   }, [client, id, tick]);
 
   const back = <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={15} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;

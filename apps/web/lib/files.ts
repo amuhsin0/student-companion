@@ -69,7 +69,7 @@ export function filesApi(universityId: string) {
       }
       return await stubborn(() => call<StudyFile>(`/files/${id}/complete`, 'POST'));
     } catch (e) {
-      void call(`/files/${id}`, 'DELETE').catch(() => {});
+      void api(`/files/${id}`, { method: 'DELETE', universityId, queue: false }).catch(() => {});
       throw e;
     }
   };

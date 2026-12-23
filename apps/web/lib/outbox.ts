@@ -4,12 +4,14 @@
 // reached: when the app opens, when the connection comes back, and every minute while any wait (components/offline.tsx).
 // One at a time, oldest first. A file the server refuses (too large, no room left, the course gone) keeps the reason, for the
 // person to see; one the server could not take just then is tried again later, less and less often.
+import { flushChanges } from './changes';
 import { coursesApi } from './courses';
 import { filesApi, rememberFile, type StudyFile } from './files';
 import { isOfflineError } from './network';
 import {
   keepFile, keepKey, loadWaiting, removeWaiting, setSending, updateWaiting, waitingBlob, waitingFor, type Waiting,
 } from './offline-store';
+import { pendingIn, realId } from './pending-ids';
 import { documentsApi, type CourseDocument } from './tutor';
 
 type Made = StudyFile | CourseDocument;
@@ -26,7 +28,9 @@ const fails = new Map<string, number>();
 
 const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
 
-async function sendOne(w: Waiting, blob: Blob, progress: (share: number) => void): Promise<Made> {
+async function sendOne(waiting: Waiting, blob: Blob, progress: (share: number) => void): Promise<Made> {
+  // Into a folder or note made offline: by the id the server gave it.
+  const w = { ...waiting, folderId: waiting.folderId && realId(waiting.folderId), noteId: waiting.noteId && realId(waiting.noteId) };
   if (w.kind === 'doc') {
     const d = await documentsApi(w.uni).upload(w.courseId ?? '', new File([blob], w.filename, { type: w.mime }), w.title, progress, { queue: false });
     // Into its folder, if that is still there.
@@ -54,13 +58,24 @@ async function sendOne(w: Waiting, blob: Blob, progress: (share: number) => void
 
 let running: Promise<void> | null = null;
 
+/**
+ * Sends the person's waiting changes, then the files (one can be in a folder or note made offline). `force`: also changes
+ * put off because the server was in trouble.
+ */
+export async function flush(user: string, force = false): Promise<void> {
+  await flushChanges(user, force);
+  await sendFiles(user);
+}
+
 /** Sends the person's waiting files. Several calls at once share one run; another tab already sending is left to it. */
-export function flush(user: string): Promise<void> {
+function sendFiles(user: string): Promise<void> {
   running ??= (async () => {
     const go = async () => {
       await loadWaiting();
       for (const w of waitingFor(user)) {
         if (w.error || (retryAt.get(w.id) ?? 0) > Date.now()) continue;
+        // Its folder or note is not on the server yet.
+        if (pendingIn(`${w.folderId ?? ''} ${w.noteId ?? ''}`)) continue;
         const blob = await waitingBlob(w.id);
         if (!blob) {
           await removeWaiting(w.id);

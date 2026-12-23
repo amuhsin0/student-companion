@@ -6,12 +6,14 @@ import {
   Plus, RotateCw, SquareCheckBig, Trash2, X, type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
 import { folderColor, freeFolderColor, type CoursesApi, type Folder } from '@/lib/courses';
 import { clock, filesApi, openDocument, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Storage, type StudyFile } from '@/lib/files';
 import { isOfflineError, useOffline } from '@/lib/network';
 import { keepKey, useKept, useWaiting, type Waiting } from '@/lib/offline-store';
 import { onSent, retryWaiting } from '@/lib/outbox';
+import { realId } from '@/lib/pending-ids';
 import { photoToKeep } from '@/lib/photo';
 import { onRecordingSaved, startRecording, useRecorder } from '@/lib/recorder';
 import { fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
@@ -161,7 +163,9 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const courseId = course.id;
   const store = useMemo(() => filesApi(uni), [uni]);
   const [view, setView] = useView();
-  const [folders, setFolders] = useState<Folder[] | null>(null);
+  const [listed, setFolders] = useState<Folder[] | null>(null);
+  // A folder made offline goes by the server's id as soon as it has one, before the list is read again.
+  const folders = listed?.some((f) => realId(f.id) !== f.id) ? listed.map((f) => ({ ...f, id: realId(f.id) })) : listed;
   const [open, setOpen] = useState<string | null>(null);
   // The folder name being typed: a new folder's (id null) or a folder's new name.
   const [naming, setNaming] = useState<{ id: string | null } | null>(null);
@@ -204,6 +208,8 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   // The page's other changes (and a folder made, renamed or deleted) are followed by a new tick.
   useEffect(() => { void loadFolders(); void loadPapers(); }, [loadFolders, loadPapers, tick]);
   useEffect(() => { void loadMine(); }, [loadMine]);
+  // Changes made offline have reached the server (the page reads the folders and materials again itself).
+  useSynced(() => void loadMine());
   useEffect(() => onRecordingSaved((f) => {
     if (f.courseId !== courseId) return;
     // Kept on this device to upload later: shown at once (the list may not be readable offline).
@@ -234,12 +240,12 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     setPapers(drop);
   }, [waitingKey]);
 
-  const current = (open && folders?.find((f) => f.id === open)) || null;
+  const current = (open && folders?.find((f) => f.id === realId(open))) || null;
   const at = current?.id ?? null;
   const items: Item[] | null = mine && papers
     ? [
-      ...papers.map((d): Item => ({ key: `d${d.id}`, kind: 'doc', title: d.title, createdAt: d.createdAt, folderId: d.folderId ?? null, doc: d })),
-      ...mine.map((f): Item => ({ key: `f${f.id}`, kind: f.kind, title: f.title, createdAt: f.createdAt, folderId: f.folderId ?? null, file: f })),
+      ...papers.map((d): Item => ({ key: `d${d.id}`, kind: 'doc', title: d.title, createdAt: d.createdAt, folderId: d.folderId ? realId(d.folderId) : null, doc: d })),
+      ...mine.map((f): Item => ({ key: `f${f.id}`, kind: f.kind, title: f.title, createdAt: f.createdAt, folderId: f.folderId ? realId(f.folderId) : null, file: f })),
     ]
     : null;
   const here = items?.filter((i) => i.folderId === at).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) ?? null;
@@ -507,7 +513,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const folderMenu = (f: Folder, className: string) => (
     <FolderMenu f={f} className={className} onRename={() => setNaming({ id: f.id })} onColor={(color) => void updateFolder(f, { color })} onDelete={() => void removeFolder(f)} />
   );
-  const renamingFolder = naming?.id ? folders?.find((f) => f.id === naming.id) : undefined;
+  const renamingFolder = naming?.id ? folders?.find((f) => f.id === realId(naming.id!)) : undefined;
 
   // ---- What each file shows ----
   const shortDate = (iso: string) => date(iso, { day: 'numeric', month: 'short' });

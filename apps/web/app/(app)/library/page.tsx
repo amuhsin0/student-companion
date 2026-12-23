@@ -8,6 +8,7 @@ import { Attachments } from '@/components/attachments';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { useSynced } from '@/lib/changes';
 import { latinDigits } from '@/lib/i18n/format';
 import { currentUniversity } from '@/lib/me';
 import {
@@ -15,6 +16,7 @@ import {
   type AttemptResult, type Card, type Grade, type LibraryApi, type LibrarySummary, type Mistake, type Note,
   type NoteListItem, type Quiz, type QuizListItem, type QuizQuestion,
 } from '@/lib/library';
+import { realId } from '@/lib/pending-ids';
 import { plannerApi, type Course } from '@/lib/planner';
 
 type Tab = 'review' | 'cards' | 'quizzes' | 'mistakes' | 'notes';
@@ -77,6 +79,7 @@ function Library({ uni }: { uni: string }) {
   useEffect(() => {
     planner.courses().then(setCourses).catch(() => setCourses([]));
   }, [planner]);
+  useSynced(() => setTick((n) => n + 1));
   // Closing or reloading the page asks first while there is work to lose.
   useEffect(() => {
     const onLeave = (e: BeforeUnloadEvent) => {
@@ -902,7 +905,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         ) : (
           <ul className="max-h-[34rem] space-y-1 overflow-y-auto p-2">
             {shown.map((n) => {
-              const on = open !== null && open !== 'new' && open.id === n.id;
+              const on = open !== null && open !== 'new' && realId(open.id) === realId(n.id);
               return (
                 <li key={n.id}>
                   <button

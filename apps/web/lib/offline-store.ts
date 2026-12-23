@@ -5,10 +5,12 @@
 // - Files opened or added on this device (photos, recordings, course materials), so they open again offline. They are
 //   kept in the Cache Storage "zanora-files", up to 300 MB; past that, the ones opened longest ago make room.
 // - Files added while offline, waiting to be uploaded (the outbox), in IndexedDB until they are sent.
+// - Changes made while offline (a task, an exam, a note…), which wait in a queue of their own (lib/changes.ts).
 // - The pages and the server's answers, which the service worker (public/sw.js) keeps in its own caches.
 import { useSyncExternalStore } from 'react';
 import type { StudyFile } from './files';
 import { isOfflineError } from './network';
+import { realId } from './pending-ids';
 import type { CourseDocument } from './tutor';
 
 // ---- Files kept for offline -------------------------------------------------------------------
@@ -198,7 +200,7 @@ export async function addWaiting(w: Omit<Waiting, 'id' | 'createdAt' | 'error'>,
 }
 
 /** Changes a waiting file (its name, its folder, or why it was refused) and returns it as it now is. */
-export async function updateWaiting(id: string, change: Partial<Pick<Waiting, 'title' | 'folderId' | 'error'>>): Promise<Waiting> {
+export async function updateWaiting(id: string, change: Partial<Pick<Waiting, 'title' | 'folderId' | 'noteId' | 'error'>>): Promise<Waiting> {
   await loadWaiting();
   const was = waiting.find((w) => w.id === id);
   if (!was) throw Object.assign(new Error('Not found'), { status: 404, body: null });
@@ -215,6 +217,19 @@ export async function updateWaiting(id: string, change: Partial<Pick<Waiting, 't
   waiting = waiting.map((w) => (w.id === id ? now : w));
   outboxChanged();
   return now;
+}
+
+/**
+ * A folder or note made offline that waiting files are in: `to` is the id the server gave it. Null when it is gone; the files
+ * are then in no folder, and those in a note the person deleted go with it.
+ */
+export async function remapWaiting(place: string, to: string | null, deleted: boolean): Promise<void> {
+  await loadWaiting();
+  for (const w of waiting.filter((x) => x.folderId === place || x.noteId === place)) {
+    if (w.noteId !== place) await updateWaiting(w.id, { folderId: to });
+    else if (to) await updateWaiting(w.id, { noteId: to });
+    else if (deleted) await removeWaiting(w.id);
+  }
 }
 
 export async function removeWaiting(id: string): Promise<void> {
@@ -262,18 +277,18 @@ export async function waitingAt(at: { courseId: string } | { noteId: string }, k
   await loadWaiting();
   const user = savedUser()?.id;
   if (!user) return [];
-  return waitingFor(user).filter((w) => kinds.includes(w.kind) && ('courseId' in at ? w.courseId === at.courseId && !w.noteId : w.noteId === at.noteId));
+  return waitingFor(user).filter((w) => kinds.includes(w.kind) && ('courseId' in at ? w.courseId === at.courseId && !w.noteId : !!w.noteId && realId(w.noteId) === realId(at.noteId)));
 }
 
 /** A waiting photo or recording, as the lists show it. */
 export const asFile = (w: Waiting): StudyFile => ({
-  id: w.id, kind: w.kind === 'audio' ? 'audio' : 'photo', courseId: w.courseId, noteId: w.noteId, folderId: w.folderId, title: w.title,
+  id: w.id, kind: w.kind === 'audio' ? 'audio' : 'photo', courseId: w.courseId, noteId: w.noteId && realId(w.noteId), folderId: w.folderId && realId(w.folderId), title: w.title,
   filename: w.filename, mime: w.mime, size: w.size, parts: 1, durationSec: w.durationSec, thumb: w.thumb, createdAt: w.createdAt, waiting: true,
 });
 /** A waiting course material, as the lists show it. */
 export const asDoc = (w: Waiting): CourseDocument => ({
   id: w.id, courseId: w.courseId ?? '', title: w.title, filename: w.filename, mime: w.mime, size: w.size, status: 'ready', error: null,
-  pageCount: 0, aiEnabled: false, createdAt: w.createdAt, updatedAt: w.createdAt, folderId: w.folderId, waiting: true,
+  pageCount: 0, aiEnabled: false, createdAt: w.createdAt, updatedAt: w.createdAt, folderId: w.folderId && realId(w.folderId), waiting: true,
 });
 
 /**

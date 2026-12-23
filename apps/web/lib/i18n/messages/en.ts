@@ -1103,6 +1103,16 @@ export const en = {
     /** The pill at the top while the server cannot be reached. */
     pill: 'Offline · showing what’s saved',
     waiting: forms({ one: '{n} file waiting to upload', other: '{n} files waiting to upload' }),
+    off: 'Offline',
+    /** Tasks, exams, notes and other changes made offline (with any files). */
+    changes: forms({ one: '{n} change waiting to upload', other: '{n} changes waiting to upload' }),
+    savingChanges: 'Uploading your changes…',
+    changeRefused: 'Couldn’t save “{name}”: {reason}',
+    changeRefusedPlain: 'A change you made offline couldn’t be saved: {reason}',
+    signOutChanges: forms({
+      one: '{n} change hasn’t been uploaded yet, and it will be lost if you sign out now. Sign out anyway?',
+      other: '{n} changes haven’t been uploaded yet, and they will be lost if you sign out now. Sign out anyway?',
+    }),
     uploading: 'Uploading your files…',
     /** On a file still only on this device. */
     waitingBadge: 'Waiting to upload',

@@ -12,6 +12,7 @@ import { useI18n } from '@/components/i18n-provider';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, Star, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
 import { currentUniversity, getMe } from '@/lib/me';
@@ -148,6 +149,8 @@ function Today({ uni, first }: { uni: string; first: string }) {
     }
   }, [planner, library, err]);
   useEffect(() => { void load(); }, [load]);
+  // Changes made offline have reached the server: what it made of them is read.
+  useSynced(() => { void load(); loadProgress(uni, true).catch(() => {}); });
 
   const toggle = async (it: PlanItem, button: HTMLElement) => {
     setBusy(true);

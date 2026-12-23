@@ -1,6 +1,8 @@
 // The access token lives only in memory; the refresh token is an httpOnly cookie
 // the browser sends to the API's /auth routes, which this code never sees.
-import { offlineError, SAVED_HEADER, setOffline } from './network';
+import { canView, connectChanges, save, view } from './changes';
+import { isOfflineError, offlineError, SAVED_HEADER, setOffline } from './network';
+import { pendingIn, realIds } from './pending-ids';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -89,12 +91,36 @@ export function refreshSession(): Promise<SessionUser | null> {
   return pending;
 }
 
-/** Calls the API as the signed-in user, in a university when universityId is given. */
-export async function api<T>(path: string, init: RequestInit & { universityId?: string } = {}): Promise<T> {
-  const r = await apiResponse(path, init);
-  // "Done, nothing to send back" (204) has no body to read.
+/** An answer's data. "Done, nothing to send back" (204) has none. */
+async function dataOf(r: Response): Promise<unknown> {
   const text = r.status === 204 ? '' : await r.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return text ? (JSON.parse(text) as unknown) : undefined;
+}
+
+/**
+ * Calls the API as the signed-in user, in a university when universityId is given. Without the internet, a change to the
+ * person's own study data waits on this device and is answered as the server would (lib/changes.ts), and what is read has
+ * the waiting changes in it. `queue: false`: fail instead.
+ */
+export async function api<T>(path: string, init: RequestInit & { universityId?: string; queue?: boolean } = {}): Promise<T> {
+  const { queue, ...rest } = init;
+  const uni = init.universityId;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const body = init.body ?? undefined;
+  if (queue === false || typeof window === 'undefined' || (body !== undefined && typeof body !== 'string')) return (await dataOf(await apiResponse(path, rest))) as T;
+  if (method !== 'GET') return (await save(method, path, uni, body, async (p, b) => dataOf(await apiResponse(p, { ...rest, body: b })))) as T;
+  const at = realIds(path);
+  if (!uni || !canView(at)) return (await dataOf(await apiResponse(at, rest))) as T;
+  try {
+    // Something made offline that the server does not have yet: only this device can show it.
+    if (pendingIn(at)) throw offlineError();
+    const r = await apiResponse(at, rest);
+    return (await view(at, uni, await dataOf(r), r.headers.has(SAVED_HEADER))) as T;
+  } catch (e) {
+    const made = isOfflineError(e) ? await view(at, uni, undefined, true) : undefined;
+    if (made === undefined) throw e;
+    return made as T;
+  }
 }
 
 /** As api(), but returns the response itself (for downloads). A FormData body is sent as multipart. */
@@ -155,3 +181,5 @@ export async function signOut(): Promise<boolean> {
   accessToken = null;
   return true;
 }
+
+if (typeof window !== 'undefined') connectChanges(apiResponse, API_URL);

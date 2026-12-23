@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, Segmented, Skeleton, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { useSynced } from '@/lib/changes';
 import { currentUniversity } from '@/lib/me';
 import {
   announceUnreadChange, notificationsApi,
@@ -82,6 +83,7 @@ function Inbox({ uni }: { uni: string }) {
     }
   }, [client, unreadOnly, err]);
   useEffect(() => { void load(); }, [load]);
+  useSynced(() => { void load(); announceUnreadChange(); });
 
   const act = async (fn: () => Promise<unknown>) => {
     try {
@@ -94,7 +96,7 @@ function Inbox({ uni }: { uni: string }) {
   const setRead = (n: AppNotification, read: boolean) =>
     act(async () => {
       const r = await client.read(n.id, read);
-      setItems((xs) => (unreadOnly && read ? xs?.filter((x) => x.id !== n.id) : xs?.map((x) => (x.id === n.id ? r : x))) ?? null);
+      setItems((xs) => (unreadOnly && read ? xs?.filter((x) => x.id !== n.id) : xs?.map((x) => (x.id === n.id ? { ...x, ...r } : x))) ?? null);
     });
   const open = async (n: AppNotification) => {
     if (!n.read) await setRead(n, true);
