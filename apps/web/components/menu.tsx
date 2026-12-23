@@ -14,8 +14,9 @@ export const MENU_ITEMS = '[role^="menuitem"]:not([disabled])';
 /**
  * A button that opens a short list of actions: a round ⋮ unless given another icon, or a button with a word on it. The list
  * floats over the page, so no card cuts it off. It opens below the button, or above it when there is no room (on phones, the
- * navigation bar along the bottom counts as no room), lines up with the button's end edge in either writing direction, and
- * moves if what is in it changes size. From the keyboard: the arrows move between items, Escape closes it and goes back to
+ * navigation bar along the bottom counts as no room); when neither side has room for all of it, it goes where there is more
+ * and scrolls. It lines up with the button's end edge in either writing direction, and moves if what is in it changes size
+ * (such as a second page of choices). From the keyboard: the arrows move between items, Escape closes it and goes back to
  * the button. A tap anywhere else, scrolling the page or resizing the window closes it.
  */
 export function Menu({ label, children, className = '', icon: Icon = MoreVertical, text, variant = 'plain' }: {
@@ -29,7 +30,7 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
   variant?: 'plain' | 'onImage';
 }) {
   const [open, setOpen] = useState(false);
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const [at, setAt] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const focused = useRef(false);
@@ -48,15 +49,24 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
       const b = button.current?.getBoundingClientRect();
       const m = list.current;
       if (!b || !m) return;
-      const { offsetWidth: w, offsetHeight: h } = m;
-      const rtl = getComputedStyle(m).direction === 'rtl';
       const gap = 6;
       const edge = 8;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      // All it holds, with its borders, even while it is cut short; never more than 70% of the screen or 30rem.
+      const cap = Math.min(window.innerHeight * 0.7, 30 * rem);
+      const whole = Math.min(m.scrollHeight + m.offsetHeight - m.clientHeight, cap);
       const floor = window.innerHeight - (window.matchMedia('(min-width: 768px)').matches ? edge : 96);
-      const below = b.bottom + gap + h <= floor || b.top - gap - h < edge;
+      const roomBelow = floor - b.bottom - gap;
+      const roomAbove = b.top - gap - edge;
+      // Below if it all fits there, else above if it all fits there, else on the side with more room, where it scrolls.
+      const below = whole <= roomBelow || (whole > roomAbove && roomBelow >= roomAbove);
+      const maxHeight = Math.floor(Math.min(cap, Math.max(120, below ? roomBelow : roomAbove)));
+      const h = Math.min(whole, maxHeight);
+      const w = m.offsetWidth;
+      const rtl = getComputedStyle(m).direction === 'rtl';
       const left = Math.round(Math.min(Math.max(rtl ? b.left : b.right - w, edge), window.innerWidth - edge - w));
       const top = Math.round(Math.max(edge, below ? b.bottom + gap : b.top - gap - h));
-      setAt((was) => (was && was.top === top && was.left === left ? was : { top, left }));
+      setAt((was) => (was && was.top === top && was.left === left && was.maxHeight === maxHeight ? was : { top, left, maxHeight }));
     };
     place();
     const watch = new ResizeObserver(place);
