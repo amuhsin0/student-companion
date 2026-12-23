@@ -1,26 +1,38 @@
 'use client';
 
-import { MoreVertical, type LucideIcon } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { Check, MoreVertical, type LucideIcon } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-const CloseMenu = createContext<() => void>(() => {});
-/** Closes the menu an item is in. */
+const CloseMenu = createContext<(back?: boolean) => void>(() => {});
+/** Closes the menu an item is in (and, unless told not to, puts the keyboard back on its button). */
 export const useMenuClose = () => useContext(CloseMenu);
 
-const ITEMS = '[role^="menuitem"]:not([disabled])';
+/** What can take the keyboard in a menu. */
+export const MENU_ITEMS = '[role^="menuitem"]:not([disabled])';
 
 /**
- * A ⋮ button that opens a short list of actions. The list floats over the page, so no card cuts it off. It opens below the
- * button, or above it when there is no room (on phones, the navigation bar along the bottom counts as no room), and lines
- * up with the button's end edge in either writing direction. From the keyboard: the arrows move between items, Escape closes
- * it and goes back to the button. A tap anywhere else, scrolling or resizing the window closes it.
+ * A button that opens a short list of actions: a round ⋮ unless given another icon, or a button with a word on it. The list
+ * floats over the page, so no card cuts it off. It opens below the button, or above it when there is no room (on phones, the
+ * navigation bar along the bottom counts as no room), lines up with the button's end edge in either writing direction, and
+ * moves if what is in it changes size. From the keyboard: the arrows move between items, Escape closes it and goes back to
+ * the button. A tap anywhere else, scrolling the page or resizing the window closes it.
  */
-export function Menu({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+export function Menu({ label, children, className = '', icon: Icon = MoreVertical, text, variant = 'plain' }: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+  icon?: LucideIcon;
+  /** A word to show on the button beside its icon, such as "Add". Without one, the button is a round icon. */
+  text?: string;
+  /** "onImage": a dark round button that shows up on any photo. */
+  variant?: 'plain' | 'onImage';
+}) {
   const [open, setOpen] = useState(false);
-  const [at, setAt] = useState<CSSProperties | null>(null);
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const focused = useRef(false);
   const id = useId();
 
   const close = useCallback((back = true) => {
@@ -29,23 +41,39 @@ export function Menu({ label, children, className = '' }: { label: string; child
     if (back) button.current?.focus({ preventScroll: true });
   }, []);
 
-  // Once the list has a size: place it.
+  // Once the list has a size, and again whenever its size changes: place it.
   useLayoutEffect(() => {
-    if (!open || !button.current || !list.current) return;
-    const b = button.current.getBoundingClientRect();
-    const { offsetWidth: w, offsetHeight: h } = list.current;
-    const rtl = getComputedStyle(button.current).direction === 'rtl';
-    const gap = 6;
-    const edge = 8;
-    const floor = window.innerHeight - (window.matchMedia('(min-width: 768px)').matches ? edge : 96);
-    const below = b.bottom + gap + h <= floor || b.top - gap - h < edge;
-    const left = Math.min(Math.max(rtl ? b.left : b.right - w, edge), window.innerWidth - edge - w);
-    setAt({ top: Math.max(edge, below ? b.bottom + gap : b.top - gap - h), left });
+    if (!open || !list.current) return;
+    const place = () => {
+      const b = button.current?.getBoundingClientRect();
+      const m = list.current;
+      if (!b || !m) return;
+      const { offsetWidth: w, offsetHeight: h } = m;
+      const rtl = getComputedStyle(m).direction === 'rtl';
+      const gap = 6;
+      const edge = 8;
+      const floor = window.innerHeight - (window.matchMedia('(min-width: 768px)').matches ? edge : 96);
+      const below = b.bottom + gap + h <= floor || b.top - gap - h < edge;
+      const left = Math.round(Math.min(Math.max(rtl ? b.left : b.right - w, edge), window.innerWidth - edge - w));
+      const top = Math.round(Math.max(edge, below ? b.bottom + gap : b.top - gap - h));
+      setAt((was) => (was && was.top === top && was.left === left ? was : { top, left }));
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(list.current);
+    return () => watch.disconnect();
   }, [open]);
 
   // Once it is placed, and so no longer hidden (a hidden item cannot take the keyboard): put the keyboard on its first item.
   useEffect(() => {
-    if (open && at) list.current?.querySelector<HTMLElement>(ITEMS)?.focus({ preventScroll: true });
+    if (!open) {
+      focused.current = false;
+      return;
+    }
+    if (at && !focused.current) {
+      focused.current = true;
+      list.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus({ preventScroll: true });
+    }
   }, [open, at]);
 
   useEffect(() => {
@@ -67,7 +95,7 @@ export function Menu({ label, children, className = '' }: { label: string; child
   }, [open, close]);
 
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const items = [...(list.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
+    const items = [...(list.current?.querySelectorAll<HTMLElement>(MENU_ITEMS) ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
     const rtl = list.current ? getComputedStyle(list.current).direction === 'rtl' : false;
     const go = (n: number) => {
@@ -84,23 +112,30 @@ export function Menu({ label, children, className = '' }: { label: string; child
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === 'Tab') close(); // Back on the ⋮ button, so Tab goes on from there.
+    } else if (e.key === 'Tab') close(); // Back on the button, so Tab goes on from there.
   };
+
+  const looks = text
+    ? `btn-ghost px-3 py-2 text-sm font-semibold ${open ? 'border-blue/40 text-ink' : ''}`
+    : variant === 'onImage'
+      ? 'grid size-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-colors hover:bg-black/65'
+      : `grid size-8 place-items-center rounded-full transition-colors hover:bg-bg-subtle hover:text-ink ${open ? 'bg-bg-subtle text-ink' : 'text-muted'}`;
 
   return (
     <>
       <button
         ref={button}
         type="button"
-        aria-label={label}
-        title={label}
+        aria-label={text ? undefined : label}
+        title={text ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => (open ? close() : setOpen(true))}
-        className={`grid size-8 place-items-center rounded-full transition-colors hover:bg-bg-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-blue/50 ${open ? 'bg-bg-subtle text-ink' : 'text-muted'} ${className}`}
+        className={`${looks} outline-none focus-visible:ring-2 focus-visible:ring-blue/50 ${className}`}
       >
-        <MoreVertical size={17} aria-hidden />
+        <Icon size={text ? 16 : 17} aria-hidden />
+        {text}
       </button>
       {open && createPortal(
         <div
@@ -110,7 +145,7 @@ export function Menu({ label, children, className = '' }: { label: string; child
           aria-label={label}
           onKeyDown={keys}
           style={at ?? { top: 0, left: 0, visibility: 'hidden' }}
-          className="fade-in fixed z-[60] min-w-48 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)]"
+          className="fade-in fixed z-[60] max-h-[min(70vh,30rem)] min-w-52 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)]"
         >
           <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
         </div>,
@@ -120,20 +155,58 @@ export function Menu({ label, children, className = '' }: { label: string; child
   );
 }
 
-/** One action in a menu. Closes the menu, then does it. */
-export function MenuItem({ icon: Icon, children, onSelect, danger = false }: { icon: LucideIcon; children: ReactNode; onSelect: () => void; danger?: boolean }) {
+const itemLooks = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-medium outline-none transition-colors disabled:opacity-50';
+
+/** One action in a menu. Closes the menu, then does it; with `keep`, the menu stays open (to show more choices in it). */
+export function MenuItem({ icon: Icon, iconClassName = '', children, onSelect, danger = false, keep = false, end, disabled }: {
+  icon: LucideIcon;
+  /** Such as `rtl:-scale-x-100`, for an arrow that points the other way in right-to-left writing. */
+  iconClassName?: string;
+  children: ReactNode;
+  onSelect: () => void;
+  danger?: boolean;
+  keep?: boolean;
+  /** Shown at the end of the item, such as an arrow to more choices. */
+  end?: ReactNode;
+  disabled?: boolean;
+}) {
   const close = useMenuClose();
   return (
     <button
       type="button"
       role="menuitem"
-      onClick={() => { close(); onSelect(); }}
-      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-medium outline-none transition-colors ${danger ? 'text-error hover:bg-error/10 focus-visible:bg-error/10' : 'text-ink hover:bg-bg-subtle focus-visible:bg-bg-subtle'}`}
+      disabled={disabled}
+      onClick={() => { if (!keep) close(); onSelect(); }}
+      className={`${itemLooks} ${danger ? 'text-error hover:bg-error/10 focus-visible:bg-error/10' : 'text-ink hover:bg-bg-subtle focus-visible:bg-bg-subtle'}`}
     >
-      <Icon size={16} aria-hidden className="shrink-0" />
-      {children}
+      <Icon size={16} aria-hidden className={`shrink-0 ${iconClassName}`} />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {end}
     </button>
   );
+}
+
+/** One of several choices in a menu, ticked when it is the current one. Closes the menu. */
+export function MenuChoice({ checked, children, lead, onSelect }: { checked: boolean; children: ReactNode; lead?: ReactNode; onSelect: () => void }) {
+  const close = useMenuClose();
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={checked}
+      onClick={() => { close(); if (!checked) onSelect(); }}
+      className={`${itemLooks} text-ink hover:bg-bg-subtle focus-visible:bg-bg-subtle`}
+    >
+      {lead}
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {checked && <Check size={16} aria-hidden className="shrink-0 text-blue" />}
+    </button>
+  );
+}
+
+/** A small heading over a few items in a menu. */
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return <div role="none" className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">{children}</div>;
 }
 
 export function MenuSeparator() {

@@ -1,65 +1,89 @@
 'use client';
 
-import { Check, ChevronRight, FolderInput, FolderOpen, FolderPlus, Folders as FoldersIcon, PencilLine, Trash2, X } from 'lucide-react';
+import { Check, Folder as FolderIcon, FolderInput, FolderPlus, PencilLine, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { COURSE_COLORS, folderColor, type CourseColor, type Folder } from '@/lib/courses';
 import { useI18n } from './i18n-provider';
 import { Menu, MenuItem, MenuSeparator, useMenuClose } from './menu';
-import { PanelHead } from './ui';
 
-type Change = { name?: string; color?: CourseColor };
+/** What can change about a folder. */
+export type FolderChange = { name?: string; color?: CourseColor };
 
-/**
- * A person's own folders on a course. With none open: a grid of folders, each in its colour with how many files are in it,
- * and New folder. With one open: the way back to all the folders, and the open folder's name. Each folder's ⋮ menu renames
- * it, gives it another colour or deletes it (its files stay on the course).
- */
-export function CourseFolders({ folders, open, onOpen, onAdd, onUpdate, onRemove, busy }: {
-  folders: Folder[];
-  /** The open folder's id, or null for the folders themselves. */
-  open: string | null;
-  onOpen: (id: string | null) => void;
-  /** Makes a folder. Resolves to nothing when it could not be made. */
-  onAdd: (name: string) => Promise<unknown>;
-  /** Renames a folder or gives it another colour. Resolves to nothing when that failed. */
-  onUpdate: (f: Folder, change: Change) => Promise<unknown>;
-  /** Deletes a folder. Resolves to nothing when it could not be deleted. */
-  onRemove: (f: Folder) => Promise<unknown>;
-  busy: boolean;
-}) {
-  const { t, fill, plural } = useI18n();
+/** A folder as a card shaped like one: its colour on the tab behind, how many files at the top, and its name. */
+export function FolderCard({ f, label, onOpen }: { f: Folder; label: string; onOpen: () => void }) {
+  const color = folderColor(f);
+  return (
+    <button type="button" onClick={onOpen} aria-label={label} title={f.name} className="group relative block w-full pt-3 text-start outline-none">
+      <span aria-hidden className={`tone-${color} absolute end-0 top-0 h-8 w-[56%] rounded-t-[14px] [clip-path:polygon(16%_0,100%_0,100%_100%,0_100%)] rtl:[clip-path:polygon(0_0,84%_0,100%_100%,0_100%)]`} />
+      <span className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-[18px] bg-surface-solid p-3 shadow-[var(--shadow-sm)] ring-1 ring-line transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-focus-visible:ring-2 group-focus-visible:ring-blue group-active:scale-[0.97] sm:aspect-[6/5]">
+        <span aria-hidden className={`tone-${color} pointer-events-none absolute inset-0 opacity-[0.09]`} />
+        <span aria-hidden className="relative text-xs font-bold tabular-nums text-muted">{f.count}</span>
+        <bdi className="relative line-clamp-2 break-words text-sm font-bold leading-snug text-ink">{f.name}</bdi>
+      </span>
+    </button>
+  );
+}
+
+/** A folder as one row of a list: its colour, its name and how many files are in it. Leaves room at the end for its ⋮ menu. */
+export function FolderRow({ f, label, onOpen }: { f: Folder; label: string; onOpen: () => void }) {
+  const { t, plural } = useI18n();
+  return (
+    <button type="button" onClick={onOpen} aria-label={label} title={f.name} className="flex w-full min-w-0 items-center gap-3 py-2.5 pe-12 ps-3 text-start outline-none transition-colors hover:bg-bg-subtle focus-visible:bg-bg-subtle">
+      <span aria-hidden className={`tone-${folderColor(f)} grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm`}><FolderIcon size={19} fill="currentColor" fillOpacity={0.28} /></span>
+      <span className="min-w-0 flex-1">
+        <bdi className="block truncate text-sm font-semibold text-ink">{f.name}</bdi>
+        <span className="block text-xs tabular-nums text-muted">{plural(t.study.filesN, f.count)}</span>
+      </span>
+    </button>
+  );
+}
+
+/** The dashed card or row that makes a new folder. */
+export function NewFolderButton({ row = false, disabled, onClick }: { row?: boolean; disabled?: boolean; onClick: () => void }) {
+  const { t } = useI18n();
+  if (row) {
+    return (
+      <button type="button" disabled={disabled} onClick={onClick} className="flex w-full items-center gap-3 px-3 py-2.5 text-start text-sm font-semibold text-muted outline-none transition-colors hover:bg-bg-subtle hover:text-blue focus-visible:bg-bg-subtle focus-visible:text-blue">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-dashed border-line"><FolderPlus size={18} /></span>
+        {t.study.newFolder}
+      </button>
+    );
+  }
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className="group block w-full pt-3 text-start outline-none">
+      <span className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[18px] border-2 border-dashed border-line px-2 text-center text-muted transition-colors group-hover:border-blue/50 group-hover:text-blue group-focus-visible:border-blue group-focus-visible:text-blue sm:aspect-[6/5]">
+        <FolderPlus size={22} aria-hidden />
+        <span className="text-xs font-semibold leading-tight">{t.study.newFolder}</span>
+      </span>
+    </button>
+  );
+}
+
+/** A folder's ⋮ menu: rename it, give it another colour, or delete it (its files stay on the course). */
+export function FolderMenu({ f, onRename, onColor, onDelete, className = '' }: { f: Folder; onRename: () => void; onColor: (c: CourseColor) => void; onDelete: () => void; className?: string }) {
+  const { t, fill } = useI18n();
   const ts = t.study;
-  // The name being typed: for a new folder (id null) or to rename one.
-  const [naming, setNaming] = useState<{ id: string | null; text: string } | null>(null);
-  const current = folders.find((f) => f.id === open) ?? null;
-  const renaming = naming?.id ? folders.find((f) => f.id === naming.id) : undefined;
-
-  const go = (id: string | null) => {
-    setNaming(null);
-    onOpen(id);
-  };
-  const save = async () => {
-    if (!naming) return;
-    const name = naming.text.trim();
-    if (!name || name === renaming?.name) return setNaming(null);
-    const done = renaming ? await onUpdate(renaming, { name }) : await onAdd(name);
-    if (done) setNaming(null);
-  };
-  const remove = async (f: Folder) => {
-    if (!confirm(fill(ts.deleteFolderConfirm, { name: f.name }))) return;
-    if ((await onRemove(f)) && open === f.id) go(null);
-  };
-
-  const menu = (f: Folder, className = '') => (
+  return (
     <Menu label={fill(ts.folderMenu, { name: f.name })} className={className}>
-      <MenuItem icon={PencilLine} onSelect={() => setNaming({ id: f.id, text: f.name })}>{ts.rename}</MenuItem>
-      <Colors value={folderColor(f)} onPick={(color) => void onUpdate(f, { color })} />
+      <MenuItem icon={PencilLine} onSelect={onRename}>{ts.rename}</MenuItem>
+      <Colors value={folderColor(f)} onPick={onColor} />
       <MenuSeparator />
-      <MenuItem icon={Trash2} danger onSelect={() => void remove(f)}>{t.common.delete}</MenuItem>
+      <MenuItem icon={Trash2} danger onSelect={onDelete}>{t.common.delete}</MenuItem>
     </Menu>
   );
+}
 
-  const form = naming && (
+/** The box to type a new folder's name in, or a folder's new name. `onSave` resolves to nothing when that failed, and the box stays. */
+export function FolderNameForm({ renaming, busy, onSave, onClose }: { renaming?: Folder; busy: boolean; onSave: (name: string) => Promise<unknown>; onClose: () => void }) {
+  const { t, fill } = useI18n();
+  const ts = t.study;
+  const [text, setText] = useState(renaming?.name ?? '');
+  const save = async () => {
+    const name = text.trim();
+    if (!name || name === renaming?.name) return onClose();
+    if (await onSave(name)) onClose();
+  };
+  return (
     <form className="fade-in flex gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <input
         autoFocus
@@ -67,77 +91,14 @@ export function CourseFolders({ folders, open, onOpen, onAdd, onUpdate, onRemove
         aria-label={renaming ? fill(ts.renameFolder, { name: renaming.name }) : ts.newFolder}
         placeholder={ts.folderName}
         maxLength={80}
-        value={naming.text}
-        onChange={(e) => setNaming({ ...naming, text: e.target.value })}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNaming(null); } }}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
         className="input min-w-0 flex-1"
       />
-      <button disabled={busy || !naming.text.trim()} className="btn-primary"><Check size={15} aria-hidden />{t.common.save}</button>
-      <button type="button" onClick={() => setNaming(null)} aria-label={t.common.cancel} className="btn-ghost px-2.5"><X size={15} aria-hidden /></button>
+      <button disabled={busy || !text.trim()} className="btn-primary"><Check size={15} aria-hidden />{t.common.save}</button>
+      <button type="button" onClick={onClose} aria-label={t.common.cancel} className="btn-ghost px-2.5"><X size={15} aria-hidden /></button>
     </form>
-  );
-
-  if (current) {
-    // The open folder: its name large (whole, however long), then the way back to all the folders.
-    return (
-      <div className="p-4 sm:px-5">
-        <div className="flex items-start gap-3">
-          <span aria-hidden className={`tone-${folderColor(current)} mt-0.5 grid size-10 shrink-0 place-items-center rounded-2xl text-white shadow-sm`}><FolderOpen size={19} /></span>
-          <h2 className="min-w-0 flex-1 break-words pt-2 text-lg font-bold leading-snug text-ink"><bdi>{current.name}</bdi></h2>
-          {menu(current, 'shrink-0')}
-        </div>
-        <nav aria-label={ts.folders} className="mt-2 flex min-w-0 items-center gap-1 text-sm">
-          <button type="button" onClick={() => go(null)} className="-ms-2 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-blue transition-colors hover:bg-bg-subtle">
-            <FoldersIcon size={15} aria-hidden />{ts.folders}
-          </button>
-          <ChevronRight size={14} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
-          <bdi aria-current="page" className="min-w-0 truncate font-medium text-muted">{current.name}</bdi>
-          <span aria-hidden className="shrink-0 text-muted">·</span>
-          <span className="shrink-0 tabular-nums text-muted">{plural(ts.filesN, current.count)}</span>
-        </nav>
-        {form ? <div className="mt-3">{form}</div> : <p className="mt-1 text-xs text-muted">{ts.inFolder}</p>}
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <PanelHead icon={FoldersIcon} title={ts.folders} hint={ts.foldersHint} className="px-5 pt-5" />
-      <div className="space-y-4 p-4">
-        {form}
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
-          {folders.map((f) => (
-            <li key={f.id} className="relative">
-              <FolderCard f={f} label={fill(ts.openFolder, { name: f.name, files: plural(ts.filesN, f.count) })} onOpen={() => go(f.id)} />
-              {menu(f, 'absolute end-1 top-4')}
-            </li>
-          ))}
-          <li>
-            <button type="button" disabled={busy} onClick={() => setNaming({ id: null, text: '' })} className="group block w-full pt-3 text-start outline-none">
-              <span className="flex aspect-square flex-col sm:aspect-[6/5] items-center justify-center gap-1.5 rounded-[18px] border-2 border-dashed border-line px-2 text-center text-muted transition-colors group-hover:border-blue/50 group-hover:text-blue group-focus-visible:border-blue group-focus-visible:text-blue">
-                <FolderPlus size={22} aria-hidden />
-                <span className="text-xs font-semibold leading-tight">{ts.newFolder}</span>
-              </span>
-            </button>
-          </li>
-        </ul>
-      </div>
-    </>
-  );
-}
-
-/** A folder as a card shaped like one: its colour on the tab behind, how many files at the top, and its name. */
-function FolderCard({ f, label, onOpen }: { f: Folder; label: string; onOpen: () => void }) {
-  const color = folderColor(f);
-  return (
-    <button type="button" onClick={onOpen} aria-label={label} title={f.name} className="group relative block w-full pt-3 text-start outline-none">
-      <span aria-hidden className={`tone-${color} absolute end-0 top-0 h-8 w-[56%] rounded-t-[14px] [clip-path:polygon(16%_0,100%_0,100%_100%,0_100%)] rtl:[clip-path:polygon(0_0,84%_0,100%_100%,0_100%)]`} />
-      <span className="relative flex aspect-square flex-col sm:aspect-[6/5] justify-between overflow-hidden rounded-[18px] bg-surface-solid p-3 shadow-[var(--shadow-sm)] ring-1 ring-line transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-focus-visible:ring-2 group-focus-visible:ring-blue group-active:scale-[0.97]">
-        <span aria-hidden className={`tone-${color} pointer-events-none absolute inset-0 opacity-[0.09]`} />
-        <span aria-hidden className="relative text-xs font-bold tabular-nums text-muted">{f.count}</span>
-        <bdi className="relative line-clamp-2 break-words text-sm font-bold leading-snug text-ink">{f.name}</bdi>
-      </span>
-    </button>
   );
 }
 

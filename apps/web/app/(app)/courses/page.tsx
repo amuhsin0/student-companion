@@ -1,24 +1,23 @@
 'use client';
 
 import {
-  ArrowLeft, ArrowRight, BookOpen, Bot, CalendarClock, CalendarDays, Check, Clock, Download, FileText, GraduationCap, Images, ListChecks, Megaphone,
-  Mic, PencilLine, Plus, Trash2, Upload, Users, X, type LucideIcon,
+  ArrowLeft, ArrowRight, BookOpen, Bot, CalendarClock, CalendarDays, Check, Clock, GraduationCap, ListChecks, Megaphone,
+  Mic, PencilLine, Plus, Trash2, Users, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Attachments } from '@/components/attachments';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
-import { CourseFolders, MoveToFolder } from '@/components/folders';
+import { CourseFiles } from '@/components/course-files';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { TUTOR_ON } from '@/lib/features';
 import { getMe } from '@/lib/me';
 import { startRecording, useRecorder } from '@/lib/recorder';
 import {
-  colorOf, coursesApi, freeColor, freeFolderColor,
-  type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult, type Folder,
+  colorOf, coursesApi, freeColor,
+  type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult,
 } from '@/lib/courses';
-import { documentsApi, fileSize, type CourseDocument, type DocumentsApi } from '@/lib/tutor';
+import { documentsApi, type DocumentsApi } from '@/lib/tutor';
 import { CourseForm } from './course-form';
 import { studyUnits, Topics } from './topics';
 
@@ -208,15 +207,9 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
   const [editing, setEditing] = useState(false);
   const photo = useCover(uni, c);
   const recorder = useRecorder();
-  const [folders, setFolders] = useState<Folder[]>([]);
-  const [folder, setFolder] = useState<string | null>(null);
-  // Read the photos and recordings again after a folder is deleted: the files in it are out of any folder now.
-  const [cleared, setCleared] = useState(0);
-  const loadFolders = useCallback(() => client.folders(id).then(setFolders).catch(() => {}), [client, id]);
   useEffect(() => {
     client.get(id).then(setC).catch(() => setMissing(true));
   }, [client, id, tick]);
-  useEffect(() => { void loadFolders(); }, [loadFolders, tick]);
 
   const back = <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={15} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;
   if (missing) return <>{back}<EmptyState title={co.unavailableTitle} body={co.unavailableBody} /></>;
@@ -332,33 +325,11 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           {c.canEdit && <AddAssessment c={c} client={client} run={run} busy={busy} />}
         </Section>
 
-        <section className="card overflow-hidden lg:col-span-2">
-          <CourseFolders
-            folders={folders} open={folder} onOpen={setFolder} busy={busy}
-            onAdd={(name) => run(() => client.addFolder(c.id, name, freeFolderColor(folders)))}
-            onUpdate={async (f, change) => {
-              // Shown at once. The list is read again after it is saved, or at once if that failed, to show it as it was.
-              setFolders((all) => all.map((x) => (x.id === f.id ? { ...x, ...change } : x)));
-              const done = await run(() => client.updateFolder(f.id, change));
-              if (!done) void loadFolders();
-              return done;
-            }}
-            onRemove={async (f) => {
-              const done = await run(async () => { await client.removeFolder(f.id); return true; });
-              if (done) setCleared((n) => n + 1);
-              return done;
-            }}
-          />
-        </section>
-
-        <Section icon={Images} tone="violet" title={t.files.title} hint={personal ? t.files.courseHint : t.files.courseHintPrivate}>
-          <Attachments key={cleared} uni={uni} place={{ courseId: c.id }} name={c.title} folder={folder} folders={folders} onFoldersChanged={() => void loadFolders()} />
-        </Section>
-
-        <Section icon={FileText} tone="blue" title={co.materials} hint={c.canEdit ? co.materialsHintStaff : co.materialsHintStudent}>
-          <Materials courseId={c.id} canEdit={c.canEdit} docs={docs} client={client} run={run} busy={busy} tick={tick} folder={folder} folders={folders} onFoldersChanged={() => void loadFolders()} />
+        {/* No overflow-hidden: the bar of a recording playing stays in view while the page scrolls. */}
+        <section className="card lg:col-span-2">
+          <CourseFiles key={c.id} uni={uni} course={c} personal={personal} client={client} docs={docs} run={run} busy={busy} tick={tick} />
           {TUTOR_ON && <TutorSetting c={c} client={client} run={run} busy={busy} />}
-        </Section>
+        </section>
 
         <Section icon={Clock} tone="indigo" title={co.timetable} hint={co.timetableHint}>
           <ul className="space-y-2 p-4">
@@ -577,91 +548,6 @@ function Enroll({ c, client, run, busy }: { c: CourseDetail; client: CoursesApi;
         </p>
       )}
     </form>
-  );
-}
-
-function Materials({ courseId, canEdit, docs, client, run, busy, tick, folder, folders, onFoldersChanged }: {
-  courseId: string; canEdit: boolean; docs: DocumentsApi; client: CoursesApi; run: Run; busy: boolean; tick: number;
-  /** The person's open folder: only its materials show, and new ones go into it. */
-  folder: string | null; folders: Folder[]; onFoldersChanged: () => void;
-}) {
-  const { t, fill, plural, parts } = useI18n();
-  const co = t.courses;
-  const [list, setList] = useState<CourseDocument[] | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState('');
-  const [formKey, setFormKey] = useState(0);
-  const [share, setShare] = useState<number | null>(null);
-  useEffect(() => {
-    docs.list(courseId).then(setList).catch(() => setList([]));
-  }, [docs, courseId, tick]);
-  const shown = list?.filter((d) => (d.folderId ?? null) === folder) ?? null;
-  const move = async (d: CourseDocument, folderId: string | null) => {
-    setList((all) => all?.map((x) => (x.id === d.id ? { ...x, folderId } : x)) ?? null);
-    try {
-      await client.placeDocument(d.id, folderId);
-      onFoldersChanged();
-    } catch {
-      setList((all) => all?.map((x) => (x.id === d.id ? d : x)) ?? null);
-    }
-  };
-
-  return (
-    <>
-      <ul className="max-h-80 space-y-2 overflow-y-auto p-4">
-        {shown?.map((d) => (
-          <li key={d.id} className="list-row">
-            <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${d.status === 'failed' ? 'bg-error/10 text-error' : 'bg-blue-pale text-blue'}`}><FileText size={16} /></span>
-            <div className="min-w-0 flex-1">
-              <p dir="auto" className="truncate text-sm font-medium text-ink">{d.title}</p>
-              <p className="text-xs text-muted">
-                {d.status === 'failed' ? <span className="text-error">{(d.error && t.errors.server[d.error]) || d.error}</span> : parts([plural(co.pages, d.pageCount), fileSize(d.size), TUTOR_ON && canEdit && !d.aiEnabled ? co.hiddenFromTutor : ''])}
-              </p>
-            </div>
-            {TUTOR_ON && canEdit && d.status === 'ready' && (
-              <button
-                disabled={busy}
-                onClick={() => run(() => docs.update(d.id, { aiEnabled: !d.aiEnabled }))}
-                aria-pressed={d.aiEnabled}
-                aria-label={fill(co.tutorMayUse, { title: d.title })}
-                title={d.aiEnabled ? co.tutorUsesTitle : co.tutorHiddenTitle}
-                className={`rounded-lg p-1.5 transition-colors ${d.aiEnabled ? 'bg-ai/10 text-ai' : 'text-muted/50'} hover:bg-bg-subtle`}
-              >
-                <Bot size={15} />
-              </button>
-            )}
-            <MoveToFolder folders={folders} value={d.folderId ?? null} title={d.title} onMove={(to) => void move(d, to)} />
-            <button aria-label={fill(co.downloadAria, { title: d.title })} onClick={() => run(() => docs.download(d))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><Download size={15} /></button>
-            {canEdit && <button aria-label={fill(t.setup.deleteAria, { title: d.title })} onClick={() => confirm(fill(co.deleteDocConfirm, { title: d.title })) && run(() => docs.remove(d.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={15} /></button>}
-          </li>
-        ))}
-        {shown && !shown.length && <li className="px-1 text-sm text-muted">{folder ? t.study.folderEmpty : list?.some((d) => d.folderId) ? t.study.allInFolders : canEdit ? co.noMaterialsStaff : co.noMaterials}</li>}
-        {!list && <li className="space-y-2 px-4 py-3" role="status"><span className="sr-only">{co.loadingMaterials}</span><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /></li>}
-      </ul>
-      {canEdit && (
-        <form
-          key={formKey}
-          className="flex flex-wrap items-center gap-2 border-t border-line p-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!file) return;
-            const r = await run(async () => {
-              const d = await docs.upload(courseId, file, title.trim() || undefined, setShare);
-              // Into the open folder.
-              if (folder) await client.placeDocument(d.id, folder);
-              return d;
-            });
-            if (r && folder) onFoldersChanged();
-            setShare(null);
-            if (r) { setFile(null); setTitle(''); setFormKey((k) => k + 1); }
-          }}
-        >
-          <input aria-label={co.fileAria} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="min-w-0 basis-full text-sm text-muted file:me-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-pale file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-blue" />
-          <input aria-label={co.titleOptional} placeholder={co.titleOptional} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className="input w-40 flex-1" />
-          <button disabled={busy || !file} className="btn-primary"><Upload size={15} aria-hidden />{share !== null && share < 1 ? `${Math.round(share * 100)}%` : busy && file ? co.reading : co.upload}</button>
-        </form>
-      )}
-    </>
   );
 }
 
