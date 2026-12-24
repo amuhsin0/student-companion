@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryCounter, RateLimited, RateLimiter, RULES } from '../src/common/rate-limit.js';
 import { createApp } from '../src/create-app.js';
 import { testConfig, WEB } from './helpers.js';
@@ -55,6 +55,10 @@ describe('counting', () => {
 });
 
 describe('limits on the API', () => {
+  // Counts start over at each full minute, so the clock stands still: a burst that ran into the next one would get through.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
   it('sends a browser that starts too many sign-ins back to the sign-in page with a message', async () => {
     const all = await burst(RULES.signIn.limit + 1, () => http.get('/auth/google/start'));
     expect(all.filter((r) => r.headers.location === `${WEB}/sign-in?error=google_off`)).toHaveLength(RULES.signIn.limit);

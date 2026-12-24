@@ -199,10 +199,13 @@ describe('noticing problems', () => {
     await limited.init();
     try {
       const h = request(limited.getHttpServer());
+      // The clock stands still: counts start over every five minutes.
+      vi.useFakeTimers({ toFake: ['Date'] });
       const all = await Promise.all(Array.from({ length: 65 }, () => h.post('/problems').send({ message: 'flood', path: '/' })));
       expect(all.filter((r) => r.status === 429)).toHaveLength(5);
       await limited.get(AlertsService).settled();
     } finally {
+      vi.useRealTimers();
       await limited.close();
       app.useLogger(false);
     }
