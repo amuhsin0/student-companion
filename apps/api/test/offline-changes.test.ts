@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { DbService } from '../src/common/db.service.js';
 import { createApp } from '../src/create-app.js';
 import { fakeBrowser } from './browser-shim.js';
@@ -191,6 +192,46 @@ describe('changes made without the internet', () => {
     await upload();
     expect(shape(await everything())).toEqual(shape(before));
     expect((await server(`/courses/${anatomy}`)).assessments[0].done).toBe(true);
+  });
+
+  it('reads, unreads and removes notifications without the internet, and the bell keeps count', async () => {
+    const su = new pg.Client({ connectionString: inject('superUrl') });
+    await su.connect();
+    const made: Record<string, string> = {};
+    for (const [title, read] of [['Exam', false], ['Material', true], ['Report', false], ['Session', false]] as const) {
+      const { rows } = await su.query(
+        `INSERT INTO notification (id, university_id, user_id, kind, title, read_at, push_due) VALUES (gen_random_uuid(), $1, $2, 'course', $3, $4, false) RETURNING id`,
+        [me.uni, me.id, title, read ? new Date() : null],
+      );
+      made[title] = rows[0].id;
+    }
+    await su.end();
+    const notices = lib.notifications.notificationsApi(me.uni);
+    const shown = async () => ({
+      all: ((await notices.list({ limit: 30 })) as any[]).map((n) => `${n.title} ${n.read ? 'read' : 'new'}`).sort(),
+      unread: ((await notices.list({ limit: 30, unread: true })) as any[]).map((n) => n.title).sort(),
+      bell: (await notices.count()).unread,
+    });
+    expect(await shown()).toEqual({ all: ['Exam new', 'Material read', 'Report new', 'Session new'], unread: ['Exam', 'Report', 'Session'], bell: 3 });
+
+    phone.connect(false);
+    await notices.read(made.Session);
+    await notices.read(made.Material, false);
+    await notices.remove(made.Report);
+    const after = { all: ['Exam new', 'Material new', 'Session read'], unread: ['Exam', 'Material'], bell: 2 };
+    expect(await shown()).toEqual(after);
+    phone.connect(true);
+    await upload();
+    expect(await shown()).toEqual(after);
+    expect((await server('/notifications/count')).unread).toBe(2);
+
+    phone.connect(false);
+    await notices.readAll();
+    expect(await shown()).toEqual({ all: ['Exam read', 'Material read', 'Session read'], unread: [], bell: 0 });
+    phone.connect(true);
+    await upload();
+    expect((await server('/notifications?limit=30')).every((n: any) => n.read)).toBe(true);
+    expect(waiting()).toBe(0);
   });
 
   it('adds nothing twice when an answer is lost on the way', async () => {

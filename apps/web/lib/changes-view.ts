@@ -729,12 +729,17 @@ function showMistakes(list: Mistake[], wanted: boolean | null, cs: Change[]): Mi
   return out === list ? list : out.filter(fits).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-function showNotices(list: AppNotification[], unreadOnly: boolean, cs: Change[]): AppNotification[] {
+function showNotices(list: AppNotification[], q: URLSearchParams, cs: Change[]): AppNotification[] {
+  const unreadOnly = q.get('unread') === 'true';
   let out = list;
   for (const c of cs) {
     const [id, how] = idsOf(c);
     if (c.kind === 'readAll') out = out.map((x) => (x.read || x.createdAt > c.at ? x : { ...x, read: true }));
-    else if (c.kind === 'read') out = patch(out, id, { read: how === 'read' });
+    else if (c.kind === 'read') {
+      out = patch(out, id, { read: how === 'read' });
+      // Marked as new again: the server's list of new ones does not have it yet.
+      if (unreadOnly && how === 'unread' && c.was && !q.has('before')) out = [...add(out, c.row)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
     else if (c.kind === 'notice-') out = drop(out, id);
   }
   return unreadOnly && out !== list ? out.filter((x) => !x.read) : out;
@@ -777,7 +782,7 @@ export async function show(path: string, data: unknown, cs: Change[], look: Look
       }
       return out;
     }
-    case '/notifications': return showNotices(data as AppNotification[], q.get('unread') === 'true', cs);
+    case '/notifications': return showNotices(data as AppNotification[], q, cs);
     case '/notifications/count': return showUnread(data as { unread: number }, cs);
   }
   if (part[1] === 'courses' && part[3] === 'folders') return showFolders(data as Folder[], part[2]!, cs);
