@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { NAV } from '@/lib/nav';
-import { paintBar } from '@/lib/theme';
+import { followDevice, paintBar } from '@/lib/theme';
 
 /**
  * The sky behind every screen: folds of light in the colour theme that keep flowing, drawn on a very small canvas that the
@@ -284,6 +284,8 @@ export function Sky() {
     sky.current = canvas.current && start(canvas.current);
     return () => sky.current?.stop();
   }, []);
+  // The sky is on every page, so here every page follows the phone into the dark.
+  useEffect(followDevice, []);
   useEffect(() => {
     paintBar();
     const index = NAV.findIndex((i) => i.slug === slug);

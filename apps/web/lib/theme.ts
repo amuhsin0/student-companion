@@ -54,23 +54,23 @@ function stored(): ThemeChoice {
   }
 }
 
+/** Switches along when the device goes light or dark by itself, as many phones do every evening. Returns a way to stop. */
+export function followDevice() {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = () => stored() === 'system' && apply('system');
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 /** The theme this device uses (light, dark, or the device's own setting), and a way to change it. */
 export function useTheme() {
   const [choice, setChoice] = useState<ThemeChoice>('system');
   useEffect(() => {
     setChoice(stored());
-    paintBar();
-    // Following the device: switch when the device switches.
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => stored() === 'system' && apply('system');
-    media.addEventListener('change', onChange);
     // Another switch on the screen (the top bar's, the sidebar's or Settings') changed it: show the same choice here.
     const onSet = () => setChoice(stored());
     window.addEventListener(THEME_EVENT, onSet);
-    return () => {
-      media.removeEventListener('change', onChange);
-      window.removeEventListener(THEME_EVENT, onSet);
-    };
+    return () => window.removeEventListener(THEME_EVENT, onSet);
   }, []);
   const set = (next: ThemeChoice) => {
     try {

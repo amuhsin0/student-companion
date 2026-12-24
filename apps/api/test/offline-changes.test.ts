@@ -195,9 +195,12 @@ describe('changes made without the internet', () => {
   });
 
   it('reads, unreads and removes notifications without the internet, and the bell keeps count', async () => {
+    // Only the four below: at some hours a reminder for the next planned session would come on top of them.
+    await server('/notifications/preferences', { method: 'PUT', body: { studyLead: null } });
     const su = new pg.Client({ connectionString: inject('superUrl') });
     await su.connect();
     const made: Record<string, string> = {};
+    await su.query('DELETE FROM notification WHERE user_id = $1', [me.id]);
     for (const [title, read] of [['Exam', false], ['Material', true], ['Report', false], ['Session', false]] as const) {
       const { rows } = await su.query(
         `INSERT INTO notification (id, university_id, user_id, kind, title, read_at, push_due) VALUES (gen_random_uuid(), $1, $2, 'course', $3, $4, false) RETURNING id`,
