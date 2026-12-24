@@ -13,18 +13,23 @@ import org.json.JSONObject;
  * show: the page stays on screen. Without the right key nothing is set, and the app is opened, which gives the page a new one.
  */
 public class SetAlarmsActivity extends Activity {
+    /** Where a page that knows only an older version of the app is: it is told anew what the app can do. */
+    private String back = "";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) return; // Turned while Android's question was open: the answer comes here.
         Uri link = getIntent().getData();
         if (link == null || !Alarms.isKey(this, link.getQueryParameter("k"))) {
-            startActivity(new Intent(this, LauncherActivity.class));
+            startActivity(new Intent(this, LauncherActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             leave();
             return;
         }
         try {
-            Alarms.replace(this, new JSONObject(String.valueOf(link.getQueryParameter("d"))));
+            JSONObject given = new JSONObject(String.valueOf(link.getQueryParameter("d")));
+            Alarms.replace(this, given);
+            back = given.optString("back");
         } catch (JSONException | IllegalArgumentException e) {
             leave();
             return;
@@ -41,6 +46,9 @@ public class SetAlarmsActivity extends Activity {
     }
 
     private void leave() {
+        if (!back.isEmpty()) {
+            startActivity(new Intent(Intent.ACTION_VIEW, Alarms.page(this, back, null), this, LauncherActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
         finish();
         overridePendingTransition(0, 0);
     }

@@ -11,6 +11,24 @@
                 <data android:scheme="zanora" android:host="alarms"/>
             </intent-filter>
         </activity>
+        <!-- A sound of the person's own: one of the phone's ringtones, or an audio file (android/native/OwnSounds.java). -->
+        <activity android:name=".PickSoundActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="zanora" android:host="sound"/>
+            </intent-filter>
+        </activity>
+        <provider android:name=".SoundProvider"
+            android:authorities="com.aistudentcompanion.app.sounds"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
         <activity android:name=".RingActivity"
             android:directBootAware="true"
             android:excludeFromRecents="true"

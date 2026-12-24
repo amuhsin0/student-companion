@@ -18,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The alarms set in ZANORA, and the end of its focus timer: kept on this phone and handed to Android's alarm clock, so they
@@ -31,6 +33,9 @@ final class Alarms {
 
     private static final String STATE = "state";
     private static final String KEY = "key";
+    private static final String SOUNDS = "sounds";
+    /** The sounds picked on this phone: their names, titles and what they are for (OwnSounds.java). */
+    private static final String PICKED = "own";
     private static final int MOST = 20;
     private static final long MINUTE = 60_000L;
     /** One that was due while the phone was off or restarting still rings if it is no later than this. */
@@ -80,11 +85,18 @@ final class Alarms {
         AppPush.refresh(c);
         Notices.tidy(c);
         if (uri == null || uri.getFragment() != null || !c.getString(R.string.hostName).equals(uri.getHost())) return uri;
-        return uri.buildUpon().encodedFragment("zanora=" + forPage(c)).build();
+        return uri.buildUpon().encodedFragment("zanora=" + forPage(c, null)).build();
+    }
+
+    /** A page of the app with such a note, which also says what came of picking a sound. */
+    static Uri page(Context c, String path, JSONObject picked) {
+        Uri home = Uri.parse(c.getString(R.string.launchUrl));
+        String link = path.startsWith("/") && !path.startsWith("//") ? path : home.getEncodedPath();
+        return Uri.parse(home.getScheme() + "://" + home.getEncodedAuthority() + link).buildUpon().encodedFragment("zanora=" + forPage(c, picked)).build();
     }
 
     /** What the page is told: that alarms can be set here, with which key, what is set now, and whether they can be shown. */
-    private static String forPage(Context c) {
+    private static String forPage(Context c, JSONObject picked) {
         JSONObject out = new JSONObject();
         try {
             JSONObject state = load(c);
@@ -93,14 +105,60 @@ final class Alarms {
             for (int i = 0; i < kept.length(); i++) {
                 JSONObject a = kept.getJSONObject(i);
                 alarms.put(new JSONObject().put("id", a.getString("id")).put("t", a.getString("t"))
-                        .put("days", a.getJSONArray("days")).put("label", a.getString("label")));
+                        .put("days", a.getJSONArray("days")).put("label", a.getString("label")).put("sound", a.optString("sound", Sounds.OWN)));
             }
             out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms)
-                    .put("push", AppPush.forPage(c));
+                    .put("sounds", new JSONObject().put("timer", timerSound(state)).put("notice", noticeSound(c)))
+                    .put(PICKED, own(state)).put("push", AppPush.forPage(c));
+            if (picked != null) out.put("picked", picked);
         } catch (JSONException e) {
             return "";
         }
         return Base64.encodeToString(out.toString().getBytes(StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+    }
+
+    private static JSONArray own(JSONObject state) {
+        JSONArray a = state.optJSONArray(PICKED);
+        return a == null ? new JSONArray() : a;
+    }
+
+    /** What the person knows a picked sound by. */
+    static String ownTitle(Context c, String name) {
+        JSONArray own = own(load(c));
+        for (int i = 0; i < own.length(); i++) {
+            JSONObject o = own.optJSONObject(i);
+            if (o != null && name.equals(o.optString("id")) && !o.optString("title").trim().isEmpty()) return o.optString("title");
+        }
+        return "ZANORA";
+    }
+
+    /** Remembers a sound picked on this phone. One for the timer or for notifications is used from now on. */
+    static void addOwn(Context c, String name, String title, String what) throws JSONException {
+        JSONObject state = load(c);
+        boolean notice = "notice".equals(what);
+        state.put(PICKED, own(state).put(new JSONObject().put("id", name).put("title", title).put("kind", notice ? "notice" : "ring")));
+        if (notice || "timer".equals(what)) {
+            state.put(SOUNDS, new JSONObject().put("timer", notice ? timerSound(state) : name).put("notice", notice ? name : noticeSound(c)));
+        }
+        save(c, state);
+        if (notice) Notices.useSound(c);
+    }
+
+    /** Forgets the picked sounds that nothing uses any more: the page says which ones to keep. */
+    private static void keepOwn(Context c, JSONObject state, JSONArray wanted) throws JSONException {
+        if (wanted == null) return;
+        Set<String> keep = new HashSet<>();
+        for (int i = 0; i < wanted.length(); i++) keep.add(wanted.optString(i));
+        JSONObject snooze = state.optJSONObject("snooze");
+        if (snooze != null) keep.add(snooze.optString("sound"));
+        JSONArray had = own(state);
+        JSONArray left = new JSONArray();
+        for (int i = 0; i < had.length(); i++) {
+            JSONObject o = had.getJSONObject(i);
+            if (keep.contains(o.getString("id"))) left.put(o);
+            else OwnSounds.forget(c, o.getString("id"));
+        }
+        state.put(PICKED, left);
     }
 
     private static JSONArray list(JSONObject state) {
@@ -124,7 +182,7 @@ final class Alarms {
             }
             String time = a.getString("t");
             alarms.put(new JSONObject().put("id", cut(a.optString("id"), 60)).put("t", time).put("days", days)
-                    .put("label", cut(a.optString("label"), 160)).put("at", nextAt(time, days, now)));
+                    .put("label", cut(a.optString("label"), 160)).put("sound", Sounds.knownRingtone(c, a.optString("sound"))).put("at", nextAt(time, days, now)));
         }
         JSONObject state = load(c);
         state.put("alarms", alarms).put("rev", in.optLong("rev")).put("rtl", in.optBoolean("rtl"));
@@ -132,6 +190,10 @@ final class Alarms {
         JSONObject words = in.optJSONObject(TEXTS);
         for (String k : new String[] {"alarm", "stop", "snooze", "missed"}) texts.put(k, cut(words == null ? "" : words.optString(k), 120));
         state.put(TEXTS, texts);
+        JSONObject sounds = in.optJSONObject(SOUNDS);
+        if (sounds != null) {
+            state.put(SOUNDS, new JSONObject().put("timer", Sounds.knownRingtone(c, sounds.optString("timer"))).put("notice", Sounds.knownNotice(c, sounds.optString("notice"))));
+        }
         JSONObject timer = in.optJSONObject("timer");
         long end = timer == null ? 0 : timer.optLong("at");
         if (end > now && end < now + 24 * 60 * MINUTE) {
@@ -139,8 +201,21 @@ final class Alarms {
         } else {
             state.remove("timer");
         }
+        keepOwn(c, state, in.optJSONArray(PICKED));
         save(c, state);
         schedule(c, state);
+        Notices.useSound(c);
+    }
+
+    private static String timerSound(JSONObject state) {
+        JSONObject sounds = state.optJSONObject(SOUNDS);
+        return sounds == null ? Sounds.OWN : sounds.optString("timer", Sounds.OWN);
+    }
+
+    /** The sound chosen for ZANORA's notifications on this phone. */
+    static String noticeSound(Context c) {
+        JSONObject sounds = load(c).optJSONObject(SOUNDS);
+        return sounds == null ? Sounds.OWN : sounds.optString("notice", Sounds.OWN);
     }
 
     private static String cut(String s, int most) {
@@ -219,6 +294,8 @@ final class Alarms {
         long now = System.currentTimeMillis();
         JSONObject state = load(c);
         String label = null;
+        // Of several at the same minute, the first one's.
+        String sound = null;
         JSONObject timer = null;
         try {
             JSONArray keep = new JSONArray();
@@ -230,14 +307,20 @@ final class Alarms {
                     keep.put(a);
                     continue;
                 }
-                if (now - at <= LATE) label = both(label, a.getString("label"));
+                if (now - at <= LATE) {
+                    label = both(label, a.getString("label"));
+                    if (sound == null) sound = a.optString("sound", Sounds.OWN);
+                }
                 // One without days rings once.
                 if (a.getJSONArray("days").length() > 0) keep.put(a.put("at", nextAt(a.getString("t"), a.getJSONArray("days"), now)));
             }
             state.put("alarms", keep);
             JSONObject snooze = state.optJSONObject("snooze");
             if (snooze != null && snooze.getLong("at") <= now) {
-                if (now - snooze.getLong("at") <= LATE) label = both(label, snooze.getString("label"));
+                if (now - snooze.getLong("at") <= LATE) {
+                    label = both(label, snooze.getString("label"));
+                    if (sound == null) sound = snooze.optString("sound", Sounds.OWN);
+                }
                 state.remove("snooze");
             }
             JSONObject t = state.optJSONObject("timer");
@@ -251,18 +334,18 @@ final class Alarms {
         save(c, state);
         schedule(c, state);
         // An alarm wins over the end of the timer: it rings until it is stopped.
-        if (label != null) RingService.start(c, label);
-        else if (timer != null) RingService.startTimer(c, timer.optString("title"), timer.optString("body"));
+        if (label != null) RingService.start(c, label, sound);
+        else if (timer != null) RingService.startTimer(c, timer.optString("title"), timer.optString("body"), timerSound(state));
     }
 
     private static String both(String a, String b) {
         return a == null || a.isEmpty() ? b : b.isEmpty() || a.equals(b) ? a : a + " · " + b;
     }
 
-    static void snooze(Context c, String label) {
+    static void snooze(Context c, String label, String sound) {
         JSONObject state = load(c);
         try {
-            state.put("snooze", new JSONObject().put("label", label).put("at", System.currentTimeMillis() + SNOOZE_MINUTES * MINUTE));
+            state.put("snooze", new JSONObject().put("label", label).put("sound", sound).put("at", System.currentTimeMillis() + SNOOZE_MINUTES * MINUTE));
         } catch (JSONException e) {
             return;
         }

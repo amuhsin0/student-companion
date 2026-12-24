@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -14,12 +15,14 @@ import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import androidx.annotation.RequiresApi;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
  * ZANORA's own notifications: a tile in the colours of its kind (as in the app), what kind it is, the title and a line of
- * text. Colours and layouts are in res/, for light and dark.
+ * text, and the sound chosen in ZANORA (Sounds.java). Colours and layouts are in res/, for light and dark.
  */
 final class Notices {
     private static final int ID = 7100;
@@ -37,16 +40,55 @@ final class Notices {
     static void name(Context c, String kind, String label) {
         if (Build.VERSION.SDK_INT < 26 || label.isEmpty()) return;
         // Course updates wait in the list; the others also show at the top of the screen.
-        int weight = "course".equals(kind) ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_HIGH;
-        NotificationChannel channel = new NotificationChannel(channel(kind), label, weight);
+        make(c, kind, label, "course".equals(kind) ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_HIGH);
+    }
+
+    @RequiresApi(26)
+    private static void make(Context c, String kind, CharSequence label, int weight) {
+        String sound = Alarms.noticeSound(c);
+        NotificationChannel channel = new NotificationChannel(channel(kind, sound), label, weight);
+        Uri own = Sounds.ofNotice(c, sound);
+        if (own != null) {
+            channel.setSound(own, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        }
         channel.setVibrationPattern(new long[] {0, 80, 60, 80});
         channel.setLightColor(c.getColor(look(kind)[2]));
         c.getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
 
-    private static String channel(String kind) {
-        for (String k : KINDS) if (k.equals(kind)) return "zanora-" + k;
-        return "zanora";
+    /** Android never lets a channel change its sound, so each sound has channels of its own; useSound moves to them. */
+    private static String channel(String kind, String sound) {
+        return "zanora-" + known(kind) + "-" + sound;
+    }
+
+    private static String known(String kind) {
+        for (String k : KINDS) if (k.equals(kind)) return k;
+        return "other";
+    }
+
+    /** Gives every kind the sound that is chosen now. What was set in Android's settings (off, silent, its name) stays. */
+    static void useSound(Context c) {
+        String sound = Alarms.noticeSound(c);
+        if (OwnSounds.file(c, sound) != null) {
+            // Android's part that plays it must be allowed to read it, again after each restart of the phone.
+            try {
+                c.grantUriPermission("com.android.systemui", SoundProvider.address(c, sound), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (RuntimeException e) {
+                // The phone's own sound is heard then.
+            }
+        }
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager manager = c.getSystemService(NotificationManager.class);
+        for (NotificationChannel had : manager.getNotificationChannels()) {
+            // "zanora-exam" (until version 1.5) or "zanora-exam-drop".
+            String[] id = had.getId().split("-");
+            if (!"zanora".equals(id[0])) continue;
+            String kind = id.length > 1 ? id[1] : "";
+            if (had.getId().equals(channel(kind, sound))) continue;
+            make(c, kind, had.getName(), had.getImportance());
+            manager.deleteNotificationChannel(had.getId());
+        }
     }
 
     static void show(Context c, JSONObject note) {
@@ -58,10 +100,12 @@ final class Notices {
         boolean rightToLeft = !"en".equals(note.optString("lang", "en"));
         // Several kinds in one look like ZANORA itself, and follow the switch of the first, the most urgent.
         boolean mixed = note.optBoolean("mixed");
+        useSound(c);
+        String channel = channel(kind, Alarms.noticeSound(c));
         String look = mixed ? "" : kind;
-        if (!mixed || Build.VERSION.SDK_INT >= 26 && c.getSystemService(NotificationManager.class).getNotificationChannel(channel(kind)) == null) name(c, kind, label);
+        if (!mixed || Build.VERSION.SDK_INT >= 26 && c.getSystemService(NotificationManager.class).getNotificationChannel(channel) == null) name(c, kind, label);
 
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, channel(kind)) : old(c);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, channel) : old(c);
         b.setSmallIcon(R.drawable.ic_notification_icon).setColor(c.getColor(look(look)[2]))
                 // For watches, screen readers and phones that draw their own banner.
                 .setContentTitle(title).setContentText(body)
@@ -74,7 +118,7 @@ final class Notices {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
         // Without a bundle of the app's own, Android 16 makes one from the second notification on, and silences what is in it.
         Notification.Builder all = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(c, channel(kind)).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN) : new Notification.Builder(c);
+                ? new Notification.Builder(c, channel).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN) : new Notification.Builder(c);
         manager.notify(BUNDLE_ID, all.setSmallIcon(R.drawable.ic_notification_icon).setColor(c.getColor(R.color.notice_zanora))
                 .setGroup(BUNDLE).setGroupSummary(true).setContentIntent(opens(c, new JSONObject())).setAutoCancel(true).build());
         // A newer one with the same tag takes the place of the one still showing.
@@ -93,7 +137,9 @@ final class Notices {
 
     @SuppressWarnings("deprecation")
     private static Notification.Builder old(Context c) {
-        return new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        Uri own = Sounds.ofNotice(c, Alarms.noticeSound(c));
+        Notification.Builder b = new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH);
+        return own == null ? b.setDefaults(Notification.DEFAULT_ALL) : b.setDefaults(Notification.DEFAULT_LIGHTS | Notification.DEFAULT_VIBRATE).setSound(own);
     }
 
     private static RemoteViews draw(Context c, int layout, String kind, String label, String title, String body, boolean rightToLeft) {

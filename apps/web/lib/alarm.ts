@@ -6,11 +6,15 @@
 // app closed or no internet. A website may not do that, so the app and this page talk in two ways (see android/native):
 //   - the app opens the page with "#zanora=…" in the address: a key, and what is set on the phone now;
 //   - the page opens zanora://alarms with that key and the whole list. Android gives it to the app, which has nothing to show.
-// From version 1.3 the app's notifications are its own too, and are turned on in the same way (lib/push.ts).
+// From version 1.3 the app's notifications are its own too, and are turned on in the same way (lib/push.ts). From version 1.6 it
+// has ZANORA's own sounds: the list says which one rings for each alarm and for the timer, and which one notifications have.
+// There the page also opens zanora://sound, to pick one of the phone's ringtones or an audio file. The app keeps a copy, and opens
+// the page again with a note that has "picked" in it.
 // Browsers follow such a link only just after a tap, so a change that comes without one waits for the next tap.
 //
 // Anywhere else an alarm rings from the page, so only while ZANORA is open; the alarm panel says so.
 import { useSyncExternalStore } from 'react';
+import { forgetOwnSound, isOwn, keepRingtone, knownSound, type OwnSound, type SoundName } from './sounds';
 
 export interface Alarm {
   id: string;
@@ -22,6 +26,8 @@ export interface Alarm {
   on: boolean;
   /** When it rings next (milliseconds). */
   at: number;
+  /** Its ringtone. None from before there was a choice: ZANORA's own. */
+  sound?: SoundName;
 }
 /** The words the phone shows, and the end of the focus timer, which rings from the phone too. */
 export interface PhoneWords { alarm: string; stop: string; snooze: string; missed: string }
@@ -31,7 +37,11 @@ interface Store {
   /** Counts the changes, so that the page and the phone can see whether they hold the same list. */
   rev: number;
   alarms: Alarm[];
-  snooze?: { at: number; label: string };
+  snooze?: { at: number; label: string; sound?: SoundName };
+  /** For the end of the focus timer, for the app's notifications on this phone, and the ringtone chosen last. */
+  sounds?: { timer?: SoundName; notice?: SoundName; last?: SoundName };
+  /** Picked by the person from this device, and in use. */
+  own?: OwnSound[];
   /** The last alarm dealt with, so that ringing stopped in one tab stops in the others. */
   handled?: number;
 }
@@ -42,6 +52,8 @@ interface Phone {
   timerAt: number;
   /** Android does not let the app show notifications: an alarm would sound with nothing on screen to stop it. */
   blocked: boolean;
+  /** The app has ZANORA's sounds (1.6 and newer). */
+  sounds?: boolean;
   /** The app has notifications of its own: its name for this phone, and whether Android lets it show them. */
   push?: { device: string; shows: boolean };
 }
@@ -62,15 +74,23 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const EMPTY: Store = { rev: 0, alarms: [] };
 let store: Store = EMPTY;
 let phone: Phone | null = null;
-/** The label of the alarm that is ringing in this page. */
-let ringing: string | null = null;
+/** The alarm that is ringing in this page. */
+interface Ringing { label: string; sound: SoundName }
+let ringing: Ringing | null = null;
 let loaded = false;
-interface View { alarms: Alarm[]; phone: Phone | null; ringing: string | null }
-const NOTHING: View = { alarms: [], phone: null, ringing: null };
+/** What came of picking a sound in the app: its name, or why it cannot be used. */
+export interface Picked { what: SoundUse; name?: SoundName; error?: 'big' | 'bad' }
+/** What a sound is for. */
+export type SoundUse = 'alarm' | 'timer' | 'notice';
+let picked: Picked | null = null;
+/** waiting: something is set to ring, an alarm or one put off. */
+interface View { own: OwnSound[]; picked: Picked | null; alarms: Alarm[]; phone: Phone | null; ringing: Ringing | null; sounds: NonNullable<Store['sounds']>; waiting: boolean }
+const NOTHING: View = { own: [], picked: null, alarms: [], phone: null, ringing: null, sounds: {}, waiting: false };
 let view = NOTHING;
 const listeners = new Set<() => void>();
+const look = (): View => ({ own: store.own ?? [], picked, alarms: store.alarms, phone, ringing, sounds: store.sounds ?? {}, waiting: !!store.snooze || store.alarms.some((a) => a.on) });
 const show = () => {
-  view = { alarms: store.alarms, phone, ringing };
+  view = look();
   listeners.forEach((l) => l());
 };
 export const useAlarms = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => view, () => NOTHING);
@@ -107,14 +127,17 @@ const byTime = (a: Alarm, b: Alarm) => a.time.localeCompare(b.time);
 // ---- The phone --------------------------------------------------------------------------------------
 
 interface Note {
-  v: number; key: string; shows: boolean; rev: number; alarms: { id: string; t: string; days: number[]; label: string }[];
+  v: number; key: string; shows: boolean; rev: number; alarms: { id: string; t: string; days: number[]; label: string; sound?: string }[];
+  sounds?: { timer: string; notice: string };
+  own?: OwnSound[];
+  picked?: { what: SoundUse; id?: string; error?: 'big' | 'bad' };
   push?: { device?: string; shows: boolean; sub?: PushAddress };
 }
 /** Where the app gets its notifications now. Known from its opening until the page closes. */
 let address: PushAddress | null = null;
 
-/** Reads what the app left in the address, and takes it out again. Runs on every page, before anyone signs in. */
-export function readAppNote() {
+/** Reads what the app left in the address, and takes it out again. Runs on every page, before anyone signs in, and when the app adds a note to an open one. */
+export function readAppNote(): boolean {
   // Sent back here because the app is no longer on the phone (see openApp).
   const url = new URL(window.location.href);
   if (url.searchParams.get('phone') === 'gone') {
@@ -125,27 +148,43 @@ export function readAppNote() {
     load();
   }
   const found = /[#&]zanora=([\w-]+)/.exec(window.location.hash);
-  if (!found) return;
+  if (!found) return false;
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   let note: Note;
   try {
     const bytes = Uint8Array.from(atob(found[1]!.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
     note = JSON.parse(new TextDecoder().decode(bytes)) as Note;
   } catch {
-    return;
+    return false;
   }
-  if (note.v !== 1 || !/^[\w-]{16,64}$/.test(note.key)) return;
+  if (note.v !== 1 || !/^[\w-]{16,64}$/.test(note.key)) return false;
   const push = note.push?.device && DEVICE.test(note.push.device) ? { device: note.push.device, shows: note.push.shows } : undefined;
-  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0, ...(push ? { push } : {}) };
+  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0, ...(note.sounds ? { sounds: true } : {}), ...(push ? { push } : {}) };
   address = (push && note.push?.sub) || null;
   write(PHONE_KEY, phone);
   // The website's data was cleared on this phone, but the phone still rings: its alarms are shown again.
   const kept = read<Store>(LIST_KEY);
-  if (!kept && note.alarms.length) {
-    write(LIST_KEY, { rev: note.rev, alarms: note.alarms.map((a) => ({ id: a.id, time: a.t, days: a.days, label: a.label, on: true, at: nextAt(a.t, a.days) })).sort(byTime) } satisfies Store);
+  if (!kept && (note.alarms.length || note.sounds)) {
+    write(LIST_KEY, {
+      rev: note.rev,
+      alarms: note.alarms.map((a) => ({ id: a.id, time: a.t, days: a.days, label: a.label, on: true, at: nextAt(a.t, a.days), sound: knownSound('ring', a.sound) })).sort(byTime),
+      ...(note.sounds ? { sounds: { timer: knownSound('ring', note.sounds.timer), notice: knownSound('notice', note.sounds.notice) } } : {}),
+    } satisfies Store);
   }
   loaded = false;
   load();
+  // The app has these files, so its list is the right one.
+  if (Array.isArray(note.own)) {
+    store = { ...store, own: note.own.filter((o) => isOwn(o?.id)).map((o) => ({ id: o.id, title: String(o.title ?? '').slice(0, 60), kind: o.kind === 'notice' ? 'notice' : 'ring' })) };
+    write(LIST_KEY, store);
+  }
+  if (note.picked) {
+    const { what, id, error } = note.picked;
+    picked = { what, ...(isOwn(id) ? { name: id } : { error: error ?? 'bad' }) };
+    if (picked.name) takeSound(what, picked.name);
+  }
+  show();
+  return true;
 }
 
 let words: PhoneWords | null = null;
@@ -173,12 +212,21 @@ function send() {
   const has = phone.timerAt < Date.now() - MINUTE ? 0 : phone.timerAt;
   if (phone.rev === store.rev && has === (ends?.at ?? 0)) return;
   if (navigator.userActivation && !navigator.userActivation.isActive) return tellPhoneOnTap();
+  handOver(ends);
+}
+function handOver(ends: PhoneTimer | null) {
+  if (!phone || !words) return;
   const list = {
     rev: store.rev,
     rtl: rightToLeft,
     texts: words,
-    alarms: store.alarms.filter((a) => a.on).map((a) => ({ id: a.id, t: a.time, days: a.days, label: a.label })),
+    alarms: store.alarms.filter((a) => a.on).map((a) => ({ id: a.id, t: a.time, days: a.days, label: a.label, sound: knownSound('ring', a.sound) })),
+    sounds: { timer: soundFor('timer'), notice: soundFor('notice') },
+    // The app forgets the others.
+    own: inUse(store).map((o) => o.id),
     ...(ends ? { timer: ends } : {}),
+    // This page was open before the app was updated, perhaps: from version 1.6 it answers with a new note.
+    ...(phone.sounds ? {} : { back: window.location.pathname + window.location.search }),
   };
   phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? 0 };
   write(PHONE_KEY, phone);
@@ -186,8 +234,11 @@ function send() {
   openApp('alarms', list);
 }
 
+/** The person says the newest app is there already: it is asked for a new note. */
+export const askAppAgain = () => handOver(timer());
+
 /** Opens the app with something to do. Browsers follow such a link only just after a tap. */
-function openApp(what: 'alarms' | 'notifications', data: unknown) {
+function openApp(what: 'alarms' | 'notifications' | 'sound', data: unknown) {
   if (!phone) return;
   // When the app is no longer on the phone, the browser goes to this address instead, and the page does without it again.
   const without = new URL(window.location.href);
@@ -200,6 +251,10 @@ function openApp(what: 'alarms' | 'notifications', data: unknown) {
     `intent://${what}?k=${encodeURIComponent(phone.key)}&d=${encodeURIComponent(JSON.stringify(data))}` +
     `#Intent;scheme=zanora;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(without.toString())};end`;
 }
+
+/** Has the app show the phone's ringtones, or its audio files. What is picked comes back in a note, in `picked`. */
+export const pickInApp = (what: SoundUse, from: 'tones' | 'file', title: string) =>
+  openApp('sound', { what, from, title, back: window.location.pathname + window.location.search });
 
 /** The app on this phone, if its notifications are its own. */
 export const appPush = () => {
@@ -241,12 +296,14 @@ function load() {
   loaded = true;
   store = read<Store>(LIST_KEY) ?? EMPTY;
   phone = read<Phone>(PHONE_KEY);
-  view = { alarms: store.alarms, phone, ringing };
+  view = look();
 }
 
 function save(next: Store) {
-  store = next;
-  write(LIST_KEY, next);
+  const own = inUse(next);
+  if (!phone) next.own?.filter((o) => !own.includes(o)).forEach((o) => void forgetOwnSound(o.id));
+  store = next.own ? { ...next, own } : next;
+  write(LIST_KEY, store);
   show();
   plan();
 }
@@ -255,24 +312,52 @@ const change = (alarms: Alarm[]) => {
   tellPhone();
 };
 
-export function putAlarm(a: Pick<Alarm, 'time' | 'days' | 'label'> & { id?: string }) {
+export function putAlarm(a: Pick<Alarm, 'time' | 'days' | 'label' | 'sound'> & { id?: string }) {
   if (!TIME.test(a.time)) return;
   const id = a.id ?? crypto.randomUUID();
-  const next: Alarm = { id, time: a.time, days: [...a.days].sort(), label: a.label.trim().slice(0, 80), on: true, at: nextAt(a.time, a.days) };
+  const sound = knownSound('ring', a.sound);
+  const next: Alarm = { id, time: a.time, days: [...a.days].sort(), label: a.label.trim().slice(0, 80), on: true, at: nextAt(a.time, a.days), sound };
+  takeSound('alarm', sound);
   change([...store.alarms.filter((x) => x.id !== id), next].slice(-MAX_ALARMS));
 }
 export const switchAlarm = (id: string, on: boolean) =>
   change(store.alarms.map((a) => (a.id === id ? { ...a, on, at: on ? nextAt(a.time, a.days) : a.at } : a)));
 export const removeAlarm = (id: string) => change(store.alarms.filter((a) => a.id !== id));
 
+/** Adds a sound picked in the browser. */
+export function addOwnSound(sound: OwnSound) {
+  store = { ...store, own: [...(store.own ?? []), sound] };
+  takeSound('alarm', sound.id);
+}
+/** A new alarm starts from the ringtone chosen last. The others change at once. */
+function takeSound(what: SoundUse, name: SoundName) {
+  if (what !== 'alarm') return chooseSound(what, name);
+  store = { ...store, sounds: { ...store.sounds, last: name } };
+  write(LIST_KEY, store);
+  show();
+}
+/** Those of the person's own sounds that something still uses. */
+function inUse(s: Store): OwnSound[] {
+  const names = [...s.alarms.map((a) => a.sound), s.snooze?.sound, s.sounds?.timer, s.sounds?.notice, s.sounds?.last];
+  return (s.own ?? []).filter((o) => names.includes(o.id));
+}
+
+/** The sound chosen for the focus timer, for this phone's notifications, or for the last alarm. */
+export const soundFor = (what: 'timer' | 'notice' | 'last') => knownSound(what === 'notice' ? 'notice' : 'ring', store.sounds?.[what]);
+export function chooseSound(what: 'timer' | 'notice', sound: SoundName) {
+  if (soundFor(what) === sound) return show();
+  store = { ...store, sounds: { ...store.sounds, [what]: sound } };
+  change(store.alarms);
+}
+
 // ---- Ringing from the page ---------------------------------------------------------------------------
 
 let next: ReturnType<typeof setTimeout> | undefined;
 let bell: ReturnType<typeof setInterval> | undefined;
 let rang = 0;
-const ringListeners = new Set<(label: string) => void>();
-/** Called again and again while an alarm rings in this page, to sound the bell. */
-export function onRing(fn: (label: string) => void) {
+const ringListeners = new Set<(sound: SoundName) => void>();
+/** Called again and again while an alarm rings in this page, with its ringtone. */
+export function onRing(fn: (sound: SoundName) => void) {
   ringListeners.add(fn);
   return () => void ringListeners.delete(fn);
 }
@@ -289,34 +374,37 @@ function plan() {
 function check() {
   const now = Date.now();
   let label: string | null = null;
+  // Of several at the same minute, the first one's.
+  let sound: SoundName | null = null;
   let at = 0;
-  const due = (when: number, name: string) => {
+  const due = (when: number, name: string, rings?: SoundName) => {
     if (now - when > LATE || when <= (store.handled ?? 0)) return;
     label = label ? `${label} · ${name}` : name;
+    sound ??= knownSound('ring', rings);
     at = Math.max(at, when);
   };
   const alarms = store.alarms.map((a) => {
     if (!a.on || a.at > now) return a;
-    due(a.at, a.label);
+    due(a.at, a.label, a.sound);
     return a.days.length ? { ...a, at: nextAt(a.time, a.days, now) } : { ...a, on: false };
   });
   let { snooze } = store;
   if (snooze && snooze.at <= now) {
-    due(snooze.at, snooze.label);
+    due(snooze.at, snooze.label, snooze.sound);
     snooze = undefined;
   }
   if (snooze !== store.snooze || alarms.some((a, i) => a !== store.alarms[i])) save({ ...store, alarms, snooze });
   else plan();
   // The phone has rung already.
-  if (label !== null && !phone) startRinging(label, at);
+  if (label !== null && sound && !phone) startRinging({ label, sound }, at);
 }
 
-function startRinging(label: string, at: number) {
+function startRinging(alarm: Ringing, at: number) {
   clearInterval(bell);
-  ringing = label;
+  ringing = alarm;
   rang = at;
   const until = Date.now() + RING_MOST;
-  const once = () => (Date.now() > until ? stopRinging() : ringListeners.forEach((l) => l(label)));
+  const once = () => (Date.now() > until ? stopRinging() : ringListeners.forEach((l) => l(alarm.sound)));
   bell = setInterval(once, 2000);
   once();
   show();
@@ -327,15 +415,15 @@ function hush() {
   show();
 }
 export function stopRinging() {
-  if (ringing === null) return;
+  if (!ringing) return;
   hush();
   save({ ...store, handled: rang });
 }
 export function snoozeRinging() {
-  if (ringing === null) return;
-  const label = ringing;
+  if (!ringing) return;
+  const alarm = ringing;
   hush();
-  save({ ...store, handled: rang, snooze: { at: Date.now() + SNOOZE_MINUTES * MINUTE, label } });
+  save({ ...store, handled: rang, snooze: { at: Date.now() + SNOOZE_MINUTES * MINUTE, ...alarm } });
 }
 
 /** Watches the clock while the app is open. Returns the way to stop. */
@@ -347,7 +435,9 @@ export function followAlarms() {
   show();
   check();
   tellPhone();
-  const look = () => document.visibilityState === 'visible' && check();
+  // It must be here when it rings, without internet too.
+  if (!phone) new Set(store.alarms.filter((a) => a.on).map((a) => knownSound('ring', a.sound))).forEach(keepRingtone);
+  const back = () => document.visibilityState === 'visible' && check();
   const other = (e: StorageEvent) => {
     if (e.key !== LIST_KEY && e.key !== PHONE_KEY) return;
     loaded = false;
@@ -356,10 +446,10 @@ export function followAlarms() {
     show();
     plan();
   };
-  document.addEventListener('visibilitychange', look);
+  document.addEventListener('visibilitychange', back);
   window.addEventListener('storage', other);
   return () => {
-    document.removeEventListener('visibilitychange', look);
+    document.removeEventListener('visibilitychange', back);
     window.removeEventListener('storage', other);
     clearTimeout(next);
     clearInterval(bell);

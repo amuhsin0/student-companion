@@ -4,15 +4,18 @@ import { SlidersHorizontal } from '@/components/icons';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NOTIFICATION_LOOK } from './notification-look';
 import { announceUnreadChange, notificationsApi, STUDY_LEADS, type NotificationPrefs, type SavedPrefs } from '@/lib/notifications';
+import { chooseSound, soundFor, useAlarms } from '@/lib/alarm';
 import { usePush } from '@/lib/use-push';
 import { useI18n } from './i18n-provider';
+import { SoundPicker } from './sound-picker';
 import { ErrorNote, IconTile, PanelHead, Skeleton, Switch } from './ui';
 
 const USUAL_QUIET = { from: '22:00', to: '08:00' };
 
 /**
  * Everything there is to choose about notifications: on or off (and on this phone or computer), when study reminders come,
- * exam and assignment reminders, and quiet hours. The same card is in Settings and beside the notifications.
+ * exam and assignment reminders, quiet hours, and in the Android app their sound. The same card is in Settings and beside the
+ * notifications.
  */
 export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: (p: SavedPrefs) => void }) {
   const { t, plural, err } = useI18n();
@@ -43,6 +46,7 @@ export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: 
     }
   };
   const device = usePush();
+  const { phone } = useAlarms();
   /** Switched on, they are also turned on for this phone or computer, if they are not yet: that is what is meant. */
   const toggle = () => {
     if (!p) return;
@@ -78,6 +82,12 @@ export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: 
               <Row label={tp.quiet} about={tp.quietAbout} control={(id) => <Switch on={!!p.quiet} labelledBy={id} onToggle={() => void save({ quiet: p.quiet ? null : USUAL_QUIET })} />}>
                 {p.quiet && <QuietHours value={p.quiet} onSave={(quiet) => void save({ quiet })} />}
               </Row>
+              {/* A browser plays its own sound; only the app has one of its own, and it belongs to the phone. */}
+              {phone?.push && (
+                <div className="py-3">
+                  <SoundPicker what="notice" label={t.sounds.notice} value={soundFor('notice')} onChange={(name) => chooseSound('notice', name)} />
+                </div>
+              )}
             </div>
           )}
           {p.enabled && <p className="border-t border-line pt-3 text-xs text-muted">{tp.limit}</p>}

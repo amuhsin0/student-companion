@@ -27,13 +27,16 @@ import java.util.Date;
 
 /**
  * Makes the sound. An alarm rings, with its screen, until it is stopped or snoozed; the end of the focus timer rings for some
- * seconds and leaves a notification. Both use the phone's alarm volume and sound, so they are heard on silent too.
+ * seconds and leaves a notification. Each has the ringtone chosen for it, and both use the phone's alarm volume, so they are
+ * heard on silent too.
  */
 public class RingService extends Service {
     private static final String STOP = "com.aistudentcompanion.app.STOP";
     private static final String SNOOZE = "com.aistudentcompanion.app.SNOOZE";
     private static final String CHANNEL = "alarm";
-    private static final int RINGING = 7001;
+    /** The timer's stays after it rang. An alarm has its own: Android opens the ringing screen only for a new notification. */
+    private static final int TIMER = 7001;
+    private static final int ALARM = 7003;
     private static final int LEFT_BEHIND = 7002;
     private static final long ALARM_MOST = 10 * 60_000L;
     /** With notifications not allowed there is nothing on screen to stop it with, so it stops by itself much sooner. */
@@ -51,15 +54,16 @@ public class RingService extends Service {
     private ToneGenerator tone;
     private PowerManager.WakeLock awake;
     private String label = "";
+    private String ringtone = Sounds.OWN;
     private long since;
     private boolean alarm;
 
-    static void start(Context c, String label) {
-        run(c, new Intent(c, RingService.class).putExtra("label", label));
+    static void start(Context c, String label, String sound) {
+        run(c, new Intent(c, RingService.class).putExtra("label", label).putExtra("sound", sound));
     }
 
-    static void startTimer(Context c, String title, String body) {
-        run(c, new Intent(c, RingService.class).putExtra("title", title).putExtra("body", body));
+    static void startTimer(Context c, String title, String body, String sound) {
+        run(c, new Intent(c, RingService.class).putExtra("title", title).putExtra("body", body).putExtra("sound", sound));
     }
 
     private static void run(Context c, Intent i) {
@@ -77,13 +81,13 @@ public class RingService extends Service {
 
     static void snooze() {
         if (live == null || !live.alarm) return;
-        Alarms.snooze(live, live.label);
+        Alarms.snooze(live, live.label, live.ringtone);
         live.end(true);
     }
 
     /** The person is at the page already: the timer's bell and notification have done their work. An alarm goes on. */
     static void quietTimer(Context c) {
-        if (live == null) ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).cancel(RINGING);
+        if (live == null) ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).cancel(TIMER);
         else if (!live.alarm) live.end(true);
     }
 
@@ -110,6 +114,8 @@ public class RingService extends Service {
         }
         alarm = ring != null;
         label = alarm ? ring : "";
+        String chosen = intent.getStringExtra("sound");
+        ringtone = Sounds.knownRingtone(this, chosen == null ? Sounds.OWN : chosen);
         since = System.currentTimeMillis();
         live = this;
         foreground(alarm ? alarmNotification() : timerNotification(intent));
@@ -124,8 +130,9 @@ public class RingService extends Service {
     }
 
     private void foreground(Notification n) {
-        if (Build.VERSION.SDK_INT >= 34) startForeground(RINGING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
-        else startForeground(RINGING, n);
+        int id = alarm ? ALARM : TIMER;
+        if (Build.VERSION.SDK_INT >= 34) startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
+        else startForeground(id, n);
     }
 
     private NotificationManager manager() {
@@ -188,7 +195,7 @@ public class RingService extends Service {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         // In a call it must not shout into the ear.
         boolean inCall = ((AudioManager) getSystemService(AUDIO_SERVICE)).getMode() != AudioManager.MODE_NORMAL;
-        Uri[] sounds = {RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)};
+        Uri[] sounds = {Sounds.ofRingtone(this, ringtone), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)};
         for (Uri uri : sounds) {
             if (uri == null) continue;
             MediaPlayer p = new MediaPlayer();
@@ -202,7 +209,7 @@ public class RingService extends Service {
                 player = p;
                 break;
             } catch (IOException | RuntimeException e) {
-                // No such sound on this phone, or not readable before the phone is unlocked: the next one.
+                // The phone's own is missing, or not readable before the phone is first unlocked: the next one.
                 p.release();
             }
         }

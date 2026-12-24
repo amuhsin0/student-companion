@@ -2,21 +2,23 @@
 
 import { AlarmClock, Check, Coffee, Minus, Pause, Play, Plus, Square, Timer, X } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAlarms } from '@/lib/alarm';
+import { chooseSound, soundFor, useAlarms } from '@/lib/alarm';
 import { celebrate } from '@/lib/celebrate';
 import { clock } from '@/lib/files';
 import {
   BREAK_PRESETS, FOCUS_PRESETS, MAX_MINUTES, MIN_MINUTES, MIN_SAVED, addMinutes, canHoldScreen, closeFocus, closeFocusPanel, finishFocus, followFocus,
-  lastMinutes, leftOf, onFocusEnd, openFocus, pauseFocus, readySound, resumeFocus, ring, runningTimer, saveFocus, showTab, startFocus, useFocus,
+  lastMinutes, leftOf, onFocusEnd, openFocus, pauseFocus, resumeFocus, runningTimer, saveFocus, showTab, startFocus, useFocus,
   useFocusPanel, type FocusDraft, type FocusState, type FocusTarget,
 } from '@/lib/focus';
 import { latinDigits } from '@/lib/i18n/format';
 import { currentUniversity } from '@/lib/me';
 import { plannerApi, type Course, type PlanItem } from '@/lib/planner';
 import { useRecorder } from '@/lib/recorder';
+import { playSound, readySound, stopSound } from '@/lib/sounds';
 import { AlarmPanel, AlarmWatch, notifyWhenHidden } from './alarm-panel';
 import { useAuth } from './auth-provider';
 import { useI18n } from './i18n-provider';
+import { SoundPicker } from './sound-picker';
 import { ProgressRing, Segmented } from './ui';
 
 type Going = Extract<FocusState, { phase: 'running' | 'paused' }>;
@@ -30,7 +32,7 @@ export function FocusTimer() {
   const tf = t.focus;
   const { user } = useAuth();
   const s = useFocus();
-  const { open, tab, draft } = useFocusPanel();
+  const { open, tab, draft, adding } = useFocusPanel();
   const recorder = useRecorder();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -43,7 +45,9 @@ export function FocusTimer() {
   useEffect(
     () =>
       onFocusEnd((kind) => {
-        ring();
+        // Until it is over, or the person is here: any tap makes it quiet.
+        void playSound('ring', soundFor('timer'), { most: 15 });
+        window.addEventListener('pointerdown', stopSound, { once: true });
         navigator.vibrate?.([200, 100, 200]);
         void notifyWhenHidden(kind === 'focus' ? tf.timeUp : tf.breakOver, kind === 'focus' ? tf.timeUpNotice : tf.breakOverBody, 'focus-timer');
       }),
@@ -73,10 +77,11 @@ export function FocusTimer() {
         aria-label={tab === 'alarm' ? t.alarm.title : tf.title}
         onClose={closeFocusPanel}
         onClick={(e) => e.target === dialog.current && closeFocusPanel()}
-        className="glass-float sheet-up m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl p-0 text-ink"
+        className="glass-float sheet-up m-auto w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl p-0 text-ink open:flex"
       >
         {open && (
-          <div className="p-5 sm:p-6">
+          // It scrolls inside, so that the lit rim stays round the edge.
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6">
             <div className="mb-5 flex items-center justify-between gap-2.5">
               <Segmented
                 tabs
@@ -87,7 +92,7 @@ export function FocusTimer() {
               />
               <button type="button" aria-label={t.common.close} onClick={closeFocusPanel} className="rounded-lg p-1.5 text-muted hover:bg-bg-subtle hover:text-ink"><X size={21} aria-hidden /></button>
             </div>
-            {tab === 'alarm' ? <AlarmPanel /> : going ? <Clock s={s} /> : over ? <Over s={s} /> : <Setup draft={draft} />}
+            {tab === 'alarm' ? <AlarmPanel key={String(adding)} adding={adding} /> : going ? <Clock s={s} /> : over ? <Over s={s} /> : <Setup draft={draft} />}
           </div>
         )}
       </dialog>
@@ -110,7 +115,7 @@ export function FocusTimer() {
 }
 
 /** Redraws a few times a second while the clock runs. */
-function useTicking(on: boolean) {
+export function useTicking(on: boolean) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!on) return;
@@ -256,11 +261,21 @@ function Setup({ draft }: { draft: FocusDraft }) {
       {!what.startsWith('i') && (
         <input dir={name ? 'auto' : undefined} aria-label={tf.name} placeholder={tf.namePlaceholder} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} className="input mt-2 w-full" />
       )}
+      <TimerSound />
       <button disabled={!minutes || uni === undefined} className="btn-primary mt-5 w-full py-3 text-base">
         <Play size={21} aria-hidden /> {minutes ? fill(tf.startFor, { time: fill(t.common.min, { n: minutes }) }) : tf.start}
       </button>
     </form>
   );
+}
+
+/** What rings when the time is up. Kept for the next timers too. */
+function TimerSound() {
+  const { t } = useI18n();
+  const { phone } = useAlarms();
+  // An app from before there were sounds rings with the phone's own.
+  if (phone && !phone.sounds) return null;
+  return <SoundPicker what="timer" label={t.sounds.timer} value={soundFor('timer')} onChange={(name) => chooseSound('timer', name)} className="mt-3" />;
 }
 
 // ---- While it runs ----------------------------------------------------------------------------------
@@ -283,7 +298,7 @@ function Controls({ s }: { s: Going }) {
   );
 }
 
-const nameOf = (s: { kind: 'focus' | 'break'; target: FocusTarget }, breakName: string) => (s.kind === 'break' ? breakName : s.target.title);
+export const nameOf = (s: { kind: 'focus' | 'break'; target: FocusTarget }, breakName: string) => (s.kind === 'break' ? breakName : s.target.title);
 
 function Clock({ s }: { s: Going }) {
   const { t, fill } = useI18n();

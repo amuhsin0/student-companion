@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { FocusBox } from '@/components/focus-box';
 import { useI18n } from '@/components/i18n-provider';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, cssVars } from '@/components/ui';
@@ -239,6 +240,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
 
       {error && <div className="col-span-12"><ErrorNote text={error} /></div>}
       <ReminderPrompt className="col-span-12" />
+      <FocusBox uni={uni} className="col-span-12" />
 
       <StatTile tone="blue" className="col-span-6 lg:col-span-3" icon={Clock} label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} spark={last8} href="/planner" />
       <StatTile

@@ -14,7 +14,8 @@
 const SHELL = 'zanora-shell-v2';
 const STATIC = 'zanora-static-v1';
 const DATA = 'zanora-data-v1';
-const KEEP = [SHELL, STATIC, DATA, 'zanora-files'];
+// zanora-sounds: ringtones picked from the device, which the page keeps itself (lib/sounds.ts).
+const KEEP = [SHELL, STATIC, DATA, 'zanora-files', 'zanora-sounds-v1'];
 const OFFLINE = '/offline.html';
 // Fetched again whenever this file changes, so raise the number when one of them does. The kept pages stay.
 const FIRST = { version: 2, files: [OFFLINE, '/icon-192.png', '/badge.png'] };
@@ -154,7 +155,8 @@ self.addEventListener('fetch', (event) => {
     if (!NOT_KEPT.some((re) => re.test(url.pathname))) data(event);
     return;
   }
-  if (['image', 'font', 'manifest', 'style', 'script'].includes(req.destination)) asset(event);
+  // The sounds are asked for by the page itself, so they have no destination.
+  if (url.pathname.startsWith('/sounds/') || ['image', 'font', 'manifest', 'style', 'script'].includes(req.destination)) asset(event);
 });
 
 /** Keeps the given pages, and the code they load, for opening offline. */

@@ -148,7 +148,7 @@ function Planner({ uni }: { uni: string }) {
         <button onClick={() => act(() => client.replan())} disabled={busy} className="btn-ghost py-2.5 max-sm:px-2.5">
           <RefreshCw size={18} className={busy ? 'animate-spin' : undefined} aria-hidden /> {p.replan}
         </button>
-        <button onClick={openAlarms} className="btn-ghost py-2.5 max-sm:px-2.5"><AlarmClock size={18} aria-hidden /> {t.alarm.title}</button>
+        <button onClick={() => openAlarms()} className="btn-ghost py-2.5 max-sm:px-2.5"><AlarmClock size={18} aria-hidden /> {t.alarm.title}</button>
         <button onClick={() => openFocus()} className="btn-primary max-sm:px-3"><Timer size={19} aria-hidden /> {t.focus.title}</button>
       </PageHeader>
 

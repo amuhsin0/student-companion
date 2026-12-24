@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { phoneKnowsTimer, phoneRings, tellPhone, tellPhoneOnTap } from './alarm';
 import { addDays, plannerApi, type PlanItem } from './planner';
 import { loadProgress } from './progress';
+import { readySound } from './sounds';
 
 export const MIN_MINUTES = 1;
 export const MAX_MINUTES = 300;
@@ -241,7 +242,8 @@ export async function saveFocus(): Promise<void> {
 export interface FocusDraft { target?: Pick<FocusTarget, 'title' | 'itemId' | 'courseId'>; minutes?: number }
 /** The panel has two sides: the timer, and the alarms. */
 export type PanelTab = 'timer' | 'alarm';
-let panel: { open: boolean; tab: PanelTab; draft: FocusDraft } = { open: false, tab: 'timer', draft: {} };
+/** adding: the alarms open with the form for a new one. */
+let panel: { open: boolean; tab: PanelTab; draft: FocusDraft; adding?: boolean } = { open: false, tab: 'timer', draft: {} };
 const CLOSED = panel;
 const panelListeners = new Set<() => void>();
 export const useFocusPanel = () => useSyncExternalStore((l) => (panelListeners.add(l), () => panelListeners.delete(l)), () => panel, () => CLOSED);
@@ -251,8 +253,8 @@ const setPanel = (next: typeof panel) => {
 };
 /** Opens the timer: to set one, or, when one is going, to look at it. */
 export const openFocus = (draft: FocusDraft = {}) => setPanel({ open: true, tab: 'timer', draft });
-export const openAlarms = () => setPanel({ open: true, tab: 'alarm', draft: {} });
-export const showTab = (tab: PanelTab) => setPanel({ ...panel, tab });
+export const openAlarms = (adding = false) => setPanel({ open: true, tab: 'alarm', draft: {}, adding });
+export const showTab = (tab: PanelTab) => setPanel({ ...panel, tab, adding: false });
 export const closeFocusPanel = () => {
   setPanel({ open: false, tab: panel.tab, draft: {} });
   // Saved, and no break wanted.
@@ -269,37 +271,7 @@ export function startNow(target: FocusTarget, minutes: number): boolean {
   return free;
 }
 
-// ---- Sound and screen ----------------------------------------------------------------------------
-
-let audio: AudioContext | null = null;
-/** Browsers allow sound only from a tap, so the player is made ready when the timer is started. */
-export function readySound() {
-  try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
-  } catch {
-    audio = null;
-  }
-}
-
-/** Three soft bell notes. */
-export function ring() {
-  if (!audio || audio.state !== 'running') return;
-  const from = audio.currentTime + 0.05;
-  [659.25, 830.61, 987.77].forEach((hz, i) => {
-    const at = from + i * 0.28;
-    const tone = audio!.createOscillator();
-    const volume = audio!.createGain();
-    tone.type = 'sine';
-    tone.frequency.value = hz;
-    volume.gain.setValueAtTime(0.0001, at);
-    volume.gain.exponentialRampToValueAtTime(0.35, at + 0.02);
-    volume.gain.exponentialRampToValueAtTime(0.0001, at + 1.3);
-    tone.connect(volume).connect(audio!.destination);
-    tone.start(at);
-    tone.stop(at + 1.4);
-  });
-}
+// ---- The screen -----------------------------------------------------------------------------------
 
 let lock: WakeLockSentinel | null = null;
 let wanted = false;
