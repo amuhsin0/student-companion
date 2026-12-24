@@ -92,6 +92,7 @@ export function fakeBrowser() {
   const real = globalThis.fetch;
   const caches = fakeCaches();
   const sent: string[] = [];
+  const broken: string[] = [];
   const net: { on: boolean; rule: Net } = { on: true, rule: () => 'through' };
   const dbs = new Map<string, Map<string, Store>>();
   const fetch = async (url: string, init: RequestInit = {}) => {
@@ -113,6 +114,7 @@ export function fakeBrowser() {
     if (typeof how === 'number') return new Response(JSON.stringify({ message: 'Test' }), { status: how, headers: { 'content-type': 'application/json' } });
     if (method !== 'GET') sent.push(`${method} ${u.pathname}`);
     const r = await real(url, { ...init, headers });
+    if (r.status >= 500) broken.push(`${r.status} ${method} ${u.pathname}${u.search}`);
     if (how === 'lose the answer') throw new TypeError('Failed to fetch');
     if (method === 'GET' && r.status === 200) await cache.put(key.href, r.clone());
     return r;
@@ -130,6 +132,8 @@ export function fakeBrowser() {
   for (const [k, value] of Object.entries(values)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   return {
     sent,
+    /** Requests the server itself failed on. There should be none, also where the app would try again and hide it. */
+    broken,
     /** What a store of the app's IndexedDB holds. */
     rows: (db: string, store: string) => [...(dbs.get(db)?.get(store)?.rows.values() ?? [])],
     on: (event: string, fn: () => void) => events.addEventListener(event, fn),

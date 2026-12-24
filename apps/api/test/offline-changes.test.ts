@@ -74,7 +74,10 @@ beforeEach(async () => {
   await openApp();
   await everything();
 });
-afterEach(() => phone.restore());
+afterEach(() => {
+  phone.restore();
+  expect(phone.broken).toEqual([]);
+});
 
 /** Every screen's answers, as the app shows them. */
 async function everything() {
