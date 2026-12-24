@@ -1,28 +1,18 @@
 'use client';
 
-import { AlertTriangle, Bell, Bot, CalendarClock, Flame, CheckCheck, GraduationCap, Mail, MailOpen, Megaphone, PenLine, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react';
+import { Bell, BellOff, CheckCheck, Mail, MailOpen, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, Segmented, Skeleton, type Tone } from '@/components/ui';
+import { NotificationSettings } from '@/components/notification-settings';
+import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, Segmented, Skeleton } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { dirOf } from '@/lib/i18n/format';
 import { useSynced } from '@/lib/changes';
 import { currentUniversity } from '@/lib/me';
-import {
-  announceUnreadChange, notificationsApi,
-  type AppNotification, type NotificationKind, type NotificationPrefs,
-} from '@/lib/notifications';
+import { announceUnreadChange, NOTIFICATION_LOOK, notificationsApi, type AppNotification } from '@/lib/notifications';
 
 const PAGE = 30;
-const ICON: Record<NotificationKind, { icon: LucideIcon; tone: Tone }> = {
-  study: { icon: Flame, tone: 'amber' },
-  announcement: { icon: Megaphone, tone: 'blue' },
-  course_change: { icon: PenLine, tone: 'indigo' },
-  enrolled: { icon: GraduationCap, tone: 'emerald' },
-  deadline: { icon: CalendarClock, tone: 'amber' },
-  at_risk: { icon: AlertTriangle, tone: 'rose' },
-  ai_budget: { icon: Bot, tone: 'violet' },
-};
 type Group = 'today' | 'yesterday' | 'earlier';
 // A YYYY-MM-DD key in the device's time zone, only for comparing days.
 const dayKey = (d: Date) => d.toLocaleDateString('en-CA');
@@ -71,6 +61,8 @@ function Inbox({ uni }: { uni: string }) {
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [off, setOff] = useState(false);
+  useEffect(() => { client.prefs().then((p) => setOff(!p.enabled)).catch(() => {}); }, [client]);
 
   const load = useCallback(async () => {
     try {
@@ -148,6 +140,11 @@ function Inbox({ uni }: { uni: string }) {
             <CheckCheck size={14} aria-hidden />{tn.markAllRead}
           </button>
         </div>
+        {off && (
+          <p className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-line bg-bg-subtle px-3 py-2 text-xs text-muted">
+            <BellOff size={14} aria-hidden className="shrink-0" />{tn.offNote}
+          </p>
+        )}
         {error && <div className="px-5 pt-3"><ErrorNote text={error} onRetry={() => void load()} /></div>}
         {items === null ? (
           <div role="status" className="space-y-3 p-5">
@@ -160,29 +157,28 @@ function Inbox({ uni }: { uni: string }) {
           groups.map((g) => (
             <div key={g.label}>
               <h3 className="px-5 pb-2 pt-4 text-2xs font-bold uppercase tracking-wider text-muted">{tn.groups[g.label]}</h3>
-              <ul className="space-y-2 px-4 pb-1">
+              <ul className="space-y-2 px-4 pb-2">
                 {g.rows.map((n, i) => {
-                  const { icon, tone } = ICON[n.kind];
                   return (
-                    <li key={n.id} className={`list-row msg-in group relative items-start overflow-hidden py-3 ${n.read ? '' : '!border-blue/35 !bg-blue-pale/60'}`} style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
-                      {!n.read && <span aria-hidden className="tone-navy absolute inset-y-2 start-0 w-1 rounded-e-full" />}
-                      <IconTile icon={icon} tone={tone} size="sm" className={n.read ? 'opacity-70 saturate-50' : ''} />
+                    <li key={n.id} className={`list-row msg-in relative items-start py-3 ${n.read ? '!bg-transparent' : '!border-blue/30 !bg-blue-pale/50'}`} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+                      <IconTile {...NOTIFICATION_LOOK[n.kind]} size="sm" className={n.read ? 'opacity-60 saturate-50' : ''} />
                       <button type="button" onClick={() => open(n)} className="min-w-0 flex-1 text-start">
-                        <p dir="auto" className={`text-sm text-ink ${n.read ? '' : 'font-semibold'}`}>
-                          {!n.read && <span className="pulse-dot me-1.5 inline-block size-2 rounded-full bg-blue align-middle" aria-hidden />}
+                        <p dir={dirOf(n.title)} className={`text-sm text-ink ${n.read ? '' : 'font-semibold'}`}>
                           {n.title}
                           {!n.read && <span className="sr-only">{tn.unreadSr}</span>}
                         </p>
-                        {n.body && <p dir="auto" className="mt-0.5 whitespace-pre-wrap text-sm text-muted">{n.body}</p>}
-                        <p className="mt-1 text-xs text-muted">{tn.kinds[n.kind].label}{t.common.dot}{ago(n.createdAt)}</p>
+                        {n.body && <p dir={dirOf(n.body)} className="mt-0.5 line-clamp-4 whitespace-pre-wrap text-sm text-muted">{n.body}</p>}
+                        <p className="mt-1 text-xs text-muted">
+                          {n.urgent && !n.read && <><span className="font-semibold text-error">{tn.important}</span>{t.common.dot}</>}
+                          {tn.kinds[n.kind]}{t.common.dot}{ago(n.createdAt)}
+                        </p>
                       </button>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button type="button" onClick={() => setRead(n, !n.read)} aria-label={fill(n.read ? tn.markUnreadAria : tn.markReadAria, { title: n.title })} className="inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-ink sm:px-2 sm:py-1">
-                          {n.read ? <Mail size={14} aria-hidden /> : <MailOpen size={14} aria-hidden />}
-                          <span className="hidden sm:inline">{n.read ? tn.markUnread : tn.markRead}</span>
+                      <div className="-me-1 flex shrink-0 items-center">
+                        <button type="button" onClick={() => setRead(n, !n.read)} title={n.read ? tn.markUnread : tn.markRead} aria-label={fill(n.read ? tn.markUnreadAria : tn.markReadAria, { title: n.title })} className="rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-ink">
+                          {n.read ? <Mail size={15} aria-hidden /> : <MailOpen size={15} aria-hidden />}
                         </button>
-                        <button type="button" aria-label={fill(tn.deleteAria, { title: n.title })} onClick={() => remove(n)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error">
-                          <Trash2 size={14} aria-hidden />
+                        <button type="button" title={t.common.remove} aria-label={fill(tn.deleteAria, { title: n.title })} onClick={() => remove(n)} className="rounded-lg p-2 text-muted transition-colors hover:bg-error/10 hover:text-error">
+                          <X size={15} aria-hidden />
                         </button>
                       </div>
                     </li>
@@ -198,61 +194,8 @@ function Inbox({ uni }: { uni: string }) {
           </div>
         )}
       </section>
-      <Preferences client={client} onChange={load} />
+      <NotificationSettings uni={uni} onSaved={(p) => { setOff(!p.enabled); void load(); }} />
     </div>
   );
 }
 
-function Preferences({ client, onChange }: { client: ReturnType<typeof notificationsApi>; onChange: () => void }) {
-  const { t, err } = useI18n();
-  const tn = t.notifications;
-  const [p, setP] = useState<NotificationPrefs | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { client.prefs().then(setP).catch((e) => setError(err(e))); }, [client, err]);
-
-  const toggle = async (k: NotificationKind) => {
-    if (!p) return;
-    const muted = p.muted.includes(k) ? p.muted.filter((m) => m !== k) : [...p.muted, k];
-    setP({ ...p, muted });
-    try {
-      setP(await client.setPrefs(muted));
-      announceUnreadChange();
-      onChange();
-    } catch (e) {
-      setError(err(e));
-    }
-  };
-
-  return (
-    <section className="h-fit min-w-0 overflow-hidden card">
-      <PanelHead icon={SlidersHorizontal} title={tn.prefsTitle} hint={tn.prefsSub} className="px-5 pt-5" />
-      {error && <div className="p-3"><ErrorNote text={error} /></div>}
-      {!p && !error && <div role="status" className="space-y-3 p-5"><span className="sr-only">{t.common.loading}</span><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /></div>}
-      <ul className="space-y-2 p-4">
-        {(p?.kinds ?? []).map((k) => {
-          const on = !p!.muted.includes(k);
-          const { icon, tone } = ICON[k];
-          return (
-            <li key={k} className="list-row items-start">
-              <IconTile icon={icon} tone={tone} size="sm" className={on ? '' : 'opacity-50 saturate-0'} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-ink" id={`pref-${k}`}>{tn.kinds[k].label}</p>
-                <p className="text-xs text-muted">{tn.kinds[k].about}</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={on}
-                aria-label={tn.kinds[k].label}
-                onClick={() => toggle(k)}
-                className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-blue-fill' : 'bg-line'}`}
-              >
-                <span className={`absolute start-0.5 top-0.5 size-5 rounded-full bg-white shadow-md transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.4,0.64,1)] ${on ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}

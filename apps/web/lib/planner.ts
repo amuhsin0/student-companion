@@ -1,5 +1,6 @@
 // Calls to the API's /planner routes and the shapes they return.
 import { api } from './auth';
+import { announceUnreadChange } from './notifications';
 
 export interface PlanItem {
   id: string;
@@ -79,13 +80,19 @@ export interface FixedEvent {
 export function plannerApi(universityId: string) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
     api<T>(`/planner${path}`, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  /** For what can take a reminder away: the count beside the bell is read again. */
+  const settles = <T>(path: string, method: string, body?: unknown) =>
+    call<T>(path, method, body).then((r) => {
+      announceUnreadChange();
+      return r;
+    });
   return {
     plan: (from?: string, to?: string) => call<Plan>(from && to ? `?from=${from}&to=${to}` : ''),
     replan: () => call<Plan>('/replan', 'POST'),
     settings: (s: Partial<PlanSettings>) => call<Plan>('/settings', 'PATCH', s),
-    updateItem: (id: string, patch: Partial<Pick<PlanItem, 'done' | 'locked' | 'date' | 'start' | 'minutes' | 'title'>>) => call<Plan>(`/items/${id}`, 'PATCH', patch),
+    updateItem: (id: string, patch: Partial<Pick<PlanItem, 'done' | 'locked' | 'date' | 'start' | 'minutes' | 'title'>>) => settles<Plan>(`/items/${id}`, 'PATCH', patch),
     addItem: (item: { date: string; start: string; minutes: number; title: string; courseId?: string }) => call<Plan>('/items', 'POST', item),
-    removeItem: (id: string) => call<Plan>(`/items/${id}`, 'DELETE'),
+    removeItem: (id: string) => settles<Plan>(`/items/${id}`, 'DELETE'),
     courses: () => call<Course[]>('/courses'),
     addCourse: (c: { title: string; difficulty: number }) => call<Course>('/courses', 'POST', c),
     removeCourse: (id: string) => call(`/courses/${id}`, 'DELETE'),
@@ -93,7 +100,9 @@ export function plannerApi(universityId: string) {
     updateTopic: (id: string, status: Course['topics'][number]['status']) => call(`/topics/${id}`, 'PATCH', { status }),
     assessments: () => call<Assessment[]>('/assessments'),
     addAssessment: (a: Omit<Assessment, 'id' | 'done'>) => call<Assessment>('/assessments', 'POST', a),
-    removeAssessment: (id: string) => call(`/assessments/${id}`, 'DELETE'),
+    /** The student has finished it, or not after all. On an official course too. */
+    setAssessmentDone: (id: string, done: boolean) => settles<Assessment>(`/assessments/${id}`, 'PATCH', { done }),
+    removeAssessment: (id: string) => settles(`/assessments/${id}`, 'DELETE'),
     fixedEvents: () => call<FixedEvent[]>('/fixed-events'),
     addFixedEvent: (f: Omit<FixedEvent, 'id'>) => call<FixedEvent>('/fixed-events', 'POST', f),
     removeFixedEvent: (id: string) => call(`/fixed-events/${id}`, 'DELETE'),

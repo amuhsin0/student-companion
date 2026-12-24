@@ -37,6 +37,9 @@ import { TutorController } from './tutor/tutor.controller.js';
 import { TutorService } from './tutor/tutor.service.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
 import { NotificationsService } from './notifications/notifications.service.js';
+import { BackgroundService } from './notifications/background.service.js';
+import { RemindersService } from './notifications/reminders.service.js';
+import { WakeService } from './notifications/wake.service.js';
 import { ProgressController } from './progress/progress.controller.js';
 import { ProgressService } from './progress/progress.service.js';
 import { PlannerController } from './planner/planner.controller.js';
@@ -104,6 +107,9 @@ export class AppModule implements NestModule {
         { provide: AiProvider, useClass: GeminiProvider },
         PlannerQueue,
         PushService,
+        RemindersService,
+        WakeService,
+        BackgroundService,
         EmailService,
         AlertsService,
         RateLimiter,

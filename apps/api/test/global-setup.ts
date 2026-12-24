@@ -54,6 +54,8 @@ export default async function setup(project: TestProject) {
   await admin.connect();
   await admin.query(`CREATE ROLE companion_owner LOGIN PASSWORD 'owner' CREATEROLE`);
   await admin.query(`CREATE DATABASE companion_test OWNER companion_owner`);
+  // As it is online. Otherwise it takes this machine's zone, and Prisma reads and writes times without theirs.
+  await admin.query(`ALTER DATABASE companion_test SET timezone TO 'UTC'`);
   await admin.end();
 
   const migrate = spawnSync('npx prisma migrate deploy', {

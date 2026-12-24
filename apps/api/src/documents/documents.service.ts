@@ -161,7 +161,8 @@ export class DocumentsService {
       if (parts.length) await tx.documentChunk.createMany({ data: parts.map((p) => ({ ...p, universityId, documentId: d.id, courseId })) });
       await this.audit.record(tx, { action: 'document.upload', targetType: 'document', targetId: d.id, after: { courseId, title: d.title, size: d.size, status: d.status } });
       if (!error && !restored.id) {
-        await notifyStudents(tx, universityId, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newMaterial(course.title, d.title), body: notices(lang).pages(d.pageCount) }));
+        // Once a day for each course, however many files are added.
+        await notifyStudents(tx, universityId, courseId, (lang) => ({ title: notices(lang).newMaterial(course.title), body: d.title }), { once: `material:${courseId}:${new Date().toISOString().slice(0, 10)}` });
       }
       return dto(d);
     }, 30_000);

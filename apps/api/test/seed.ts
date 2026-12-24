@@ -134,6 +134,9 @@ INSERT INTO course_topic (id, university_id, course_id, title, updated_at) VALUE
 INSERT INTO course_assessment (id, university_id, course_id, title, type, date, updated_at) VALUES
   (gen_random_uuid(), '${SEED.uniA}', '${SEED.officialA}', 'Seed final A', 'final', '2099-01-01', now()),
   (gen_random_uuid(), '${SEED.uniB}', '${SEED.officialB}', 'Seed final B', 'final', '2099-01-01', now());
+INSERT INTO course_assessment_done (user_id, assessment_id, university_id)
+  SELECT u.id, a.id, a.university_id FROM course_assessment a
+  JOIN (VALUES ('${SEED.adminA}'::uuid, '${SEED.uniA}'::uuid), ('${SEED.adminB}', '${SEED.uniB}')) AS u(id, uni) ON u.uni = a.university_id;
 INSERT INTO course_session (id, university_id, course_id, weekday, start, "end", updated_at) VALUES
   (gen_random_uuid(), '${SEED.uniA}', '${SEED.officialA}', 6, '09:00', '10:00', now()),
   (gen_random_uuid(), '${SEED.uniB}', '${SEED.officialB}', 6, '09:00', '10:00', now());
@@ -144,11 +147,11 @@ INSERT INTO course_topic_progress (id, university_id, user_id, topic_id, status,
   (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', '${SEED.officialTopicA}', 'studied', now()),
   (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', '${SEED.officialTopicB}', 'studied', now());
 INSERT INTO notification (id, university_id, user_id, kind, title) VALUES
-  (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', 'announcement', 'Seed notification A'),
-  (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', 'announcement', 'Seed notification B');
-INSERT INTO notification_preference (id, university_id, user_id, muted, updated_at) VALUES
-  (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', '{}', now()),
-  (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', '{}', now());
+  (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', 'course', 'Seed notification A'),
+  (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', 'course', 'Seed notification B');
+INSERT INTO notification_preference (id, university_id, user_id, updated_at) VALUES
+  (gen_random_uuid(), '${SEED.uniA}', '${SEED.adminA}', now()),
+  (gen_random_uuid(), '${SEED.uniB}', '${SEED.adminB}', now());
 -- One course document (with its file and a passage) and one tutor conversation per university.
 INSERT INTO document (id, university_id, course_id, title, filename, mime, size, status, page_count, updated_at) VALUES
   ('${SEED.docA}', '${SEED.uniA}', '${SEED.officialA}', 'Seed document A', 'a.txt', 'text/plain', 4, 'ready', 1, now()),

@@ -6,7 +6,7 @@ import { SEED } from './seed.js';
 const PLANNER_TABLES = ['planner_settings', 'study_course', 'study_topic', 'assessment', 'fixed_event', 'planner_item'];
 const LIBRARY_TABLES = ['study_note', 'flashcard', 'quiz', 'quiz_question', 'quiz_attempt', 'mistake'];
 const COURSE_TABLES = ['course', 'course_topic', 'course_assessment', 'course_session', 'enrollment', 'course_topic_progress'];
-const NOTIFICATION_TABLES = ['notification', 'notification_preference', 'study_nudge', 'study_day'];
+const NOTIFICATION_TABLES = ['notification', 'notification_preference', 'study_nudge', 'study_day', 'course_assessment_done'];
 const DOCUMENT_TABLES = ['document', 'document_file', 'document_chunk'];
 const FILE_TABLES = ['study_file', 'study_file_part', 'course_folder', 'document_place'];
 const TUTOR_TABLES = ['tutor_thread', 'tutor_message', 'ai_usage'];
@@ -178,7 +178,7 @@ describe('database isolation between universities', () => {
 
   it('notifications are private, and staff write only to people enrolled on their course', async () => {
     const studentA: As = { user: SEED.studentA, uni: SEED.uniA };
-    const ins = `INSERT INTO notification (id, university_id, user_id, kind, title, course_id) VALUES (gen_random_uuid(), $1, $2, 'announcement', 'x', $3)`;
+    const ins = `INSERT INTO notification (id, university_id, user_id, kind, title, course_id) VALUES (gen_random_uuid(), $1, $2, 'course', 'x', $3)`;
     // Nobody reads another person's notifications, even in their own university.
     expect((await as(studentA, `SELECT count(*)::int AS n FROM notification WHERE user_id = $1`, [SEED.adminA])).rows[0].n).toBe(0);
     expect((await as(studentA, `SELECT count(*)::int AS n FROM notification_preference WHERE user_id = $1`, [SEED.adminA])).rows[0].n).toBe(0);
@@ -197,7 +197,7 @@ describe('database isolation between universities', () => {
       await su.query(`DELETE FROM enrollment WHERE course_id = $1 AND user_id = $2`, [SEED.officialA, SEED.studentA]);
     }
     // Links stay inside the app.
-    await expect(as(studentA, `INSERT INTO notification (id, university_id, user_id, kind, title, link) VALUES (gen_random_uuid(), $1, $2, 'deadline', 'x', 'https://evil.example')`, [SEED.uniA, SEED.studentA])).rejects.toThrow(/notification_link/);
+    await expect(as(studentA, `INSERT INTO notification (id, university_id, user_id, kind, title, link) VALUES (gen_random_uuid(), $1, $2, 'exam', 'x', 'https://evil.example')`, [SEED.uniA, SEED.studentA])).rejects.toThrow(/notification_link/);
   });
 
   it('the planner job lists plans by id only, and only through its function', async () => {

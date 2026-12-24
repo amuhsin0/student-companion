@@ -84,7 +84,9 @@ beforeAll(async () => {
   await call('post', '/library/cards', { front: 'c?', back: '3e8', courseId: c, topicId: topic });
   const quiz = (await call('post', '/library/quizzes', { title: 'Quiz', courseId: c, questions: [{ prompt: 'Light is', choices: ['fast', 'slow'], answerIndex: 0 }] })).body;
   await call('post', `/library/quizzes/${quiz.id}/attempts`, { answers: [1] });
-  await call('put', '/notifications/preferences', { muted: ['deadline'] });
+  await call('put', '/notifications/preferences', { studyLead: 30, exams: false, quiet: { from: '23:00', to: '07:00' } });
+  const test = ((await call('get', `/courses/${c}`)).body.assessments as { id: string }[])[0]!;
+  expect((await call('patch', `/planner/assessments/${test.id}`, { done: true })).body.done).toBe(true);
   expect((await me.addFile({ kind: 'photo', title: 'Board', courseId: c }, PHOTO)).status).toBe(200);
   expect((await me.addFile({ kind: 'audio', title: 'Lecture', noteId: note, durationSec: 5 }, AUDIO)).status).toBe(200);
   saved = await me.backup();
@@ -105,7 +107,7 @@ async function everything(p: Person) {
     school: (await get('/me')).user.school,
     courses: courses.map((c) => [c.title, c.color, c.department]),
     topics: d.topics.map((t: Titled) => t.title),
-    assessments: d.assessments.map((a: Titled & { date: string; weightPercent: number; topicIds: string[] }) => [a.title, a.date, a.weightPercent, a.topicIds.length]),
+    assessments: d.assessments.map((a: Titled & { date: string; weightPercent: number; topicIds: string[]; done: boolean }) => [a.title, a.date, a.weightPercent, a.topicIds.length, a.done]),
     sessions: d.sessions.map((s: { start: string; location: string }) => [s.start, s.location]),
     planner: ((await get('/planner/courses')) as (Titled & { topics: (Titled & { status: string })[] })[]).map((c) => [c.title, c.topics.map((t) => [t.title, t.status])]).sort(),
     settings: (({ dailyMinutes, daysOff }) => ({ dailyMinutes, daysOff }))(await get('/planner/settings')),
@@ -114,7 +116,7 @@ async function everything(p: Person) {
     cards: ((await get('/library/cards')) as { front: string }[]).map((c) => c.front),
     quizzes: Number((await su.query('SELECT count(*) n FROM quiz_attempt a JOIN quiz_question q ON q.quiz_id = a.quiz_id WHERE a.university_id = $1', [p.space])).rows[0].n),
     mistakes: Number((await su.query('SELECT count(*) n FROM mistake WHERE university_id = $1 AND quiz_question_id IS NOT NULL', [p.space])).rows[0].n),
-    muted: (await get('/notifications/preferences')).muted,
+    notifications: await get('/notifications/preferences'),
   };
 }
 
@@ -135,7 +137,8 @@ async function sendFiles(p: Person, send: { files: { id: string; courseId: strin
 describe('backup and restore', () => {
   it('holds everything, and nobody else’s ids or the bytes', () => {
     expect(saved).toMatchObject({ app: 'zanora', version: 1, person: { displayName: 'Backup one', school: 'University of Duhok' } });
-    expect(saved.muted).toEqual(['deadline']);
+    expect(saved.notifications).toEqual({ enabled: true, studyLead: 30, exams: false, assignments: true, quietFrom: '23:00', quietTo: '07:00' });
+    expect(saved.assessmentsDone).toHaveLength(1);
     expect(saved.courses).toHaveLength(1);
     expect(saved.files.map((f) => f.title).sort()).toEqual(['Board', 'Lecture']);
     expect(saved.documents.map((d) => d.title)).toEqual(['Handout']);

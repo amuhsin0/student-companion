@@ -39,7 +39,7 @@ const setZone = (user: string, zone: string) =>
 const notify = (user: string, title: string, extra: { kind?: string; read?: boolean; body?: string; link?: string } = {}) =>
   su.query(
     `INSERT INTO notification (id, university_id, user_id, kind, title, body, link, read_at, push_due) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, false)`,
-    [SEED.uniA, user, extra.kind ?? 'announcement', title, extra.body ?? 'Body', extra.link ?? '/planner', extra.read ? new Date() : null],
+    [SEED.uniA, user, extra.kind ?? 'course', title, extra.body ?? 'Body', extra.link ?? '/planner', extra.read ? new Date() : null],
   );
 const digestAt = async (user: string) => (await su.query('SELECT email_digest_at FROM users WHERE id = $1', [user])).rows[0].email_digest_at as Date | null;
 
@@ -63,14 +63,19 @@ afterAll(async () => {
 });
 
 describe('the daily email', () => {
-  it('sends one summary a day, in the person’s language, with only what they have not read or muted', async () => {
+  it('sends one summary a day, in the person’s language, with only what still matters to them', async () => {
     const a = await signIn('email.one@example.com');
     await su.query(`UPDATE users SET locale = 'ar', display_name = 'Sara Ali' WHERE id = $1`, [a.id]);
     await setZone(a.id, zoneAt(12));
-    await su.query(`INSERT INTO notification_preference (id, university_id, user_id, muted, updated_at) VALUES (gen_random_uuid(), $1, $2, '{deadline}', now())`, [SEED.uniA, a.id]);
+    await su.query(`INSERT INTO notification_preference (id, university_id, user_id, exams, updated_at) VALUES (gen_random_uuid(), $1, $2, false, now())`, [SEED.uniA, a.id]);
     await notify(a.id, 'Lab <b>moved</b>', { body: '<script>alert(1)</script> Room 4' });
     await notify(a.id, 'Already seen', { read: true });
-    await notify(a.id, 'Muted reminder', { kind: 'deadline' });
+    await notify(a.id, 'Muted reminder', { kind: 'exam' });
+    await notify(a.id, 'Study reminder', { kind: 'study' });
+    await notify(a.id, 'Removed one');
+    await notify(a.id, 'Past one', { kind: 'assignment' });
+    await su.query(`UPDATE notification SET dismissed_at = now() WHERE user_id = $1 AND title = 'Removed one'`, [a.id]);
+    await su.query(`UPDATE notification SET expires_at = now() WHERE user_id = $1 AND title = 'Past one'`, [a.id]);
 
     sent.length = 0;
     await email.tick();
@@ -84,7 +89,7 @@ describe('the daily email', () => {
     expect(m!.html).toContain('&lt;script&gt;');
     expect(m!.html).not.toContain('<script>');
     expect(m!.html).not.toContain('Already seen');
-    expect(m!.html).not.toContain('Muted reminder');
+    for (const t of ['Muted reminder', 'Study reminder', 'Removed one', 'Past one']) expect(m!.html).not.toContain(t);
     expect(m!.text).toContain(`${WEB}/planner`);
     expect(m!.headers['List-Unsubscribe']).toMatch(new RegExp(`^<http://api\\.test/email/unsubscribe\\?u=${a.id}&t=[\\w-]{32}>$`));
     expect(m!.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');

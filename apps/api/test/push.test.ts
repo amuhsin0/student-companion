@@ -31,7 +31,7 @@ const userId = async (email: string) => (await su.query('SELECT id FROM users WH
 const notify = (user: string, title: string, extra: { kind?: string; read?: boolean } = {}) =>
   su.query(
     `INSERT INTO notification (id, university_id, user_id, kind, title, body, link, read_at) VALUES (gen_random_uuid(), $1, $2, $3, $4, 'Body', '/planner', $5)`,
-    [SEED.uniA, user, extra.kind ?? 'announcement', title, extra.read ? new Date() : null],
+    [SEED.uniA, user, extra.kind ?? 'course', title, extra.read ? new Date() : null],
   );
 const sub = (endpoint: string) => ({ endpoint, keys: { p256dh: 'BPubKey', auth: 'AuthSecret' } });
 
@@ -72,15 +72,15 @@ describe('push notifications', () => {
     expect((await as(token).post('/push/subscriptions', sub('https://internal.example/hook'))).status).toBe(400);
   });
 
-  it('sends a new notification once to each of the person’s devices, and nothing they read or muted', async () => {
+  it('sends a new notification once to each of the person’s devices, and nothing they read or turned off', async () => {
     const { token } = await signIn('push.two@example.com');
     const me = await userId('push.two@example.com');
     expect((await as(token).post('/push/subscriptions', sub(`${FCM}two-phone`))).status).toBe(204);
     expect((await as(token).post('/push/subscriptions', sub(`${FCM}two-laptop`))).status).toBe(204);
-    await su.query(`INSERT INTO notification_preference (id, university_id, user_id, muted, updated_at) VALUES (gen_random_uuid(), $1, $2, '{deadline}', now())`, [SEED.uniA, me]);
+    await su.query(`INSERT INTO notification_preference (id, university_id, user_id, exams, quiet_from, quiet_to, updated_at) VALUES (gen_random_uuid(), $1, $2, false, NULL, NULL, now())`, [SEED.uniA, me]);
     await notify(me, 'Lab moved');
     await notify(me, 'Already seen', { read: true });
-    await notify(me, 'Muted reminder', { kind: 'deadline' });
+    await notify(me, 'Turned off', { kind: 'exam' });
 
     sent.length = 0;
     await push.tick();
@@ -98,6 +98,8 @@ describe('push notifications', () => {
     const { token } = await signIn('push.three@example.com');
     const me = await userId('push.three@example.com');
     await as(token).post('/push/subscriptions', sub(`${FCM}three-gone`));
+    // Whatever the time is now, it is not in their quiet hours.
+    await su.query(`INSERT INTO notification_preference (id, university_id, user_id, quiet_from, quiet_to, updated_at) VALUES (gen_random_uuid(), $1, $2, NULL, NULL, now())`, [SEED.uniA, me]);
     reply = (e) => (e === `${FCM}three-gone` ? 410 : 201);
     await notify(me, 'Hello');
     await push.tick();

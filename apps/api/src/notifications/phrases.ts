@@ -1,5 +1,5 @@
-// Notification text in each language the app speaks. English reads exactly as it always has; course and exam titles
-// are put in as their staff typed them.
+// Notification text in each language the app speaks: friendly, short, and still right when it is read a day later, so
+// dates are written out. Course and exam titles are put in as they were typed.
 import { count, dayAndMonth, phrasesFor, type Lang } from '@sc/planner';
 
 /** A date, and the time if there is one: "Tue 8 Dec at 09:00", "الثلاثاء 8 كانون الأول الساعة 09:00". */
@@ -10,70 +10,100 @@ export function dayText(lang: Lang, d: Date, time?: string | null): string {
 }
 
 interface Notices {
-  /** A reminder for an exam or deadline this many days away (0 = today). */
-  reminder: (title: string, days: number) => string;
-  atRisk: (title: string) => string;
+  study: string;
+  studyBody: (session: string, time: string) => string;
+  /** The last study reminder before they stop. */
+  studyLastBody: string;
+  examSoon: (exam: string) => string;
+  examSoonBody: (when: string) => string;
+  examTomorrow: (exam: string) => string;
+  examTomorrowBody: (time: string | null) => string;
+  workSoon: (work: string) => string;
+  workSoonBody: (when: string) => string;
+  workTomorrow: (work: string) => string;
+  workTomorrowBody: (time: string | null) => string;
+  /** Several things in one push. */
+  several: (n: number) => string;
   newAssessment: (type: string, course: string, title: string) => string;
   moved: (course: string, title: string) => string;
   movedBody: (now: string, was: string) => string;
-  enrolled: (course: string) => string;
-  enrolledLecturer: string;
-  enrolledStudent: string;
-  newMaterial: (course: string, title: string) => string;
-  pages: (n: number) => string;
+  newMaterial: (course: string) => string;
 }
 
 const typeName = (lang: Lang, type: string) => phrasesFor(lang).types[type as keyof ReturnType<typeof phrasesFor>['types']] ?? type;
 
 const NOTICES: Record<Lang, Notices> = {
   en: {
-    reminder: (t, n) => `${t} is ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}`,
-    atRisk: (t) => `${t} is at risk`,
-    newAssessment: (type, c, t) => `New ${type} in ${c}: ${t}`,
+    study: 'Ready to study?',
+    studyBody: (s, at) => `Your planned session is waiting: ${s} at ${at}.`,
+    studyLastBody: 'You haven’t studied here lately, so this is the last reminder for now. They start again when you do.',
+    examSoon: (x) => `Your ${x} is approaching`,
+    examSoonBody: (when) => `${when}. Time to review!`,
+    examTomorrow: (x) => `Your ${x} is tomorrow`,
+    examTomorrowBody: (t) => `${t ? `It starts at ${t}. ` : ''}Review lightly today, then get a good night’s sleep.`,
+    workSoon: (x) => `${x} is due soon`,
+    workSoonBody: (when) => `${when}. A good time to finish it.`,
+    workTomorrow: (x) => `${x} is due tomorrow`,
+    workTomorrowBody: (t) => `${t ? `Hand it in by ${t}. ` : ''}Don’t forget to finish it.`,
+    several: (n) => `${n} things to remember`,
+    newAssessment: (type, c, t) => `New ${typeName('en', type).toLowerCase()} in ${c}: ${t}`,
     moved: (c, t) => `${c} ${t} has moved`,
     movedBody: (now, was) => `Now ${now} (was ${was})`,
-    enrolled: (c) => `You are enrolled on ${c}`,
-    enrolledLecturer: 'You can now edit its topics, exams and timetable.',
-    enrolledStudent: 'Its classes and exams are now in your planner.',
-    newMaterial: (c, t) => `New material in ${c}: ${t}`,
-    pages: (n) => `${n} page${n === 1 ? '' : 's'}`,
+    newMaterial: (c) => `New lecture material is available in ${c}`,
   },
   ar: {
-    reminder: (t, n) =>
-      `${t}: ${n === 0 ? 'اليوم' : n === 1 ? 'غدا' : count('ar', n, { one: 'بعد يوم', two: 'بعد يومين', few: 'بعد {n} أيام', many: 'بعد {n} يوما', other: 'بعد {n} يوم' })}`,
-    atRisk: (t) => `${t} في خطر`,
+    study: 'جاهز للدراسة؟',
+    studyBody: (s, at) => `جلستك المخططة بانتظارك: ${s} الساعة ${at}.`,
+    studyLastBody: 'لم تدرس هنا مؤخرا، لذلك هذا آخر تذكير الآن. ستعود التذكيرات عندما تدرس.',
+    examSoon: (x) => `اقترب موعد ${x}`,
+    examSoonBody: (when) => `${when}. حان وقت المراجعة!`,
+    examTomorrow: (x) => `${x} غدا`,
+    examTomorrowBody: (t) => `${t ? `يبدأ الساعة ${t}. ` : ''}راجع مراجعة خفيفة اليوم، ثم نم جيدا.`,
+    workSoon: (x) => `اقترب موعد تسليم ${x}`,
+    workSoonBody: (when) => `${when}. وقت مناسب لإنهائه.`,
+    workTomorrow: (x) => `موعد تسليم ${x} غدا`,
+    workTomorrowBody: (t) => `${t ? `سلمه قبل الساعة ${t}. ` : ''}لا تنس إنهاءه.`,
+    several: (n) => count('ar', n, { one: 'أمر واحد لتتذكره', two: 'أمران لتتذكرهما', few: '{n} أمور لتتذكرها', many: '{n} أمرا لتتذكره', other: '{n} أمر لتتذكره' }),
     newAssessment: (type, c, t) => `${typeName('ar', type)} جديد في ${c}: ${t}`,
     moved: (c, t) => `تغير موعد ${c} ${t}`,
     movedBody: (now, was) => `الموعد الجديد ${now} (كان ${was})`,
-    enrolled: (c) => `تم تسجيلك في ${c}`,
-    enrolledLecturer: 'يمكنك الآن تعديل مواضيعه وامتحاناته وجدوله.',
-    enrolledStudent: 'صفوفه وامتحاناته الآن في مخططك.',
-    newMaterial: (c, t) => `مادة جديدة في ${c}: ${t}`,
-    pages: (n) => count('ar', n, { one: 'صفحة واحدة', two: 'صفحتان', few: '{n} صفحات', many: '{n} صفحة', other: '{n} صفحة' }),
+    newMaterial: (c) => `مادة دراسية جديدة متاحة في ${c}`,
   },
   ckb: {
-    reminder: (t, n) => `${t}: ${n === 0 ? 'ئەمڕۆ' : n === 1 ? 'سبەینێ' : `دوای ${n} ڕۆژ`}`,
-    atRisk: (t) => `${t} لە مەترسیدایە`,
+    study: 'ئامادەیت بۆ خوێندن؟',
+    studyBody: (s, at) => `کاتی خوێندنەکەت چاوەڕێتە: ${s} کاتژمێر ${at}.`,
+    studyLastBody: 'لەم دواییەدا لێرە نەتخوێندووە، بۆیە ئەمە دوایین بیرخستنەوەیە بۆ ئێستا. کە بخوێنیت دەگەڕێنەوە.',
+    examSoon: (x) => `${x} نزیک بووەتەوە`,
+    examSoonBody: (when) => `${when}. کاتی پێداچوونەوەیە!`,
+    examTomorrow: (x) => `${x} سبەینێیە`,
+    examTomorrowBody: (t) => `${t ? `کاتژمێر ${t} دەست پێدەکات. ` : ''}ئەمڕۆ پێداچوونەوەیەکی سووک بکە، پاشان باش بخەوە.`,
+    workSoon: (x) => `کاتی ناردنی ${x} نزیک بووەتەوە`,
+    workSoonBody: (when) => `${when}. کاتێکی باشە بۆ تەواوکردنی.`,
+    workTomorrow: (x) => `دوا کاتی ${x} سبەینێیە`,
+    workTomorrowBody: (t) => `${t ? `پێش کاتژمێر ${t} بینێرە. ` : ''}تەواوکردنی لەبیر مەکە.`,
+    several: (n) => `${n} شت بۆ بیرهێنانەوە`,
     newAssessment: (type, c, t) => `زیادکرا بۆ ${c}: ${t} (${typeName('ckb', type)})`,
     moved: (c, t) => `کاتی ${c} ${t} گۆڕدرا`,
     movedBody: (now, was) => `ئێستا ${now} (پێشتر ${was})`,
-    enrolled: (c) => `لە ${c} تۆمار کرایت`,
-    enrolledLecturer: 'ئێستا دەتوانیت بابەت و ئیمتیحان و خشتەکەی دەستکاری بکەیت.',
-    enrolledStudent: 'وانە و ئیمتیحانەکانی ئێستا لە پلاندانەرەکەتدان.',
-    newMaterial: (c, t) => `کەرەستەی نوێ لە ${c}: ${t}`,
-    pages: (n) => `${n} لاپەڕە`,
+    newMaterial: (c) => `کەرەستەی نوێی وانە لە ${c} بەردەستە`,
   },
   kmr: {
-    reminder: (t, n) => `${t}: ${n === 0 ? 'ئەڤرۆ' : n === 1 ? 'سوبەهی' : `پشتی ${n} ڕۆژان`}`,
-    atRisk: (t) => `${t} د مەترسیێ دا یە`,
+    study: 'تو بەرهەڤی بۆ خواندنێ؟',
+    studyBody: (s, at) => `دەمێ خواندنا تە ل هیڤیا تە یە: ${s} دەمژمێر ${at}.`,
+    studyLastBody: 'ڤێ دوماهیێ تە ل ڤێرە نەخواندیە، لەوما ئەڤە دوماهی بیرئینانە بۆ نوکە. دەما تو بخوینی دێ زڤڕن.',
+    examSoon: (x) => `${x} نێزیک بوویە`,
+    examSoonBody: (when) => `${when}. دەمێ پێداچوونێ یە!`,
+    examTomorrow: (x) => `${x} سوبەهی یە`,
+    examTomorrowBody: (t) => `${t ? `دەمژمێر ${t} دەست پێدکەت. ` : ''}ئەڤرۆ پێداچوونەکا سڤک بکە، پاشی باش بنڤە.`,
+    workSoon: (x) => `دەمێ هنارتنا ${x} نێزیک بوویە`,
+    workSoonBody: (when) => `${when}. دەمەکێ باشە بۆ تەمامکرنێ.`,
+    workTomorrow: (x) => `دوماهی دەمێ ${x} سوبەهی یە`,
+    workTomorrowBody: (t) => `${t ? `بەری دەمژمێر ${t} بهنێرە. ` : ''}تەمامکرنا وێ ژ بیر نەکە.`,
+    several: (n) => `${n} تشت بۆ بیرئینانێ`,
     newAssessment: (type, c, t) => `هاتە زێدەکرن بۆ ${c}: ${t} (${typeName('kmr', type)})`,
     moved: (c, t) => `دەمێ ${c} ${t} هاتە گوهۆڕین`,
     movedBody: (now, was) => `نوکە ${now} (بەری ${was})`,
-    enrolled: (c) => `تو د ${c} دا هاتییە تۆمارکرن`,
-    enrolledLecturer: 'نوکە دشێی بابەت و ئەزموون و خشتێ وێ دەستکاری بکەی.',
-    enrolledStudent: 'وانە و ئەزموونێن وێ نوکە د پلاندانەرێ تە دا نە.',
-    newMaterial: (c, t) => `کەرەستێن نوی د ${c} دا: ${t}`,
-    pages: (n) => `${n} لاپەڕ`,
+    newMaterial: (c) => `کەرەستێن نوی یێن وانێ د ${c} دا بەردەستن`,
   },
 };
 

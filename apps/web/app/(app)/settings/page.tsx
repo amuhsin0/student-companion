@@ -1,6 +1,6 @@
 'use client';
 
-import { BellOff, Check, GraduationCap, Languages, LogOut, MonitorSmartphone, Settings, Sparkles, SunMoon, User, type LucideIcon } from 'lucide-react';
+import { Check, GraduationCap, Languages, LogOut, MonitorSmartphone, Settings, Sparkles, SunMoon, User, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
@@ -8,15 +8,14 @@ import { LanguageCards } from '@/components/language-switcher';
 import { AccentPicker, TextSizePicker, ThemeToggle } from '@/components/theme-toggle';
 import { EmptyState, IconTile, LoadingBlock, PageHeader, PanelHead, Skeleton, type Tone } from '@/components/ui';
 import { api } from '@/lib/auth';
+import { NotificationSettings } from '@/components/notification-settings';
 import { TUTOR_ON } from '@/lib/features';
 import { rich } from '@/lib/i18n/rich';
 import { getMe } from '@/lib/me';
-import { notificationsApi, type NotificationKind, type NotificationPrefs } from '@/lib/notifications';
 import { AiBudgetCard } from './ai-budget';
 import { BackupCard } from './backup';
 import { DeleteAccount, ResetTwoStep } from './danger';
 import { EmailCard } from './email';
-import { PushCard } from './push';
 import { Studies } from './studies';
 import { TwoStep } from './two-step';
 
@@ -59,8 +58,7 @@ export default function SettingsPage() {
           <SignIn me={me} />
           <TwoStep isAdmin={me.memberships.some((m) => m.university.kind === 'university' && m.role.endsWith('ADMIN'))} />
           {me.memberships.some((m) => m.university.kind === 'university') && <Spaces me={me} />}
-          {me.memberships[0] && <Notifications uni={me.memberships[0].university.id} isAdmin={me.memberships[0].university.kind === 'university' && me.memberships[0].role === 'UNIVERSITY_ADMIN'} />}
-          <PushCard />
+          {me.memberships[0] && <NotificationSettings uni={me.memberships[0].university.id} />}
           {me.emailAvailable && <EmailCard email={me.user.email} on={me.user.emailDigest} />}
           {TUTOR_ON && me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
           {me.memberships[0] && <BackupCard uni={me.memberships[0].university.id} email={me.user.email} onRestored={() => { setRestored((n) => n + 1); void load(true); }} />}
@@ -245,62 +243,6 @@ function Spaces({ me }: { me: Me }) {
         ))}
         {!me.memberships.length && <li className="text-sm text-muted">{ts.noSpaces}</li>}
       </ul>
-    </Card>
-  );
-}
-
-/** The times a study reminder can be set to: on the half hour, 08:00 to 21:00. */
-const STUDY_TIMES = Array.from({ length: 27 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
-
-function Notifications({ uni, isAdmin }: { uni: string; isAdmin: boolean }) {
-  const { t } = useI18n();
-  const tn = t.notifications;
-  const client = useMemo(() => notificationsApi(uni), [uni]);
-  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
-  useEffect(() => { client.prefs().then(setPrefs).catch(() => {}); }, [client]);
-  const toggle = async (k: NotificationKind) => {
-    if (!prefs) return;
-    const muted = prefs.muted.includes(k) ? prefs.muted.filter((x) => x !== k) : [...prefs.muted, k];
-    setPrefs({ ...prefs, muted });
-    setPrefs(await client.setPrefs(muted).catch(() => prefs));
-  };
-  const setTime = async (studyTime: string | null) => {
-    if (!prefs) return;
-    setPrefs({ ...prefs, studyTime });
-    setPrefs(await client.setPrefs(prefs.muted, studyTime).catch(() => prefs));
-  };
-  return (
-    <Card icon={BellOff} tone="rose" title={t.nav.items.notifications.label} hint={t.settings.notificationsHint}>
-      {!prefs ? (
-        <div role="status" className="space-y-2"><span className="sr-only">{t.common.loading}</span><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>
-      ) : (
-        <ul className="divide-y divide-line">
-          {prefs.kinds.filter((k) => k !== 'ai_budget' || (TUTOR_ON && isAdmin)).map((k) => {
-            const on = !prefs.muted.includes(k);
-            return (
-              <li key={k} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-ink">{tn.kinds[k].label}</p>
-                  <p className="text-xs text-muted">{tn.kinds[k].about}</p>
-                  {k === 'study' && on && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <label className="text-xs font-medium text-ink" htmlFor="study-time">{t.study.reminderTime}</label>
-                      <select id="study-time" value={prefs.studyTime ?? ''} onChange={(e) => void setTime(e.target.value || null)} className="input w-auto py-1 text-xs">
-                        <option value="">{t.study.reminderAuto}</option>
-                        {STUDY_TIMES.map((h) => <option key={h} value={h}>{h}</option>)}
-                      </select>
-                      <p className="basis-full text-2xs text-muted">{t.study.reminderAutoHint}</p>
-                    </div>
-                  )}
-                </div>
-                <button role="switch" aria-checked={on} aria-label={tn.kinds[k].label} onClick={() => toggle(k)} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-blue-fill' : 'bg-line'}`}>
-                  <span className={`absolute start-0.5 top-0.5 size-5 rounded-full bg-white shadow-md transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.4,0.64,1)] ${on ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </Card>
   );
 }

@@ -4,18 +4,21 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { waitUntil } from '@vercel/functions';
 import { loadConfig } from './config.js';
 import { createApp } from './create-app.js';
-import { PushService } from './push/push.service.js';
+import { BackgroundService } from './notifications/background.service.js';
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 
-let ready: Promise<{ handle: Handler; push: PushService }> | null = null;
-let lastPush = 0;
+let ready: Promise<{ handle: Handler; background: BackgroundService }> | null = null;
+/** Times between runs of the background work, which one instance does no more often than this. */
+const EVERY_MS = 3_000;
+let last = 0;
+let waiting = false;
 
 function start() {
   ready ??= (async () => {
     const app = await createApp(loadConfig());
     await app.init();
-    return { handle: app.getHttpAdapter().getInstance() as Handler, push: app.get(PushService) };
+    return { handle: app.getHttpAdapter().getInstance() as Handler, background: app.get(BackgroundService) };
   })().catch((e) => {
     ready = null;
     throw e;
@@ -34,12 +37,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.end(JSON.stringify({ statusCode: 500, message: 'The API could not start. See the function logs.' }));
     return;
   }
-  // Without a server that runs all the time, new notifications are pushed right after the request that wrote them
-  // (at most every few seconds per instance), and by the scheduled /cron/tick.
+  // Without a server that runs all the time, reminders are worked out again and notifications pushed right after the request
+  // that changed something, and when the API wakes itself for the next one (wake() below). A request soon after another
+  // waits its turn, so the last change is never left out.
   res.once('finish', () => {
-    if (Date.now() - lastPush < 3_000) return;
-    lastPush = Date.now();
-    waitUntil(app.push.tick().catch(() => 0));
+    if (waiting) return;
+    waiting = true;
+    const wait = Math.max(0, last + EVERY_MS - Date.now());
+    waitUntil(
+      new Promise((go) => setTimeout(go, wait)).then(() => {
+        waiting = false;
+        last = Date.now();
+        return app.background.tick();
+      }),
+    );
   });
   app.handle(req, res);
+}
+
+/** The API's call to itself, booked for this time (see WakeService). It throws when something failed, so that the queue calls again. */
+export async function wake(at?: string) {
+  const { background } = await start();
+  // Not before the time it was booked for, should this machine's clock be a little behind: the next call would not be booked then.
+  const ran = await background.tick(new Date(Math.max(Date.now(), Date.parse(at ?? '') || 0)));
+  if (ran.failed) throw new Error('Some of the background work failed');
 }

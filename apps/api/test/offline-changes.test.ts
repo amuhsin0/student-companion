@@ -179,6 +179,20 @@ describe('changes made without the internet', () => {
     expect((await everything()).details).toEqual(after.details);
   });
 
+  it('ticks off an exam without the internet, in the planner and on the course', async () => {
+    const exam = await server(`/courses/${anatomy}/assessments`, { method: 'POST', body: { title: 'Final', type: 'final', date: soon(5) } });
+    await everything();
+    phone.connect(false);
+    await api.planner.setAssessmentDone(exam.id, true);
+    const before = await everything();
+    expect(before.due.find((a: any) => a.id === exam.id).done).toBe(true);
+    expect(before.details[0].assessments).toMatchObject([{ id: exam.id, done: true }]);
+    phone.connect(true);
+    await upload();
+    expect(shape(await everything())).toEqual(shape(before));
+    expect((await server(`/courses/${anatomy}`)).assessments[0].done).toBe(true);
+  });
+
   it('adds nothing twice when an answer is lost on the way', async () => {
     phone.connect(false);
     await study();

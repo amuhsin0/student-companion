@@ -343,6 +343,23 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
   );
 }
 
+/** An on/off switch. Its name comes from the text beside it. */
+export function Switch({ on, labelledBy, disabled, onToggle }: { on: boolean; labelledBy: string; disabled?: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-labelledby={labelledBy}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 before:absolute before:-inset-2 disabled:opacity-60 ${on ? 'bg-blue-fill' : 'bg-line'}`}
+    >
+      <span className={`absolute start-0.5 top-0.5 size-5 rounded-full bg-white shadow-md transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none ${on ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
+    </button>
+  );
+}
+
 /** A round tick box that draws its tick and gives a little burst when something is done. */
 export function DoneBox({ done, label, disabled, onToggle, size = 'md' }: {
   done: boolean; label: string; disabled?: boolean; onToggle: (el: HTMLButtonElement) => void; size?: 'sm' | 'md';

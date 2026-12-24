@@ -220,7 +220,7 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
     atRisk: result.atRisk,
     lang,
   };
-  await tx.plannerSettings.update({ where: { id: s.id }, data: { plannedAt: now, lastReport: report as object, officialSeen: seen } });
+  await tx.plannerSettings.update({ where: { id: s.id }, data: { plannedAt: now, lastReport: report as object, officialSeen: seen, nextReminderAt: null } }); // Reminders follow the new plan.
   return report;
 }
 

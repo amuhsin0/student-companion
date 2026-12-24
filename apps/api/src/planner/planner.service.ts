@@ -17,9 +17,8 @@ import type {
 import { DbService } from '../common/db.service.js';
 import { langOf } from '../common/lang.js';
 import { ctx } from '../common/request-context.js';
-import { courseLabel, enrolledCourses, ownsCourse, sessionLabel, setTopicStatus } from './official.js';
-import { nudge } from '../notifications/nudge.js';
-import { remind } from '../notifications/notify.js';
+import { courseLabel, enrolledCourses, ownsCourse, sessionLabel, setOfficialDone, setTopicStatus } from './official.js';
+import { refreshReminders } from '../notifications/reminders.js';
 import { fromYmd, itemDto, localNow, needsReplan, replan, settingsFor, studiedOn, toYmd, type PlanReport, type Who } from './planner.store.js';
 
 const who = (): Who => ({ userId: ctx().userId!, universityId: ctx().universityId! });
@@ -192,7 +191,7 @@ export class PlannerService {
       ...(await tx.assessment.findMany({ orderBy: [{ date: 'asc' }, { time: 'asc' }] })).map(assessmentDto),
       ...(await enrolledCourses(tx, who())).flatMap((c) =>
         c.assessments.map((a) => ({
-          id: a.id, courseId: c.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: false, weightPercent: a.weightPercent, official: true,
+          id: a.id, courseId: c.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: a.done, weightPercent: a.weightPercent, official: true,
         })),
       ),
     ]);
@@ -212,7 +211,14 @@ export class PlannerService {
   updateAssessment(id: string, body: AssessmentPatch) {
     return this.mutate(async (tx) => {
       const a = await tx.assessment.findFirst({ where: { id } });
-      if (!a) throw notFound('Assessment');
+      if (!a) {
+        // An official one: the student can only say that they have finished it.
+        const { done, ...others } = body;
+        if (done === undefined || Object.values(others).some((v) => v !== undefined)) throw notFound('Assessment');
+        const official = await setOfficialDone(tx, who(), id, done);
+        if (!official) throw notFound('Assessment');
+        return official;
+      }
       if (body.topicIds) await this.topicsOf(tx, a.courseId, body.topicIds);
       const updated = await tx.assessment.update({
         where: { id },
@@ -276,42 +282,26 @@ export class PlannerService {
 
   /**
    * Replans every student whose day has turned over, or whose enrolled courses changed, since
-   * their plan was last built, each under their own identity. One student's failure is logged
-   * and does not stop the rest.
+   * their plan was last built, and writes the reminders that have come due, each under their own
+   * identity. One student's failure is logged and does not stop the rest.
    */
-  async sweep(now = this.clock()): Promise<{ checked: number; replanned: number; failed: number; nudged: number }> {
-    const rows = await this.db.client.$queryRaw<{ university_id: string; user_id: string; timezone: string; planned_at: Date | null }[]>`
-      SELECT university_id, user_id, timezone, planned_at FROM app_planner_due()`;
+  async sweep(now = this.clock()): Promise<{ checked: number; replanned: number; failed: number; reminded: number }> {
+    const rows = await this.db.client.$queryRaw<{ university_id: string; user_id: string }[]>`SELECT university_id, user_id FROM app_planner_due()`;
     let replanned = 0;
     let failed = 0;
-    let nudged = 0;
-    // Study reminders go to each person from one place only: the one they planned in most recently.
-    const nudgeIn = new Map<string, string>();
-    for (const r of [...rows].sort((a, b) => (a.planned_at?.getTime() ?? 0) - (b.planned_at?.getTime() ?? 0))) nudgeIn.set(r.user_id, r.university_id);
+    let reminded = 0;
     for (const r of rows) {
       const w = { userId: r.user_id, universityId: r.university_id };
       try {
-        const done = await withContext(this.db.client, w, async (tx) => {
-          const due = await needsReplan(tx, w, await settingsFor(tx, w), now);
-          if (due) await replan(tx, w, now);
-          // Reminders come due as days pass, so they are written here as well as when read.
-          const s = await settingsFor(tx, w);
-          await remind(tx, w, localNow(s.timezone, now).today, s.lastReport as PlanReport | null);
-          return due;
-        });
-        if (done) replanned++;
+        const done = await withContext(this.db.client, w, (tx) => refreshReminders(tx, w, now));
+        if (done.replanned) replanned++;
+        reminded += done.written;
       } catch (e) {
         failed++;
         this.log.error(`Replan failed for one student: ${(e as Error).message}`);
       }
-      if (nudgeIn.get(r.user_id) !== r.university_id) continue;
-      try {
-        nudged += await withContext(this.db.client, w, (tx) => nudge(tx, w, r.timezone, now));
-      } catch (e) {
-        this.log.error(`Study reminder failed for one student: ${(e as Error).message}`);
-      }
     }
-    return { checked: rows.length, replanned, failed, nudged };
+    return { checked: rows.length, replanned, failed, reminded };
   }
 
   // ---- Helpers ----------------------------------------------------------------------------

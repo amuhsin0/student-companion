@@ -1,14 +1,16 @@
 'use client';
 
 import {
-  AlertTriangle, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, GraduationCap, GripVertical, ListChecks,
-  Lock, MoveRight, Plus, RefreshCw, Target, Trash2,
+  AlarmClock, AlertTriangle, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, GraduationCap, GripVertical, ListChecks,
+  Lock, MoveRight, Play, Plus, RefreshCw, Target, Timer, Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MinutesPicker } from '@/components/focus-timer';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, StatRow, StatTile, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { useSynced } from '@/lib/changes';
+import { lastMinutes, onFocusSaved, openAlarms, openFocus, startNow } from '@/lib/focus';
 import { kindTone } from '@/lib/kind-style';
 import { currentUniversity } from '@/lib/me';
 import {
@@ -30,10 +32,11 @@ export default function PlannerPage() {
 
   if (uni === undefined) return <><PageHeader icon={CalendarDays} tone="blue" title={t.nav.items.planner.label} subtitle={p.subtitle} /><LoadingBlock label={p.loading} rows={5} /></>;
   if (uni === null) return <><PageHeader icon={CalendarDays} tone="blue" title={t.nav.items.planner.label} subtitle={p.subtitle} /><EmptyState title={p.noPlanTitle} body={p.noPlanBody} /></>;
-  return <Planner client={plannerApi(uni)} />;
+  return <Planner uni={uni} />;
 }
 
-function Planner({ client }: { client: PlannerApi }) {
+function Planner({ uni }: { uni: string }) {
+  const client = useMemo<PlannerApi>(() => plannerApi(uni), [uni]);
   const { t, fill, day, time, dur, err } = useI18n();
   const p = t.planner;
   const [view, setView] = useState<View>('day');
@@ -75,6 +78,8 @@ function Planner({ client }: { client: PlannerApi }) {
 
   // Changes made offline have reached the server (which may have planned around them).
   useSynced(() => void refresh());
+  // A focus timer that has just been saved is a session done.
+  useEffect(() => onFocusSaved(() => void refresh()), [refresh]);
 
   // Use the browser's time zone until the student picks one.
   useEffect(() => {
@@ -140,9 +145,11 @@ function Planner({ client }: { client: PlannerApi }) {
           <button onClick={() => setAnchor(plan.today)} className={`rounded-lg px-2.5 py-1 font-semibold transition-colors hover:bg-bg-subtle ${anchor === plan.today ? 'text-blue' : 'text-ink'}`}>{t.calendar.today}</button>
           <button aria-label={p.next} onClick={() => setAnchor(addDays(anchor, step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronRight size={16} className="rtl:-scale-x-100" /></button>
         </div>
-        <button onClick={() => act(() => client.replan())} disabled={busy} className="btn-primary">
+        <button onClick={() => act(() => client.replan())} disabled={busy} className="btn-ghost py-2">
           <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} aria-hidden /> {p.replan}
         </button>
+        <button onClick={openAlarms} className="btn-ghost py-2"><AlarmClock size={15} aria-hidden /> {t.alarm.title}</button>
+        <button onClick={() => openFocus()} className="btn-primary"><Timer size={16} aria-hidden /> {t.focus.title}</button>
       </PageHeader>
 
       <StatRow>
@@ -190,6 +197,7 @@ function Planner({ client }: { client: PlannerApi }) {
           {view === 'day' ? (
             <Day
               key={anchor}
+              uni={uni}
               date={anchor}
               plan={plan}
               fixed={fixed}
@@ -234,6 +242,7 @@ function fixedOn(fixed: FixedEvent[], d: string) {
 }
 
 function Day(props: {
+  uni: string;
   date: string;
   plan: Plan;
   fixed: FixedEvent[];
@@ -262,7 +271,8 @@ function Day(props: {
   const isToday = date === plan.today;
 
   return (
-    <div className="card overflow-hidden">
+    // Narrow beside the plan settings even on a wide screen, so what is in it is laid out by the card's own width.
+    <div className="card @container overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-5 pb-2 pt-5">
         <span className={`grid min-w-14 shrink-0 place-items-center rounded-2xl px-1.5 py-2 text-center ${isToday ? 'tone-navy tone-shadow text-white' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
           <span className="whitespace-nowrap px-0.5 text-3xs font-semibold uppercase opacity-80">{day(date, { weekday: 'short' })}</span>
@@ -275,7 +285,7 @@ function Day(props: {
           <p className="text-xs text-muted">{parts([fill(p.planned, { time: dur(total) }), total ? fill(p.percentDone, { n: pct }) : ''])}</p>
         </div>
         {total > 0 && (
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-bg-subtle ring-1 ring-inset ring-line sm:w-32" role="img" aria-label={fill(p.dayDoneAria, { n: pct })}>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-bg-subtle ring-1 ring-inset ring-line @2xl:w-32" role="img" aria-label={fill(p.dayDoneAria, { n: pct })}>
             <div className="h-full rounded-full bg-gradient-to-r from-[#16a34a] to-[#4ade80] transition-[width] duration-700" style={{ width: `${(done / total) * 100}%` }} />
           </div>
         )}
@@ -299,21 +309,30 @@ function Day(props: {
                 <span className="chip ms-auto bg-surface text-muted ring-1 ring-line">{t.dashboard.class}</span>
               </li>
             ) : (
-              <Session key={r.it!.id} index={i} it={r.it!} past={date < plan.today || (isToday && toMin(r.it!.start) + r.it!.minutes <= plan.nowMinutes)} now={isToday && toMin(r.it!.start) <= plan.nowMinutes && plan.nowMinutes < toMin(r.it!.start) + r.it!.minutes} {...props} />
+              <Session key={r.it!.id} index={i} it={r.it!} startable={isToday} past={date < plan.today || (isToday && toMin(r.it!.start) + r.it!.minutes <= plan.nowMinutes)} now={isToday && toMin(r.it!.start) <= plan.nowMinutes && plan.nowMinutes < toMin(r.it!.start) + r.it!.minutes} {...props} />
             ),
           )}
         </ul>
       )}
-      <AddOwn date={date} busy={props.busy} onAdd={props.onAdd} defaultStart={plan.settings.startTime} />
+      <AddOwn
+        date={date}
+        busy={props.busy}
+        onAdd={props.onAdd}
+        // Today, the next five minutes on the clock; another day, when its studying starts.
+        defaultStart={isToday ? fromMin(Math.min(Math.ceil((plan.nowMinutes + 1) / 5) * 5, 23 * 60 + 55)) : plan.settings.startTime}
+        onStartNow={isToday ? (title, minutes) => startNow({ uni: props.uni, title }, minutes) : undefined}
+      />
     </div>
   );
 }
 
-function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, onMove, onRemove }: {
+function Session({ it, index, past, now, startable, courseName, busy, onToggle, onUnlock, onMove, onRemove }: {
   it: PlanItem;
   index: number;
   past: boolean;
   now?: boolean;
+  /** On today's sessions: the focus timer can be started from it. */
+  startable: boolean;
   courseName: (id?: string) => string | undefined;
   busy: boolean;
   onToggle: (it: PlanItem) => void;
@@ -328,10 +347,15 @@ function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, o
   const [moving, setMoving] = useState(false);
   const [toDate, setToDate] = useState(it.date);
   const [toStart, setToStart] = useState(it.start);
+  const start = startable && !it.done && (
+    <button aria-label={fill(t.focus.startAria, { title: it.title })} onClick={() => openFocus({ target: { itemId: it.id, title: it.title, courseId: it.courseId }, minutes: it.minutes })} className="btn-primary px-2.5 py-1.5 text-xs">
+      <Play size={13} fill="currentColor" aria-hidden /> {t.focus.start}
+    </button>
+  );
   return (
     <li className={`list-row msg-in block ${now && !it.done ? 'list-row-now' : ''} ${it.done ? 'opacity-60' : ''}`} style={{ animationDelay: `${80 + index * 40}ms` }}>
-      <div className="flex items-start gap-3 sm:gap-4">
-        <span className="hidden w-24 shrink-0 pt-1 font-mono text-xs font-bold text-muted sm:block">{it.start}–{end}</span>
+      <div className="flex items-start gap-3 @2xl:gap-4">
+        <span className="hidden w-24 shrink-0 pt-1 font-mono text-xs font-bold text-muted @2xl:block">{it.start}–{end}</span>
         <span aria-hidden className={`w-1 self-stretch rounded-full ${it.done ? 'bg-success-fill' : now ? 'tone-navy' : 'bg-spark'}`} />
         <DoneBox
           done={!!it.done}
@@ -343,16 +367,20 @@ function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, o
           }}
         />
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-2xs text-muted sm:hidden">{it.start}–{end}</p>
+          <p className="font-mono text-2xs text-muted @2xl:hidden">{it.start}–{end}</p>
           <p className={`text-sm font-semibold text-ink ${it.done ? 'line-through decoration-2' : ''}`}><bdi>{it.title}</bdi></p>
           <p className="mt-0.5 text-xs text-muted">
             {parts([courseName(it.courseId), it.why])}
             {past && !it.done && it.source === 'auto' && <span className="font-medium text-warning">{t.common.dot}{p.notDoneYet}</span>}
           </p>
-          <span className={`chip mt-1.5 sm:hidden ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>{kind}</span>
+          <div className="mt-2 flex flex-wrap items-center gap-2 @2xl:hidden">
+            {start}
+            <span className={`chip ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>{kind}</span>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <span className={`chip hidden sm:inline-flex ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>
+          {start && <span className="hidden @2xl:inline-flex">{start}</span>}
+          <span className={`chip hidden @2xl:inline-flex ${it.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(it.kind)}`}>
             {kind}
           </span>
           {it.locked && (
@@ -374,7 +402,7 @@ function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, o
       </div>
       {moving && (
         <form
-          className="fade-in mt-3 flex flex-wrap items-center gap-2 sm:ms-28"
+          className="fade-in mt-3 flex flex-wrap items-center gap-2 @2xl:ms-28"
           onSubmit={(e) => {
             e.preventDefault();
             setMoving(false);
@@ -391,28 +419,44 @@ function Session({ it, index, past, now, courseName, busy, onToggle, onUnlock, o
   );
 }
 
-function AddOwn({ date, busy, onAdd, defaultStart }: { date: string; busy: boolean; defaultStart: string; onAdd: (it: { date: string; start: string; minutes: number; title: string }) => void }) {
-  const { t, dur } = useI18n();
+/** A session of the student's own: a name if they like, how long, then start it at once or put it in the plan at a time. */
+function AddOwn({ date, busy, onAdd, defaultStart, onStartNow }: {
+  date: string;
+  busy: boolean;
+  defaultStart: string;
+  onAdd: (it: { date: string; start: string; minutes: number; title: string }) => void;
+  /** Starts the focus timer; false when another one was going. */
+  onStartNow?: (title: string, minutes: number) => boolean;
+}) {
+  const { t } = useI18n();
   const p = t.planner;
   const [title, setTitle] = useState('');
   const [start, setStart] = useState(defaultStart);
-  const [minutes, setMinutes] = useState(60);
+  const [minutes, setMinutes] = useState(() => Math.max(5, lastMinutes()));
+  const name = title.trim() || t.focus.studying;
   return (
     <form
-      className="mx-4 mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-line bg-bg-subtle/60 p-3"
+      className="mx-4 mb-4 space-y-3 rounded-2xl border border-dashed border-line bg-bg-subtle/60 p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!title.trim()) return;
-        onAdd({ date, start, minutes, title: title.trim() });
+        if (!minutes || !start) return;
+        onAdd({ date, start, minutes, title: name });
         setTitle('');
       }}
     >
-      <input aria-label={p.sessionTitle} placeholder={p.addPlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input min-w-48 flex-1" />
-      <input aria-label={p.start} type="time" value={start} onChange={(e) => setStart(e.target.value)} className="input w-28" />
-      <select aria-label={p.length} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="input w-28">
-        {[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{dur(m)}</option>)}
-      </select>
-      <button disabled={busy || !title.trim()} className="btn-primary"><Plus size={15} aria-hidden /> {t.common.add}</button>
+      <p className="text-sm font-semibold text-ink">{t.focus.newSession}</p>
+      <input dir="auto" aria-label={p.sessionTitle} placeholder={t.focus.namePlaceholder} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
+      <MinutesPicker value={minutes} onChange={setMinutes} min={5} />
+      <div className="flex flex-wrap items-center gap-2">
+        {onStartNow && (
+          <button type="button" disabled={!minutes} onClick={() => onStartNow(name, minutes) && setTitle('')} className="btn-primary"><Play size={14} fill="currentColor" aria-hidden /> {t.focus.startNow}</button>
+        )}
+        <span className="flex items-center gap-2 text-sm text-muted @2xl:ms-auto">
+          {onStartNow ? t.focus.orAt : t.focus.at}
+          <input aria-label={p.start} type="time" required value={start} onChange={(e) => setStart(e.target.value)} className="input w-32 py-1.5" />
+          <button disabled={busy || !minutes} className={onStartNow ? 'btn-ghost' : 'btn-primary'}><Plus size={15} aria-hidden /> {t.common.add}</button>
+        </span>
+      </div>
     </form>
   );
 }

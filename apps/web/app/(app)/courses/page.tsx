@@ -9,10 +9,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
 import { CourseFiles } from '@/components/course-files';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
+import { DoneBox, EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
+import { celebrate } from '@/lib/celebrate';
 import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
 import { getMe } from '@/lib/me';
+import { plannerApi } from '@/lib/planner';
 import { startRecording, useRecorder } from '@/lib/recorder';
 import {
   colorOf, coursesApi, freeColor,
@@ -227,7 +229,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
   const studiedText = fill(co.studiedN, { n: studied });
   const kindName = (k: string) => co.kinds[k] ?? k;
   const studentCount = c.students?.length ?? 0;
-  const upcoming = c.assessments.filter((a) => daysUntil(a.date) >= 0).sort((x, y) => x.date.localeCompare(y.date));
+  const upcoming = c.assessments.filter((a) => !a.done && daysUntil(a.date) >= 0).sort((x, y) => x.date.localeCompare(y.date));
   const next = upcoming[0];
   const nextIn = next ? daysUntil(next.date) : 0;
 
@@ -303,22 +305,29 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           <ul className="space-y-2 p-4">
             {c.assessments.map((a) => {
               const d = daysUntil(a.date);
-              const tone: Tone = d < 0 ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'amber' : 'blue';
+              const tone: Tone = d < 0 || a.done ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'amber' : 'blue';
               const at = new Date(a.date + 'T00:00:00');
               return (
                 <li key={a.id} className="list-row">
+                  {c.studying && d >= 0 && (
+                    <DoneBox
+                      done={!!a.done} disabled={busy}
+                      label={fill(a.done ? t.dashboard.markNotDone : t.dashboard.markDone, { title: a.title })}
+                      onToggle={(el) => { if (!a.done) celebrate(el, { count: 12, power: 0.6 }); void run(() => plannerApi(uni).setAssessmentDone(a.id, !a.done)); }}
+                    />
+                  )}
                   <span aria-hidden className={`tone-${tone} grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1 text-center text-white shadow-sm`}>
                     <span className="text-base font-bold leading-none">{at.getDate()}</span>
                     <span className="text-3xs font-semibold uppercase leading-tight">{t.calendar.monthsShort[at.getMonth()]}</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ink"><bdi>{a.title}</bdi></p>
+                    <p className={`text-sm ${a.done ? 'text-muted line-through' : 'font-semibold text-ink'}`}><bdi>{a.title}</bdi></p>
                     <p className="text-xs text-muted">
                       {parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? fill(co.ofGrade, { n: a.weightPercent }) : '', day(a.date), a.time ?? ''])}
                     </p>
                     {a.topicIds.length > 0 && <p className="mt-0.5 text-xs text-muted">{fill(co.covers, { topics: list(a.topicIds.map(topicName).filter((x): x is string => !!x)) })}</p>}
                   </div>
-                  {d >= 0 && d <= 7 && <span className={`chip shrink-0 ${d <= 2 ? 'bg-error/10 text-error' : 'bg-gold-soft text-gold-ink'}`}>{d === 0 ? t.calendar.today : d === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, d)}</span>}
+                  {!a.done && d >= 0 && d <= 7 && <span className={`chip shrink-0 ${d <= 2 ? 'bg-error/10 text-error' : 'bg-gold-soft text-gold-ink'}`}>{d === 0 ? t.calendar.today : d === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, d)}</span>}
                   {c.canEdit && <button aria-label={fill(t.setup.deleteAria, { title: a.title })} onClick={() => confirm(fill(co.deleteExamConfirm, { title: a.title })) && run(() => client.removeAssessment(c.id, a.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>}
                 </li>
               );

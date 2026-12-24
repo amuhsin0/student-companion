@@ -7,6 +7,17 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 300
+    },
+    "api/wake.mjs": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "wake",
+          "retryAfterSeconds": 30,
+          "maxDeliveries": 5
+        }
+      ]
     }
   },
   "rewrites": [

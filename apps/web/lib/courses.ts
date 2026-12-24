@@ -44,7 +44,7 @@ export interface CourseSummary {
 export interface CourseTopic { id: string; title: string; position: number; kind: 'topic' | 'lecture'; parentId: string | null; status?: TopicStatus }
 /** A person's own folder on a course, to sort its files into. */
 export interface Folder { id: string; courseId: string; name: string; color: CourseColor | null; position: number; count: number }
-export interface CourseAssessment { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[] }
+export interface CourseAssessment { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[]; /** Whether they have finished it, on a course they study. */ done?: boolean }
 export interface CourseSession { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }
 export interface Person { id: string; email: string; displayName: string | null }
 export interface CourseDetail {

@@ -19,6 +19,7 @@
     "@sc/planner": "*",
     "@sc/schemas": "*",
     "@vercel/functions": "^4.0.0",
+    "@vercel/queue": "^0.12.1",
     "aws4fetch": "^1.0.20",
     "bullmq": "^5.81.6",
     "helmet": "^8.1.0",

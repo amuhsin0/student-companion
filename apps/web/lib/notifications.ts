@@ -1,18 +1,40 @@
 'use client';
 
 // Calls to the API's /notifications routes, and the unread count shown beside the bell.
+import { BookOpen, Bot, ClipboardList, GraduationCap, Megaphone, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { Tone } from '@/components/ui';
 import { api } from './auth';
 import { currentUniversity } from './me';
 
-export type NotificationKind = 'study' | 'announcement' | 'course_change' | 'enrolled' | 'deadline' | 'at_risk' | 'ai_budget';
+export type NotificationKind = 'study' | 'exam' | 'assignment' | 'course' | 'ai_budget';
 export interface AppNotification {
   id: string; kind: NotificationKind; title: string; body: string | null; link: string | null;
-  courseId: string | null; read: boolean; createdAt: string;
+  courseId: string | null;
+  /** Something due tomorrow or changed close to its day. */
+  urgent: boolean;
+  read: boolean; createdAt: string;
 }
-/** studyTime: when the daily study reminder comes (HH:MM), or null to learn it from when they study. */
-export interface NotificationPrefs { kinds: NotificationKind[]; muted: NotificationKind[]; studyTime: string | null }
-
+/** Each kind's icon and colour. The pictures on phone notifications (public/notify) are the same. */
+export const NOTIFICATION_LOOK: Record<NotificationKind, { icon: LucideIcon; tone: Tone }> = {
+  study: { icon: BookOpen, tone: 'blue' },
+  exam: { icon: GraduationCap, tone: 'rose' },
+  assignment: { icon: ClipboardList, tone: 'amber' },
+  course: { icon: Megaphone, tone: 'emerald' },
+  ai_budget: { icon: Bot, tone: 'violet' },
+};
+/** How long before a planned session its reminder can come, in minutes. The same list as the API's. */
+export const STUDY_LEADS = [0, 5, 10, 15, 30, 60];
+export interface NotificationPrefs {
+  enabled: boolean;
+  /** Minutes before a planned session; null for no study reminders. */
+  studyLead: number | null;
+  exams: boolean; assignments: boolean;
+  /** When nothing is pushed, HH:MM. Null for no quiet hours. */
+  quiet: { from: string; to: string } | null;
+}
+/** studyPaused: study reminders stopped by themselves, as several went unanswered. */
+export interface SavedPrefs extends NotificationPrefs { timezone: string; studyPaused: boolean }
 
 export function notificationsApi(universityId: string) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
@@ -30,9 +52,9 @@ export function notificationsApi(universityId: string) {
     read: (id: string, read = true) => call<AppNotification>(`/${id}/${read ? 'read' : 'unread'}`, 'POST'),
     readAll: () => call<{ updated: number }>('/read-all', 'POST'),
     remove: (id: string) => call(`/${id}`, 'DELETE'),
-    prefs: () => call<NotificationPrefs>('/preferences'),
-    setPrefs: (muted: NotificationKind[], studyTime?: string | null) =>
-      call<NotificationPrefs>('/preferences', 'PUT', { muted, ...(studyTime !== undefined ? { studyTime } : {}) }),
+    prefs: () => call<SavedPrefs>('/preferences'),
+    /** Only what changes. */
+    setPrefs: (change: Partial<NotificationPrefs>) => call<SavedPrefs>('/preferences', 'PUT', change),
   };
 }
 
