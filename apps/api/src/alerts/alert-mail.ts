@@ -26,7 +26,8 @@ const WHAT: Record<Source, string> = {
 const SHOWN = 10;
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const when = (d: Date) => `${d.toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
+/** In the time of whoever runs ZANORA. The host's logs are in UTC, three hours behind. */
+const when = (d: Date) => `${d.toLocaleString('en-GB', { timeZone: 'Asia/Baghdad', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} Baghdad time`;
 const often = (r: AlertRow) => `${r.times === 1 ? 'Once' : `${r.times} times`}${r.total > r.times ? ` since the last email, ${r.total} in all` : ''}, last at ${when(new Date(r.last_at))}`;
 
 export function alertMail(rows: AlertRow[]) {

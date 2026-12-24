@@ -5,6 +5,7 @@ import { BaseExceptionFilter } from '@nestjs/core';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
+import { alertMail } from '../src/alerts/alert-mail.js';
 import { AlertsService } from '../src/alerts/alerts.service.js';
 import { clean, cleanPlace, describe as problemOf, device, frames, keyOf } from '../src/alerts/clean.js';
 import { createApp } from '../src/create-app.js';
@@ -221,6 +222,13 @@ describe('noticing problems', () => {
 
 describe('the alert email', () => {
   const broken = (message: string) => alerts.record(problemOf('server', new Error(message), 'GET /planner'));
+
+  it('gives times as they are in Baghdad, with the right day', () => {
+    const at = (time: string) => alertMail([{ key: 'k', ...problemOf('website', new Error('x'), '/terms'), times: 1, total: 1, first_at: new Date(time), last_at: new Date(time), was: null }]);
+    expect(at('2026-12-24T05:12:48Z').text).toContain('Once, last at 24 Dec, 08:12 Baghdad time');
+    expect(at('2026-12-24T05:12:48Z').html).toContain('Once, last at 24 Dec, 08:12 Baghdad time');
+    expect(at('2026-12-24T21:05:00Z').text).toContain('last at 25 Dec, 00:05 Baghdad time');
+  });
 
   it('goes to the address the emails come from, once a day about the same problem', async () => {
     broken('It <b>broke</b>');
