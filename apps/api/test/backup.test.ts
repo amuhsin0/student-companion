@@ -13,6 +13,7 @@ import { SEED } from './seed.js';
 let app: INestApplication;
 let http: ReturnType<typeof request>;
 let su: pg.Client;
+const UNI_STUDENT = 'backup.student@a.example.edu';
 
 const raw = (res: request.Response | NodeJS.ReadableStream, done: (e: Error | null, b: Buffer) => void) => {
   const parts: Buffer[] = [];
@@ -53,6 +54,12 @@ beforeAll(async () => {
   su = new pg.Client({ connectionString: inject('superUrl') });
   await su.connect();
   for (const n of ['one', 'two', 'three']) await app.get(DbService).provisionGoogleUser(`google-backup-${n}`, `backup.${n}@gmail.com`, `Backup ${n}`, true);
+  // A student of university A of this file's own: what is restored into them would change what other files' tests expect.
+  await su.query(
+    `WITH u AS (INSERT INTO users (id, email, display_name, updated_at) VALUES (gen_random_uuid(), '${UNI_STUDENT}', 'Backup student', now()) RETURNING id)
+     INSERT INTO membership (id, university_id, user_id, role) SELECT gen_random_uuid(), $1, id, 'STUDENT' FROM u`,
+    [SEED.uniA],
+  );
   me = await person('backup.one@gmail.com');
 
   // One of everything.
@@ -193,7 +200,7 @@ describe('backup and restore', () => {
   });
 
   it('in a university, brings back the person’s own things and leaves its courses alone', async () => {
-    const student = await person(SEED.emails.studentA5, SEED.uniA);
+    const student = await person(UNI_STUDENT, SEED.uniA);
     const r = await student.restore(saved);
     expect(r.status).toBe(200);
     expect(r.body.send).toMatchObject({ documents: [], covers: [] });

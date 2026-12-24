@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DbService } from '../src/common/db.service.js';
 import { createApp } from '../src/create-app.js';
 import { LibraryService } from '../src/library/library.service.js';
 import { PlannerService } from '../src/planner/planner.service.js';
@@ -30,12 +31,15 @@ async function call(email: string, method: Method, path: string, body?: object, 
   return body ? r.send(body) : r;
 }
 const admin = (m: Method, p: string, b?: object) => call(E.adminA, m, p, b);
+/** Someone with an account who is not in university A. Not admin B: api.test.ts adds them to A. */
+const OUTSIDER = 'course.outsider@gmail.com';
 const lecturer = (m: Method, p: string, b?: object) => call(E.lecturerA, m, p, b);
 const student = (m: Method, p: string, b?: object) => call(E.studentA3, m, p, b);
 
 beforeAll(async () => {
   app = await createApp(testConfig());
   await app.init();
+  await app.get(DbService).provisionGoogleUser('google-outsider', OUTSIDER, 'Outsider', true);
   http = request(app.getHttpServer());
   app.get(PlannerService).clock = () => NOW;
   app.get(LibraryService).clock = () => NOW;
@@ -63,8 +67,8 @@ describe('My Courses API', () => {
   it('enrols members by email and reports the rest', async () => {
     const l = await admin('post', `/courses/${id}/enrollments`, { emails: [E.lecturerA], role: 'LECTURER' });
     expect(l.body).toEqual({ added: [E.lecturerA], already: [], notMembers: [] });
-    const s = await admin('post', `/courses/${id}/enrollments`, { emails: [E.studentA3, 'nobody@a.example.edu', E.adminB, E.studentA3] });
-    expect(s.body).toEqual({ added: [E.studentA3], already: [], notMembers: ['nobody@a.example.edu', E.adminB] });
+    const s = await admin('post', `/courses/${id}/enrollments`, { emails: [E.studentA3, 'nobody@a.example.edu', OUTSIDER, E.studentA3] });
+    expect(s.body).toEqual({ added: [E.studentA3], already: [], notMembers: ['nobody@a.example.edu', OUTSIDER] });
     expect((await admin('post', `/courses/${id}/enrollments`, { emails: [E.studentA3] })).body.already).toEqual([E.studentA3]);
     expect((await lecturer('post', `/courses/${id}/enrollments`, { emails: [E.studentA] })).status).toBe(403);
   });
