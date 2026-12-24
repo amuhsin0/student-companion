@@ -1,8 +1,22 @@
 // What the widget on the phone's Home screen will say, worked out two weeks ahead (apps/web/lib/glance.ts).
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { makeGlance, moment, stillRight, type Glance, type GlanceSource, type GlanceWords } from '../../web/lib/glance';
 
-const words: GlanceWords = {
+// The page's code belongs to another package, with settings of its own: it is only run here, and what is used of it is described.
+interface Glance { until: number; texts: string[]; frames: number[][] }
+interface Session { id: string; date: string; start: string; minutes: number; title: string; kind: string; source: string; done?: boolean }
+interface Source { plan: { settings: { timezone: string }; items: Session[] }; courses: object[]; assessments: object[]; fixed: object[] }
+interface Words {
+  rtl: boolean; open: string; labels: Record<string, string>; none: Record<string, string>; today: string; tomorrow: string;
+  type: (a: string) => string; inDays: (n: number) => string; now: (until: string) => string; weekday: (d: string) => string; date: (d: string) => string; heading: (d: string) => string;
+}
+const { makeGlance, moment, stillRight } = (await import(/* @vite-ignore */ path.resolve(import.meta.dirname, '../../web/lib/glance.ts').replaceAll('\\', '/'))) as {
+  makeGlance: (source: Source, words: Words, now: number) => Glance;
+  moment: (day: string, minutes: number, zone: string) => number;
+  stillRight: (had: Glance | null, wanted: Glance, now: number) => boolean;
+};
+
+const words: Words = {
   rtl: false, open: 'Open', labels: { class: 'Class', study: 'Study', exam: 'Exam' }, none: { class: 'No class', study: 'No study', exam: 'No exam' },
   type: (a) => a, today: 'Today', tomorrow: 'Tomorrow', inDays: (n) => `In ${n} days`, now: (u) => `Now until ${u}`,
   weekday: (d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${d}T00:00:00Z`).getUTCDay()]!, date: (d) => d.slice(5), heading: (d) => d,
@@ -10,8 +24,8 @@ const words: GlanceWords = {
 const ZONE = 'Asia/Baghdad';
 const at = (day: string, time: string, zone = ZONE) => moment(day, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), zone);
 // 2026-12-24 is a Thursday.
-const source = (over: Partial<GlanceSource> = {}): GlanceSource => ({
-  plan: { settings: { timezone: ZONE } as GlanceSource['plan']['settings'], items: [
+const source = (over: Partial<Source> = {}): Source => ({
+  plan: { settings: { timezone: ZONE }, items: [
     { id: 's1', date: '2026-12-24', start: '16:00', minutes: 45, title: 'Diodes', kind: 'study', source: 'auto' },
     { id: 's2', date: '2026-12-25', start: '17:00', minutes: 60, title: 'Op-amps', kind: 'study', source: 'auto' },
   ] },
