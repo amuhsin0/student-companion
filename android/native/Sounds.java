@@ -17,6 +17,9 @@ final class Sounds {
     /** Not one of ours: whatever this phone itself uses. */
     static final String PHONE = "phone";
 
+    /** Which set of sounds this version has: the page offers no later ones (SOUND_SET in lib/sounds.ts). */
+    static final int SET = 2;
+
     private Sounds() {}
 
     private static int ringtone(String name) {
@@ -24,7 +27,12 @@ final class Sounds {
             case OWN: return R.raw.ring_zanora;
             case "birds": return R.raw.ring_birds;
             case "rain": return R.raw.ring_rain;
+            case "storm": return R.raw.ring_storm;
+            case "stream": return R.raw.ring_stream;
             case "waves": return R.raw.ring_waves;
+            case "night": return R.raw.ring_night;
+            case "fire": return R.raw.ring_fire;
+            case "clock": return R.raw.ring_clock;
             case "knock": return R.raw.ring_knock;
             case "classic": return R.raw.ring_classic;
             default: return 0;
@@ -34,10 +42,15 @@ final class Sounds {
     private static int notice(String name) {
         switch (name) {
             case OWN: return R.raw.notice_zanora;
+            case "page": return R.raw.notice_page;
+            case "pencil": return R.raw.notice_pencil;
+            case "keys": return R.raw.notice_keys;
             case "drop": return R.raw.notice_drop;
-            case "bird": return R.raw.notice_bird;
-            case "wood": return R.raw.notice_wood;
             case "bubbles": return R.raw.notice_bubbles;
+            case "bird": return R.raw.notice_bird;
+            case "breeze": return R.raw.notice_breeze;
+            case "stones": return R.raw.notice_stones;
+            case "wood": return R.raw.notice_wood;
             default: return 0;
         }
     }

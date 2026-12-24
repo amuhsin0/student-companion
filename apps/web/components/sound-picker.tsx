@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { addOwnSound, askAppAgain, pickInApp, useAlarms, type SoundUse } from '@/lib/alarm';
 import type { Messages } from '@/lib/i18n/messages/en';
 import {
-  NOTICE_SOUNDS, PHONE_SOUND, RINGTONES, isOwn, keepOwnSound, stopTrying, trySound, usePlaying, type OwnSound, type SoundName,
+  NOTICE_SOUNDS, PHONE_SOUND, RINGTONES, SOUND_SET, inSet, isOwn, keepOwnSound, stopTrying, trySound, usePlaying, type OwnSound, type SoundName,
 } from '@/lib/sounds';
 import { useI18n } from './i18n-provider';
 
@@ -51,7 +51,7 @@ export function SoundPicker({ what, label, value, onChange, className = '' }: {
     );
   }
   const names: SoundName[] = [
-    ...(kind === 'ring' ? RINGTONES : NOTICE_SOUNDS),
+    ...(kind === 'ring' ? RINGTONES : NOTICE_SOUNDS).filter((name) => inSet(name, Number(phone?.sounds ?? SOUND_SET))),
     ...(phone ? [PHONE_SOUND] as const : []),
     ...own.filter((o) => o.kind === kind).map((o) => o.id),
   ];
@@ -124,6 +124,9 @@ export function SoundPicker({ what, label, value, onChange, className = '' }: {
               );
             })}
           </div>
+          {phone && Number(phone.sounds) < SOUND_SET && (
+            <p className="mt-2 px-1 text-xs text-muted">{ts.more} <button type="button" onClick={askAppAgain} className="font-bold text-blue underline underline-offset-2">{ts.haveIt}</button></p>
+          )}
           {(phone || kind === 'ring') && (
             <>
               <p className="mb-1.5 mt-3 px-1 text-xs font-bold text-muted">{ts.from}</p>

@@ -11,7 +11,7 @@ const web = (file: string): Promise<any> => import(/* @vite-ignore */ path.join(
 
 describe('the sounds', () => {
   it('are the same in the website, the app and the files', async () => {
-    const { RINGTONES, NOTICE_SOUNDS } = await web('sounds');
+    const { RINGTONES, NOTICE_SOUNDS, SOUND_SET, inSet } = await web('sounds');
     const java = readFileSync(path.join(root, 'android/native/Sounds.java'), 'utf8');
     const inApp = (kind: string) => [...java.matchAll(new RegExp(`case (OWN|"(\\w+)"): return R\\.raw\\.${kind}_(\\w+);`, 'g'))].map((m) => {
       expect(m[2] ?? 'zanora').toBe(m[3]);
@@ -19,6 +19,11 @@ describe('the sounds', () => {
     });
     expect(inApp('ring')).toEqual([...RINGTONES]);
     expect(inApp('notice')).toEqual([...NOTICE_SOUNDS]);
+    expect(java).toContain(`static final int SET = ${SOUND_SET};`);
+    // Those version 1.6 of the app had.
+    expect([RINGTONES, NOTICE_SOUNDS].map((all) => all.filter((n: string) => inSet(n, 1)).sort())).toEqual([
+      ['birds', 'classic', 'knock', 'rain', 'waves', 'zanora'], ['bird', 'bubbles', 'drop', 'wood', 'zanora'],
+    ]);
     for (const file of [...RINGTONES.map((n: string) => ['ring', n]), ...NOTICE_SOUNDS.map((n: string) => ['notice', n])]) {
       expect(existsSync(path.join(root, `apps/web/public/sounds/${file.join('-')}.mp3`)), file.join('-')).toBe(true);
       expect(existsSync(path.join(root, `android/native/res/raw/${file.join('_')}.ogg`)), file.join('_')).toBe(true);
@@ -119,6 +124,9 @@ describe('the alarm list in the Android app', () => {
     note({});
     lib.putAlarm({ time: '07:00', days: [], label: '' });
     expect(handed()[0]!.data.back).toBeUndefined();
+    // The person says it is a newer one than the page knows.
+    lib.askAppAgain();
+    expect(handed()[0]!.data.back).toBe('/dashboard?week=2');
   });
 
   it('brings the alarms and their sounds back when the website’s data was cleared', () => {

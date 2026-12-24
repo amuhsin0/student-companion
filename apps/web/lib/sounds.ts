@@ -7,8 +7,12 @@
 // picked in a browser.
 import { useSyncExternalStore } from 'react';
 
-export const RINGTONES = ['zanora', 'birds', 'rain', 'waves', 'knock', 'classic'] as const;
-export const NOTICE_SOUNDS = ['zanora', 'drop', 'bird', 'wood', 'bubbles'] as const;
+export const RINGTONES = ['zanora', 'birds', 'rain', 'storm', 'stream', 'waves', 'night', 'fire', 'clock', 'knock', 'classic'] as const;
+export const NOTICE_SOUNDS = ['zanora', 'page', 'pencil', 'keys', 'drop', 'bubbles', 'bird', 'breeze', 'stones', 'wood'] as const;
+/** The number of the newest set of sounds. An app says which set it has inside it (Sounds.java), and those of a later one are not offered there. */
+export const SOUND_SET = 2;
+const IN_SET_2: readonly string[] = ['storm', 'stream', 'night', 'fire', 'clock', 'page', 'pencil', 'keys', 'breeze', 'stones'];
+export const inSet = (name: string, set: number) => set >= 2 || !IN_SET_2.includes(name);
 /** The one with the app's name, used until another is chosen. */
 export const OWN_SOUND = 'zanora';
 /** The phone's own sound, whatever it is. Only the Android app can play it. */
@@ -100,11 +104,15 @@ export async function forgetOwnSound(id: OwnSound['id']) {
 
 const fileOf = (kind: SoundKind, name: SoundName) => (isOwn(name) ? name : `${kind}-${name === PHONE_SOUND ? OWN_SOUND : name}`);
 
+/** Raised when a sound is made anew, so that no browser plays the one it kept. */
+const MADE = 2;
+const madeAt = (file: string) => `/sounds/${file}.mp3?v=${MADE}`;
+
 const kept = new Map<string, Promise<AudioBuffer>>();
 function load(file: string): Promise<AudioBuffer> {
   let sound = kept.get(file);
   if (!sound) {
-    sound = (isOwn(file) ? caches.open(CACHE).then((c) => c.match(address(file))) : fetch(`/sounds/${file}.mp3`))
+    sound = (isOwn(file) ? caches.open(CACHE).then((c) => c.match(address(file))) : fetch(madeAt(file)))
       .then((r) => (r?.ok ? r.arrayBuffer() : Promise.reject(new Error(`sound ${file}: ${r?.status}`))))
       .then((bytes) => audio!.decodeAudioData(bytes));
     sound.catch(() => kept.delete(file));
@@ -114,7 +122,7 @@ function load(file: string): Promise<AudioBuffer> {
 }
 /** Fetches a ringtone before it is needed, so that it is there when it rings, without internet too (the service worker keeps it). */
 export function keepRingtone(name: SoundName) {
-  if (name !== PHONE_SOUND && !isOwn(name)) void fetch(`/sounds/ring-${name}.mp3`).catch(() => {});
+  if (name !== PHONE_SOUND && !isOwn(name)) void fetch(madeAt(`ring-${name}`)).catch(() => {});
 }
 
 /** The file that is playing now, for the button that started it. */

@@ -52,8 +52,8 @@ interface Phone {
   timerAt: number;
   /** Android does not let the app show notifications: an alarm would sound with nothing on screen to stop it. */
   blocked: boolean;
-  /** The app has ZANORA's sounds (1.6 and newer). */
-  sounds?: boolean;
+  /** Which set of ZANORA's sounds the app has (1.6 and newer have one). */
+  sounds?: number;
   /** The app has notifications of its own: its name for this phone, and whether Android lets it show them. */
   push?: { device: string; shows: boolean };
 }
@@ -128,7 +128,7 @@ const byTime = (a: Alarm, b: Alarm) => a.time.localeCompare(b.time);
 
 interface Note {
   v: number; key: string; shows: boolean; rev: number; alarms: { id: string; t: string; days: number[]; label: string; sound?: string }[];
-  sounds?: { timer: string; notice: string };
+  sounds?: { timer: string; notice: string; set?: number };
   own?: OwnSound[];
   picked?: { what: SoundUse; id?: string; error?: 'big' | 'bad' };
   push?: { device?: string; shows: boolean; sub?: PushAddress };
@@ -159,7 +159,7 @@ export function readAppNote(): boolean {
   }
   if (note.v !== 1 || !/^[\w-]{16,64}$/.test(note.key)) return false;
   const push = note.push?.device && DEVICE.test(note.push.device) ? { device: note.push.device, shows: note.push.shows } : undefined;
-  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0, ...(note.sounds ? { sounds: true } : {}), ...(push ? { push } : {}) };
+  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0, ...(note.sounds ? { sounds: Number(note.sounds.set) || 1 } : {}), ...(push ? { push } : {}) };
   address = (push && note.push?.sub) || null;
   write(PHONE_KEY, phone);
   // The website's data was cleared on this phone, but the phone still rings: its alarms are shown again.
@@ -214,7 +214,7 @@ function send() {
   if (navigator.userActivation && !navigator.userActivation.isActive) return tellPhoneOnTap();
   handOver(ends);
 }
-function handOver(ends: PhoneTimer | null) {
+function handOver(ends: PhoneTimer | null, again = !phone?.sounds) {
   if (!phone || !words) return;
   const list = {
     rev: store.rev,
@@ -226,7 +226,7 @@ function handOver(ends: PhoneTimer | null) {
     own: inUse(store).map((o) => o.id),
     ...(ends ? { timer: ends } : {}),
     // This page was open before the app was updated, perhaps: from version 1.6 it answers with a new note.
-    ...(phone.sounds ? {} : { back: window.location.pathname + window.location.search }),
+    ...(again ? { back: window.location.pathname + window.location.search } : {}),
   };
   phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? 0 };
   write(PHONE_KEY, phone);
@@ -235,7 +235,7 @@ function handOver(ends: PhoneTimer | null) {
 }
 
 /** The person says the newest app is there already: it is asked for a new note. */
-export const askAppAgain = () => handOver(timer());
+export const askAppAgain = () => handOver(timer(), true);
 
 /** Opens the app with something to do. Browsers follow such a link only just after a tap. */
 function openApp(what: 'alarms' | 'notifications' | 'sound', data: unknown) {

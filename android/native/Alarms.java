@@ -108,7 +108,7 @@ final class Alarms {
                         .put("days", a.getJSONArray("days")).put("label", a.getString("label")).put("sound", a.optString("sound", Sounds.OWN)));
             }
             out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms)
-                    .put("sounds", new JSONObject().put("timer", timerSound(state)).put("notice", noticeSound(c)))
+                    .put("sounds", new JSONObject().put("timer", timerSound(state)).put("notice", noticeSound(c)).put("set", Sounds.SET))
                     .put(PICKED, own(state)).put("push", AppPush.forPage(c));
             if (picked != null) out.put("picked", picked);
         } catch (JSONException e) {

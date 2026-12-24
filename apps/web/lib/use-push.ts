@@ -23,7 +23,7 @@ export function usePush() {
         if (waiting.current) return;
         setState(s);
         if (s === 'on') setError(null);
-      }).catch(() => setState((s) => (s === 'loading' ? 'unsupported' : s)));
+      }).catch(() => {}); // Not known without internet: nothing is said until it is back.
     };
     look();
     // Back from the phone's settings, say, where it may have been changed.
@@ -32,10 +32,12 @@ export function usePush() {
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
+    window.addEventListener('online', look);
     return () => {
       turn.current++;
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
+      window.removeEventListener('online', look);
     };
   }, []);
 
