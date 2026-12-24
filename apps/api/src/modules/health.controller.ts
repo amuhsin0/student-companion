@@ -12,6 +12,7 @@ export class HealthController {
   @Get()
   async health() {
     await this.db.client.$queryRaw`SELECT 1`;
-    return { ok: true };
+    // Which version of the API is online, on Vercel (see WakeService).
+    return { ok: true, version: process.env.VERCEL_DEPLOYMENT_ID };
   }
 }

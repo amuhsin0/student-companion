@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import pg from 'pg';
 import request from 'supertest';
 import webpush from 'web-push';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { DbService } from '../src/common/db.service.js';
 import { createApp } from '../src/create-app.js';
 import { BackgroundService } from '../src/notifications/background.service.js';
@@ -258,6 +258,24 @@ describe('reminders, from the plan to the phone', () => {
 });
 
 describe('waking up for the next reminder, where no server runs all the time', () => {
+  it('leaves the work to the version of the API that is online', async () => {
+    const wake = app.get(WakeService);
+    expect(await wake.isCurrent()).toBe(true); // Not on Vercel.
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', 'dpl_old');
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'api.example.test');
+    const answers = [Response.json({ ok: true, version: 'dpl_old' }), Response.json({ ok: true, version: 'dpl_new' }), new Response('', { status: 503 })];
+    const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift()!);
+    try {
+      expect(await wake.isCurrent()).toBe(true);
+      expect(await wake.isCurrent()).toBe(false);
+      await expect(wake.isCurrent()).rejects.toThrow('503');
+      expect(asked.mock.calls[0]![0]).toBe('https://api.example.test/health');
+    } finally {
+      vi.unstubAllEnvs();
+      asked.mockRestore();
+    }
+  });
+
   it('books one call at a time, for the soonest thing to do, and books again if booking fails', async () => {
     const wake = app.get(WakeService);
     const booked: { at: string; seconds: number }[] = [];

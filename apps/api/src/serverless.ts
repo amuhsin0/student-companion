@@ -5,10 +5,11 @@ import { waitUntil } from '@vercel/functions';
 import { loadConfig } from './config.js';
 import { createApp } from './create-app.js';
 import { BackgroundService } from './notifications/background.service.js';
+import { WakeService } from './notifications/wake.service.js';
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 
-let ready: Promise<{ handle: Handler; background: BackgroundService }> | null = null;
+let ready: Promise<{ handle: Handler; background: BackgroundService; wake: WakeService }> | null = null;
 /** Times between runs of the background work, which one instance does no more often than this. */
 const EVERY_MS = 3_000;
 let last = 0;
@@ -18,7 +19,7 @@ function start() {
   ready ??= (async () => {
     const app = await createApp(loadConfig());
     await app.init();
-    return { handle: app.getHttpAdapter().getInstance() as Handler, background: app.get(BackgroundService) };
+    return { handle: app.getHttpAdapter().getInstance() as Handler, background: app.get(BackgroundService), wake: app.get(WakeService) };
   })().catch((e) => {
     ready = null;
     throw e;
@@ -57,7 +58,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
 /** The API's call to itself, booked for this time (see WakeService). It throws when something failed, so that the queue calls again. */
 export async function wake(at?: string) {
-  const { background } = await start();
+  const { background, wake } = await start();
+  if (!(await wake.isCurrent())) return;
   // Not before the time it was booked for, should this machine's clock be a little behind: the next call would not be booked then.
   const ran = await background.tick(new Date(Math.max(Date.now(), Date.parse(at ?? '') || 0)));
   if (ran.failed) throw new Error('Some of the background work failed');
