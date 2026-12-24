@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyArt } from '@/components/ui';
+import { reportProblem } from '@/lib/report';
 
 /** If a screen breaks while drawing, this shows instead of a blank page, with a way to try again. */
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const { t } = useI18n();
   useEffect(() => {
     console.error(error);
+    if (process.env.NODE_ENV === 'production') reportProblem(error);
   }, [error]);
   return (
     <main className="grid min-h-[70dvh] place-items-center px-6 py-16 text-center">

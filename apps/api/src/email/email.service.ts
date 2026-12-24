@@ -55,7 +55,7 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
     return !!(this.config.SMTP_USER && this.config.SMTP_PASS);
   }
 
-  private get from() {
+  get from() {
     return this.config.EMAIL_FROM || `"ZANORA" <${this.config.SMTP_USER}>`;
   }
 

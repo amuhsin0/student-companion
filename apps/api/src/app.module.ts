@@ -48,6 +48,9 @@ import { CronController } from './modules/cron.controller.js';
 import { PushService } from './push/push.service.js';
 import { EmailController } from './email/email.controller.js';
 import { EmailService } from './email/email.service.js';
+import { AlertsController } from './alerts/alerts.controller.js';
+import { AlertsFilter } from './alerts/alerts.filter.js';
+import { AlertsService } from './alerts/alerts.service.js';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -77,6 +80,7 @@ export class AppModule implements NestModule {
         TutorController,
         PushController,
         EmailController,
+        AlertsController,
         CronController,
       ],
       providers: [
@@ -101,6 +105,7 @@ export class AppModule implements NestModule {
         PlannerQueue,
         PushService,
         EmailService,
+        AlertsService,
         RateLimiter,
         // Global guards run in this order: limits per address, who you are, which university, what your role allows, limits per person and university.
         { provide: APP_GUARD, useClass: IpRateLimitGuard },
@@ -108,6 +113,8 @@ export class AppModule implements NestModule {
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_GUARD, useClass: UserRateLimitGuard },
+        // The last one that fits an error answers it.
+        { provide: APP_FILTER, useClass: AlertsFilter },
         { provide: APP_FILTER, useClass: RateLimitFilter },
       ],
     };

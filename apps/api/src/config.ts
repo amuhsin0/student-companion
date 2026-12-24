@@ -86,6 +86,8 @@ const Env = z
     SMTP_PASS: z.string().optional(),
     /** Who the emails are from. Defaults to "ZANORA" <SMTP_USER>; Gmail only allows its own address or one of its verified aliases. */
     EMAIL_FROM: z.string().optional(),
+    /** Who gets an email when something breaks (see src/alerts). Defaults to SMTP_USER. */
+    ALERT_EMAIL: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.email().optional()),
     /** On Vercel: the secret .github/workflows/tick.yml sends to POST /cron/tick every 15 minutes. Unset turns the route off. */
     CRON_SECRET: z.string().min(32).optional(),
   })

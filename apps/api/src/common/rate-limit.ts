@@ -44,6 +44,8 @@ export const RULES = {
   mfa: { by: 'user', limit: 10, windowSec: 300 },
   /** "Stop these emails" links, which work without signing in. */
   emailOff: { by: 'ip', limit: 30, windowSec: 300 },
+  /** Crash reports from the website, which work without signing in. */
+  problem: { by: 'ip', limit: 60, windowSec: 300 },
   /** Making a backup file, and putting one back. */
   export: { by: 'user', limit: 10, windowSec: 3600 },
 } as const satisfies Record<string, Rule>;

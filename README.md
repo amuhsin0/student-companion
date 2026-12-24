@@ -343,6 +343,15 @@ Every request is counted in fixed windows, in `apps/api/src/common/rate-limit.ts
 - `/health` is never limited. `RATE_LIMIT=off` turns limits off; the tests use it, except `rate-limit.test.ts`.
 - The numbers are first guesses. Check them against real use in the pilot, particularly the per-address ones for schools.
 
+## Error alerts
+
+Whoever runs ZANORA gets an email when something breaks (`apps/api/src/alerts`):
+- **What is noticed:** requests the server could not finish (an unexpected error, not answers such as "not found"), errors that background jobs log, crashes on people's screens and pages that fail on the website's server (`apps/web/lib/report.ts` and `instrumentation.ts`, live site only), and requests the host stopped partway.
+- **The email:** sent by the 15-minute job (`POST /cron/tick`), or by a timer on an always-on server. At most one an hour, and one a day about the same problem, with how often it happened. It goes to `ALERT_EMAIL`, or to `SMTP_USER` when that is not set, and needs the same SMTP settings as the daily email.
+- **What is left out:** who it happened to, and anything a person wrote. Whatever an error message quotes is taken out before it is saved (`clean.ts`), as are email addresses, links, ids and text that is not in Latin letters.
+- **Kept** in `error_report` until 30 days after a problem last happened, at most 200 different ones from each source, since anyone can send a crash report. The API's database role can only add to it and collect what is due.
+- **What it cannot tell you:** that the whole server, the database or the 15-minute job is down. For that, turn on failure emails for the job in cron-job.org.
+
 ## Public pages
 
 Without signing in: the home page `/` (what the app does, with Get started and Open the app), the privacy policy `/privacy` and the terms of use `/terms`, in `apps/web/app` with the shared frame in `apps/web/components/legal-page.tsx`. They say what is kept (Google name, email and ID; what students add; sign-in records with IP address and browser; audit entries; AI token counts), who can see it (only the student in a personal space; a university's staff see membership and enrolment, never notes, plans, progress or tutor conversations), the services involved (Google and Gemini, Vercel, Render, Neon), that tutor questions go to Gemini, the rights and where they are in Settings, and the minimum age of 13. The contact address comes from `NEXT_PUBLIC_CONTACT_EMAIL`. Sign-in and Settings link to both pages. If something the app keeps changes, change the privacy policy and its date (`UPDATED` in `legal-page.tsx`).
@@ -368,7 +377,7 @@ Everything runs on **Vercel** (two projects: the website and the API) with the d
    - `NODE_ENV` = `production`, `AUTH_AUDIENCE` = `student-companion-api`, `TRUST_PROXY` = `1`
    - `API_PUBLIC_URL` and `AUTH_ISSUER`: `https://<your-site>.vercel.app/api` (the **website's** address)
    - `WEB_ORIGIN`: `https://<your-site>.vercel.app`
-   - the two database addresses, `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, and `SMTP_USER` with `SMTP_PASS` for the daily email (see Notifications).
+   - the two database addresses, `AUTH_SIGNING_KEY`, `SSO_SECRET_KEY`, `PROXY_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, and `SMTP_USER` with `SMTP_PASS` for the daily email (see Notifications) and the error alerts (`ALERT_EMAIL` sends those to another address).
 
    The website's address is known once step 5 has run; until then put a placeholder, then change it and redeploy.
 5. **Website (Vercel).** Add New › Project again, the same repository, **Root Directory** `apps/web`. Environment variables:

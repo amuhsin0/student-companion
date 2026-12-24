@@ -115,6 +115,8 @@ export function fakeBrowser() {
     if (method !== 'GET') sent.push(`${method} ${u.pathname}`);
     const r = await real(url, { ...init, headers });
     if (r.status >= 500) broken.push(`${r.status} ${method} ${u.pathname}${u.search}`);
+    // Everyone here is signed in: being told otherwise is a fault too, and the answer says why.
+    if (r.status === 401) broken.push(`401 ${method} ${u.pathname}: ${await r.clone().text()}`);
     if (how === 'lose the answer') throw new TypeError('Failed to fetch');
     if (method === 'GET' && r.status === 200) await cache.put(key.href, r.clone());
     return r;
@@ -132,7 +134,7 @@ export function fakeBrowser() {
   for (const [k, value] of Object.entries(values)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   return {
     sent,
-    /** Requests the server itself failed on. There should be none, also where the app would try again and hide it. */
+    /** Requests the server itself failed on, or refused as signed out. There should be none, also where the app would try again and hide it. */
     broken,
     /** What a store of the app's IndexedDB holds. */
     rows: (db: string, store: string) => [...(dbs.get(db)?.get(store)?.rows.values() ?? [])],

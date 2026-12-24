@@ -1,10 +1,11 @@
 // The access token lives only in memory; the refresh token is an httpOnly cookie
 // the browser sends to the API's /auth routes, which this code never sees.
 import { canView, connectChanges, save, view } from './changes';
-import { isOfflineError, offlineError, SAVED_HEADER, setOffline } from './network';
+import { API_URL, isOfflineError, offlineError, SAVED_HEADER, setOffline } from './network';
 import { pendingIn, realIds } from './pending-ids';
+import { reportProblem } from './report';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+export { API_URL };
 
 export interface SessionUser {
   id: string;
@@ -157,7 +158,12 @@ export async function apiResponse(path: string, init: RequestInit & { university
       if (await mfaPending) r = await send();
     }
   }
-  if (!r.ok) throw Object.assign(new Error(`API ${r.status}`), { status: r.status, body: await r.json().catch(() => null) });
+  if (!r.ok) {
+    const body: unknown = await r.json().catch(() => null);
+    // Not the API's own answer: the server was stopped partway, such as for taking too long, so it could not note this itself.
+    if (r.status >= 500 && body === null) reportProblem({ name: `Server stopped (${r.status})`, message: 'The server gave no answer of its own' }, `${init.method ?? 'GET'} ${path}`);
+    throw Object.assign(new Error(`API ${r.status}`), { status: r.status, body });
+  }
   return r;
 }
 

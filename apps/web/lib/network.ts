@@ -5,6 +5,8 @@
 // saved (the service worker marks those), also counts as offline, and the next answer from the server as online again.
 import { useSyncExternalStore } from 'react';
 
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+
 let offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 const listeners = new Set<() => void>();
 

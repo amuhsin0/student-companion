@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Noto_Kufi_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
 import { ArabicMarks } from '@/components/arabic-marks';
+import { ErrorWatch } from '@/components/error-watch';
 import { I18nProvider } from '@/components/i18n-provider';
 import { ServiceWorker } from '@/components/service-worker';
 import { LANG_INFO } from '@/lib/i18n/config';
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           <ArabicMarks />
           <ServiceWorker />
+          <ErrorWatch />
         </I18nProvider>
       </body>
     </html>

@@ -24,9 +24,11 @@ let api: { planner: any; courses: any; library: any; files: any };
 /** Opens the app on the phone: new code in memory, the same storage. */
 async function openApp() {
   vi.resetModules();
-  const [auth, changes, ids, planner, courses, library, files, store, notifications, network] = await Promise.all(
-    ['auth', 'changes', 'pending-ids', 'planner', 'courses', 'library', 'files', 'offline-store', 'notifications', 'network'].map(web),
-  );
+  // One after another: when two files ask for a third at the same moment, Vitest can load it twice, and the phone would then
+  // have two memories, one of them signed out.
+  const opened = [];
+  for (const file of ['auth', 'changes', 'pending-ids', 'planner', 'courses', 'library', 'files', 'offline-store', 'notifications', 'network']) opened.push(await web(file));
+  const [auth, changes, ids, planner, courses, library, files, store, notifications, network] = opened;
   lib = { auth, changes, ids, planner, courses, library, files, store, notifications, network };
   auth.adoptAccessToken(me.token);
   await store.rememberUser({ id: me.id, email: me.email, displayName: null, isPlatformOwner: false });

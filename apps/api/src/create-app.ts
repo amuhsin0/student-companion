@@ -1,17 +1,18 @@
 import 'reflect-metadata';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, type LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import { AlertingLogger, AlertsService } from './alerts/alerts.service.js';
 import { AppModule } from './app.module.js';
 import { webOrigins, type Config } from './config.js';
 
 export async function createApp(config: Config): Promise<INestApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
-    logger: config.NODE_ENV === 'test' && !process.env.TEST_LOGS ? false : ['error', 'warn', 'log'],
-  });
+  const levels: LogLevel[] = config.NODE_ENV === 'test' && !process.env.TEST_LOGS ? [] : ['error', 'warn', 'log'];
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), { logger: levels.length ? levels : false });
+  app.useLogger(new AlertingLogger(app.get(AlertsService), levels));
   app.use(helmet());
   // Online, only the website may call the API: it adds PROXY_SECRET to what it passes through. Render's health check comes
   // straight to /health. Without this, anyone could call the API's own address and fake X-Forwarded-For to dodge rate limits.

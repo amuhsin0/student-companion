@@ -980,3 +980,22 @@ model DownloadMonth {
 
   @@map("download_month")
 }
+
+/// Something that went wrong, for the alert emails. No personal data. Reached only through the app_error_ functions.
+model ErrorReport {
+  key       String    @id
+  /// server, background or website.
+  source    String
+  name      String
+  message   String
+  place     String
+  detail    String
+  count     Int       @default(1)
+  /// How often it happened since the last email about it.
+  unsent    Int       @default(1)
+  firstAt   DateTime  @default(now()) @map("first_at") @db.Timestamptz(3)
+  lastAt    DateTime  @default(now()) @map("last_at") @db.Timestamptz(3)
+  emailedAt DateTime? @map("emailed_at") @db.Timestamptz(3)
+
+  @@map("error_report")
+}

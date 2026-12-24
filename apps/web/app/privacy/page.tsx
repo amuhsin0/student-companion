@@ -24,6 +24,7 @@ export default async function Privacy() {
         <li><b>Daily email</b>: when you have notifications you haven’t read, we email a summary of them to the address you sign in with, at most once a day. It’s on unless you turn it off, in Settings or with the link in any of the emails. The emails are sent through Google’s Gmail.</li>
         <li><b>Admin actions</b>: when an admin or lecturer changes a course or membership, an audit log records who did it, when, and from which IP address.</li>
         <li><b>Earlier AI Tutor conversations</b>: the AI Tutor is turned off. If you used it before, your conversations are still kept with your account, and are deleted with it. Nothing is sent to an AI service now.</li>
+        <li><b>Problem reports</b>: when something breaks in the app, it tells us what broke, on which page, and the kind of phone or browser, so we can fix it. The report doesn’t say who you are, and we take out what you wrote before saving it. It’s deleted 30 days after the problem last happens.</li>
         <li><b>Protection against misuse</b>: your IP address is counted briefly to limit abuse.</li>
       </ul>
       <p>We use only the cookies needed to keep you signed in. There are no advertising or tracking cookies, and we don’t sell your data or use it for advertising.</p>
