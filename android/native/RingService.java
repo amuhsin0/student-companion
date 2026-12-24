@@ -51,6 +51,7 @@ public class RingService extends Service {
     private ToneGenerator tone;
     private PowerManager.WakeLock awake;
     private String label = "";
+    private long since;
     private boolean alarm;
 
     static void start(Context c, String label) {
@@ -109,6 +110,7 @@ public class RingService extends Service {
         }
         alarm = ring != null;
         label = alarm ? ring : "";
+        since = System.currentTimeMillis();
         live = this;
         foreground(alarm ? alarmNotification() : timerNotification(intent));
         handler.removeCallbacks(tooLong);
@@ -144,7 +146,10 @@ public class RingService extends Service {
     private Notification.Builder builder(String title, String body) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this).setPriority(Notification.PRIORITY_MAX);
         return b.setSmallIcon(R.drawable.ic_notification_icon).setColor(0xFF2F5BEA).setContentTitle(title).setContentText(body)
-                .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true);
+                .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true)
+                // Not only for its looks: Android 16 bundles an app's notifications, such as this one and an unread reminder, and
+                // then takes its banner away. The alarm would ring with nothing on screen to stop it with. Coloured ones it leaves alone.
+                .setColorized(true);
     }
 
     private PendingIntent tell(String action) {
@@ -159,7 +164,7 @@ public class RingService extends Service {
         String name = Alarms.text(this, "alarm", "Alarm");
         PendingIntent screen = PendingIntent.getActivity(this, 3,
                 new Intent(this, RingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        return builder(label.isEmpty() ? name : label, DateFormat.getTimeFormat(this).format(new Date()))
+        return builder(label.isEmpty() ? name : label, DateFormat.getTimeFormat(this).format(new Date(since)))
                 .setOngoing(true)
                 .setContentIntent(screen)
                 .setFullScreenIntent(screen, true)
@@ -233,7 +238,7 @@ public class RingService extends Service {
     private void unanswered() {
         if (alarm) {
             String missed = Alarms.text(this, "missed", "Missed alarm");
-            String time = DateFormat.getTimeFormat(this).format(new Date(System.currentTimeMillis() - ALARM_MOST));
+            String time = DateFormat.getTimeFormat(this).format(new Date(since));
             Notification n = builder(missed, label.isEmpty() ? time : time + " · " + label).setAutoCancel(true).setContentIntent(openApp()).build();
             end(true);
             manager().notify(LEFT_BEHIND, n);
