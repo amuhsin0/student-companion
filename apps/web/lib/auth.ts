@@ -176,6 +176,8 @@ export async function signOut(): Promise<boolean> {
     setOffline(true);
     return false;
   }
+  // First of all: the phone is reached only in the tap that asks for this.
+  await import('./alarm').then((m) => m.clearWidget()).catch(() => {});
   // Stop pushes to this device for the person signing out (while they are still signed in to ask).
   if (accessToken) await import('./push').then((m) => m.forgetThisDevice()).catch(() => {});
   try {

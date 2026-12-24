@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An example, in the phone’s list of widgets. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/glance" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="10dp" android:background="@drawable/glance_back">
+    <LinearLayout android:id="@+id/glance_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="12dp" android:background="@drawable/glance_card_course">
+    <ImageView android:layout_width="34dp" android:layout_height="34dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/glance_course"/>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_course" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginEnd="7dp" android:text="@string/glance_class"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_soft" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:text="@string/glance_class_when"/>
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/notice_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="1dp" android:text="@string/glance_class_title"/>
+    </LinearLayout>
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="6dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="12dp" android:background="@drawable/glance_card_study">
+    <ImageView android:layout_width="34dp" android:layout_height="34dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/glance_study"/>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_study" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginEnd="7dp" android:text="@string/glance_study"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_soft" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:text="@string/glance_study_when"/>
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/notice_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="1dp" android:text="@string/glance_study_title"/>
+    </LinearLayout>
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="6dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="12dp" android:background="@drawable/glance_card_exam">
+    <ImageView android:layout_width="34dp" android:layout_height="34dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/glance_exam"/>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_exam" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginEnd="7dp" android:text="@string/glance_exam"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_soft" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:text="@string/glance_exam_when"/>
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/notice_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="1dp" android:text="@string/glance_exam_title"/>
+    </LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>

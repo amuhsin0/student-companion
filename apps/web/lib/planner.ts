@@ -2,6 +2,8 @@
 import { api } from './auth';
 import { announceUnreadChange } from './notifications';
 
+export { addDays, daysBetween, fromMin, toMin, weekday, weekStart } from './dates';
+
 export interface PlanItem {
   id: string;
   date: string;
@@ -76,10 +78,16 @@ export interface FixedEvent {
   official?: boolean;
 }
 
+/** Said in the page after a change to the plan, its courses, exams or classes. */
+export const PLAN_CHANGED = 'zanora-plan';
+
 /** Calls the planner API in one university. */
 export function plannerApi(universityId: string) {
-  const call = <T>(path: string, method = 'GET', body?: unknown) =>
-    api<T>(`/planner${path}`, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const call = async <T>(path: string, method = 'GET', body?: unknown) => {
+    const r = await api<T>(`/planner${path}`, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    if (method !== 'GET') window.dispatchEvent(new Event(PLAN_CHANGED));
+    return r;
+  };
   /** For what can take a reminder away: the count beside the bell is read again. */
   const settles = <T>(path: string, method: string, body?: unknown) =>
     call<T>(path, method, body).then((r) => {
@@ -109,19 +117,3 @@ export function plannerApi(universityId: string) {
   };
 }
 export type PlannerApi = ReturnType<typeof plannerApi>;
-
-
-// ---- Dates as YYYY-MM-DD, worked out at UTC midnight so they never shift a day ----
-
-export const addDays = (d: string, n: number) => {
-  const t = new Date(`${d}T00:00:00Z`);
-  t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
-};
-export const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
-/** Monday of the week that d falls in. */
-export const weekStart = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
-
-export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-export const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-

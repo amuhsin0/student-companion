@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  ArrowLeft, Bot, Check, CheckCheck, ChevronRight, CircleAlert, CloudCheck, CloudDownload, CloudUpload, Download, FileText, FileUp, Files,
+  ArrowLeft, Bot, Check, CheckCheck, ChevronRight, CircleAlert, CloudCheck, CloudDownload, CloudUpload, Download, FilePdf, FileText, FileUp, Files,
   FolderInput, FolderOpen, FolderOutput, FolderPlus, HardDrive, ImageIcon, ImagePlus, LayoutGrid, List, Mic, Music, Pause, PencilLine, Play,
   Plus, RotateCw, SquareCheckBig, Trash2, X, type IconType,
 } from '@/components/icons';
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
 import { folderColor, freeFolderColor, type CoursesApi, type Folder } from '@/lib/courses';
-import { clock, filesApi, openDocument, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Storage, type StudyFile } from '@/lib/files';
+import { clock, filesApi, openDocument, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type OwnKind, type Storage, type StudyFile } from '@/lib/files';
 import { isOfflineError, useOffline } from '@/lib/network';
 import { keepKey, useKept, useWaiting, type Waiting } from '@/lib/offline-store';
 import { onSent, retryWaiting } from '@/lib/outbox';
@@ -22,16 +22,17 @@ import { useAuth } from './auth-provider';
 import { FolderCard, FolderMenu, FolderNameForm, FolderRow, NewFolderButton, type FolderChange } from './folders';
 import { useI18n } from './i18n-provider';
 import { Menu, MenuChoice, MenuItem, MenuSeparator, MENU_ITEMS } from './menu';
+import { PdfMaker, type FromPhoto } from './pdf-maker';
 import { prepareReader, Reader } from './reader';
 import { PanelHead, Skeleton } from './ui';
 
 type Run = <T>(fn: () => Promise<T>) => Promise<T | undefined>;
 type View = 'grid' | 'list';
 
-/** One thing in the box: a course material (a PDF or text file), or one of the person's own photos or recordings. */
+/** One thing in the box: a course material (a PDF or text file), or one of the person's own photos, recordings or PDFs. */
 type Item =
   | { key: string; kind: 'doc'; title: string; createdAt: string; folderId: string | null; doc: CourseDocument }
-  | { key: string; kind: 'photo' | 'audio'; title: string; createdAt: string; folderId: string | null; file: StudyFile };
+  | { key: string; kind: OwnKind; title: string; createdAt: string; folderId: string | null; file: StudyFile };
 
 const VIEW_KEY = 'zanora-files-view';
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
@@ -174,8 +175,10 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const [papers, setPapers] = useState<CourseDocument[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  // The course material open in the reader.
-  const [reading, setReading] = useState<CourseDocument | null>(null);
+  // The course material, or the person's own PDF, open in the reader.
+  const [reading, setReading] = useState<CourseDocument | StudyFile | null>(null);
+  // Making a PDF from photos: those it starts with, and the folder it goes in.
+  const [scanning, setScanning] = useState<{ from: FromPhoto[]; into: string | null } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   // How far each file being saved to the device is.
   const [saving, setSaving] = useState<Record<string, number>>({});
@@ -331,8 +334,15 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     if (failed) openError(failed);
   };
 
+  // The chosen photos as one PDF, in the order they were added.
+  const photosChosen = chosenItems.flatMap((i) => (i.kind === 'photo' ? [i.file] : [])).reverse();
+  const makeFromChosen = () => {
+    setScanning({ from: photosChosen.map((f) => ({ get: () => openFile(store, f) })), into: at });
+    stopPicking();
+  };
+
   // ---- Adding ----
-  const send = (into: string | null, label: string, make: () => Promise<{ kind: 'photo' | 'audio'; blob: Blob; thumb?: string | null; durationSec?: number | null; filename: string }>) =>
+  const send = (into: string | null, label: string, make: () => Promise<{ kind: OwnKind; blob: Blob; thumb?: string | null; durationSec?: number | null; filename: string }>) =>
     start(courseId, label, async (progress) => {
       const { blob, ...meta } = await make();
       const f = await store.send({ ...meta, title: label, courseId, folderId: into }, blob, progress);
@@ -482,10 +492,10 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     if (faded(item)) return setError(tn.notKept);
     if (item.kind === 'photo') setViewing(item.file.id);
     else if (item.kind === 'audio') void player.toggle(item.file);
-    else if (item.kind === 'doc') setReading(item.doc);
+    else setReading(item.kind === 'doc' ? item.doc : item.file);
   };
   // A course with PDFs: the reader's code is fetched while the person looks around, so the first PDF opens at once.
-  const hasPdf = !!papers?.some(isPdf);
+  const hasPdf = !!papers?.some(isPdf) || !!mine?.some((f) => f.kind === 'pdf');
   useEffect(() => {
     if (!hasPdf) return;
     const id = window.setTimeout(prepareReader, 2500);
@@ -536,7 +546,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     const f = item.file;
     if (!long) return shortDate(f.createdAt);
     const length = player.current === f.id && player.length ? player.length : f.durationSec;
-    return parts([f.kind === 'audio' && length ? clock(length) : '', longDate(f.createdAt), fileSize(f.size)]);
+    return parts([f.kind === 'audio' && length ? clock(length) : f.kind === 'pdf' ? 'PDF' : '', longDate(f.createdAt), fileSize(f.size)]);
   };
   const labelOf = (item: Item) => {
     const up = uploadOf(item);
@@ -620,6 +630,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
           <button type="button" disabled={recording} onClick={record} className="btn-primary"><Mic size={19} aria-hidden />{tf.record}</button>
           <Menu label={ts.addMenu} text={t.common.add} icon={Plus}>
             <MenuItem icon={ImagePlus} onSelect={() => photoInput.current?.click()}>{tf.addPhotos}</MenuItem>
+            <MenuItem icon={FilePdf} onSelect={() => setScanning({ from: [], into: at })}>{t.pdf.title}</MenuItem>
             <MenuItem icon={Music} onSelect={() => soundInput.current?.click()}>{tf.addSound}</MenuItem>
             {course.canEdit && <MenuItem icon={FileUp} onSelect={() => paperInput.current?.click()}>{ts.uploadMaterial}</MenuItem>}
             {!current && (
@@ -717,6 +728,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
         <PickBar
           n={chosenItems.length} bulk={bulk} folders={folders ?? []} deletable={chosenItems.filter(mayChange).length}
           keepable={offline ? 0 : chosenItems.filter((i) => !onDevice(i)).length}
+          onPdf={photosChosen.length ? makeFromChosen : null}
           onMove={(folder) => void moveMany(folder)} onDelete={() => void removeMany()} onKeep={() => void keepMany()} onDone={stopPicking}
         />
       ) : playing && <NowPlaying f={playing} player={player} />}
@@ -731,7 +743,15 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
 
       {player.element}
       {reading && (
-        <Reader id={reading.id} title={reading.title} filename={reading.filename} pdf={isPdf(reading)} load={(progress) => openDocument(store, reading, progress)} onClose={() => setReading(null)} />
+        'kind' in reading
+          ? <Reader id={reading.id} title={reading.title} filename={saveName(reading)} pdf load={(progress) => openFile(store, reading, progress)} onClose={() => setReading(null)} />
+          : <Reader id={reading.id} title={reading.title} filename={reading.filename} pdf={isPdf(reading)} load={(progress) => openDocument(store, reading, progress)} onClose={() => setReading(null)} />
+      )}
+      {scanning && (
+        <PdfMaker
+          title={`${course.title.slice(0, 100)} · ${date(new Date(), { day: 'numeric', month: 'short' })}`} from={scanning.from} onClose={() => setScanning(null)}
+          onMade={({ title, ...pdf }) => void send(scanning.into, title, async () => ({ kind: 'pdf', ...pdf }))}
+        />
       )}
       {viewing && (
         <Viewer
@@ -871,6 +891,16 @@ function Preview({ item, play }: { item: Item; play: Play }) {
       </span>
     );
   }
+  if (item.kind === 'pdf') {
+    return (
+      <span className="absolute inset-0 bg-bg-subtle">
+        {item.file.thumb
+          ? <img src={item.file.thumb} alt="" loading="lazy" className="size-full object-cover object-top transition-transform duration-300 group-hover:scale-105" />
+          : <span className="grid size-full place-items-center text-error"><FilePdf size={34} aria-hidden /></span>}
+        <span aria-hidden className="absolute bottom-2 start-2 rounded-md bg-error-fill px-1.5 py-0.5 text-3xs font-bold tracking-wide text-white">PDF</span>
+      </span>
+    );
+  }
   if (item.kind !== 'doc') return null;
   const d = item.doc;
   const pdf = isPdf(d);
@@ -956,6 +986,9 @@ function Thumb({ item, play }: { item: Item; play: Play }) {
   }
   if (item.kind === 'audio') {
     return <span aria-hidden className="tone-navy grid size-11 shrink-0 place-items-center rounded-full text-white shadow-sm"><PlayIcon play={play} size={20} /></span>;
+  }
+  if (item.kind === 'pdf') {
+    return <span aria-hidden className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl bg-error/10 text-error"><FilePdf size={26} /></span>;
   }
   if (item.kind !== 'doc') return null;
   const pdf = isPdf(item.doc);
@@ -1080,9 +1113,10 @@ function BarButton({ icon: Icon, label, title, onClick, disabled, danger = false
  * What can be done to the files chosen: move them to a folder, keep them on this device for offline, or delete them. Stays
  * in view while scrolling.
  */
-function PickBar({ n, bulk, folders, deletable, keepable, onMove, onDelete, onKeep, onDone }: {
+function PickBar({ n, bulk, folders, deletable, keepable, onPdf, onMove, onDelete, onKeep, onDone }: {
   n: number; bulk: { done: number; total: number; keeping?: boolean } | null; folders: Folder[]; deletable: number; keepable: number;
-  onMove: (to: string | null) => void; onDelete: () => void; onKeep: () => void; onDone: () => void;
+  /** Makes a PDF of the photos among them; null when there are none. */
+  onPdf: (() => void) | null; onMove: (to: string | null) => void; onDelete: () => void; onKeep: () => void; onDone: () => void;
 }) {
   const { t, fill, plural } = useI18n();
   const ts = t.study;
@@ -1105,6 +1139,7 @@ function PickBar({ n, bulk, folders, deletable, keepable, onMove, onDelete, onKe
             ))}
           </Menu>
         )}
+        <BarButton icon={FilePdf} label={t.pdf.make} disabled={!idle || !onPdf} onClick={() => onPdf?.()} />
         <BarButton icon={CloudDownload} label={t.offline.keepOffline} title={t.offline.keepMany} disabled={!idle || !keepable} onClick={onKeep} />
         <BarButton icon={Trash2} label={t.common.delete} danger disabled={!idle || !deletable} onClick={onDelete} />
       </div>

@@ -36,6 +36,8 @@ final class Alarms {
     private static final String SOUNDS = "sounds";
     /** The sounds picked on this phone: their names, titles and what they are for (OwnSounds.java). */
     private static final String PICKED = "own";
+    /** On the timer: the phone is kept quiet until it ends (Quiet.java). To the page: whether Android allows that. */
+    private static final String QUIET = "quiet";
     private static final int MOST = 20;
     private static final long MINUTE = 60_000L;
     /** One that was due while the phone was off or restarting still rings if it is no later than this. */
@@ -44,7 +46,7 @@ final class Alarms {
     private Alarms() {}
 
     /** Kept where it can be read before the phone is first unlocked after a restart: an alarm must ring then too. */
-    private static SharedPreferences prefs(Context c) {
+    static SharedPreferences prefs(Context c) {
         return c.createDeviceProtectedStorageContext().getSharedPreferences("zanora-alarms", Context.MODE_PRIVATE);
     }
 
@@ -109,7 +111,7 @@ final class Alarms {
             }
             out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms)
                     .put("sounds", new JSONObject().put("timer", timerSound(state)).put("notice", noticeSound(c)).put("set", Sounds.SET))
-                    .put(PICKED, own(state)).put("push", AppPush.forPage(c));
+                    .put(PICKED, own(state)).put("push", AppPush.forPage(c)).put(QUIET, Quiet.allowed(c)).put(Glance.GLANCE, Glance.forPage(c));
             if (picked != null) out.put("picked", picked);
         } catch (JSONException e) {
             return "";
@@ -197,14 +199,36 @@ final class Alarms {
         JSONObject timer = in.optJSONObject("timer");
         long end = timer == null ? 0 : timer.optLong("at");
         if (end > now && end < now + 24 * 60 * MINUTE) {
-            state.put("timer", new JSONObject().put("at", end).put("title", cut(timer.optString("title"), 120)).put("body", cut(timer.optString("body"), 200)));
+            state.put("timer", new JSONObject().put("at", end).put("title", cut(timer.optString("title"), 120)).put("body", cut(timer.optString("body"), 200)).put(QUIET, timer.optBoolean(QUIET)));
         } else {
             state.remove("timer");
         }
         keepOwn(c, state, in.optJSONArray(PICKED));
         save(c, state);
         schedule(c, state);
+        Quiet.follow(c, wantsQuiet(state));
+        Glance.take(c, in);
         Notices.useSound(c);
+    }
+
+    /** The person has just allowed a quiet phone, with the timer running: it is quiet from now on. */
+    static void quietNow(Context c) {
+        JSONObject state = load(c);
+        JSONObject timer = state.optJSONObject("timer");
+        if (timer == null) return;
+        try {
+            timer.put(QUIET, true);
+        } catch (JSONException e) {
+            return;
+        }
+        save(c, state);
+        Quiet.follow(c, wantsQuiet(state));
+    }
+
+    /** Whether a timer is running that the phone is to be quiet for. */
+    private static boolean wantsQuiet(JSONObject state) {
+        JSONObject timer = state.optJSONObject("timer");
+        return timer != null && timer.optBoolean(QUIET) && timer.optLong("at") > System.currentTimeMillis();
     }
 
     private static String timerSound(JSONObject state) {
@@ -259,6 +283,7 @@ final class Alarms {
             }
         }
         schedule(c, state);
+        Quiet.follow(c, wantsQuiet(state));
     }
 
     /** Asks Android for the first one; when it rings, the next is asked for. */
@@ -333,6 +358,8 @@ final class Alarms {
         }
         save(c, state);
         schedule(c, state);
+        // Before the bell: the phone is itself again when it rings.
+        Quiet.follow(c, wantsQuiet(state));
         // An alarm wins over the end of the timer: it rings until it is stopped.
         if (label != null) RingService.start(c, label, sound);
         else if (timer != null) RingService.startTimer(c, timer.optString("title"), timer.optString("body"), timerSound(state));

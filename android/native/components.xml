@@ -25,6 +25,44 @@
                 <data android:scheme="zanora" android:host="sound"/>
             </intent-filter>
         </activity>
+        <!-- Where the person allows a quiet phone during the focus timer (android/native/Quiet.java). -->
+        <activity android:name=".AllowQuietActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="zanora" android:host="quiet"/>
+            </intent-filter>
+        </activity>
+        <!-- The widget on the Home screen (android/native/Glance.java), and the page's way to put one there. -->
+        <receiver android:name=".GlanceWidget"
+            android:exported="false"
+            android:label="@string/glance_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/glance_widget"/>
+        </receiver>
+        <activity android:name=".AddWidgetActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="zanora" android:host="widget"/>
+            </intent-filter>
+        </activity>
         <provider android:name=".SoundProvider"
             android:authorities="com.aistudentcompanion.app.sounds"
             android:exported="false"

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
-import { FILE_MAX_BYTES, FILE_PART_BYTES, partsOf, type FileBegin, type FileKind, type FilePatch, type FileQuery } from '@sc/schemas';
+import { FILE_MAX_BYTES, FILE_PART_BYTES, OWN_FILE_KINDS, partsOf, type FileBegin, type FileKind, type FilePatch, type FileQuery } from '@sc/schemas';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { restoredId } from '../common/restored-id.js';
@@ -19,7 +19,11 @@ const UNKNOWN = 'application/octet-stream';
 /** An upload nobody finished is cleared away after this long. */
 const ABANDONED_MS = 24 * 3600_000;
 
-const TOO_BIG: Record<FileKind, string> = { audio: 'Recordings can be up to 60 MB', photo: 'Photos can be up to 15 MB', upload: 'Files can be up to 15 MB' };
+const TOO_BIG: Record<FileKind, string> = { audio: 'Recordings can be up to 60 MB', photo: 'Photos can be up to 15 MB', pdf: 'PDFs can be up to 30 MB', upload: 'Files can be up to 15 MB' };
+
+const WRONG_KIND: Record<Exclude<FileKind, 'upload'>, string> = {
+  photo: 'Choose a photo (JPG, PNG, WebP, GIF or HEIC)', audio: 'Choose a sound recording (M4A, MP3, WAV, OGG or WebM)', pdf: 'This is not a PDF file',
+};
 
 type FileRow = { id: string; kind: string; courseId: string | null; noteId: string | null; folderId: string | null; title: string; filename: string; mime: string; size: number; parts: number; durationSec: number | null; thumb: Uint8Array | null; createdAt: Date };
 const dto = (f: FileRow) => ({
@@ -28,7 +32,7 @@ const dto = (f: FileRow) => ({
 });
 
 /**
- * A person's own photos and voice recordings on their courses and notes. Row-level security keeps each file to the person who
+ * A person's own photos, voice recordings and PDFs on their courses and notes. Row-level security keeps each file to the person who
  * added it. The bytes are kept in parts (see FileStore for where), because the host limits each request to about 4.5 MB.
  */
 @Injectable()
@@ -42,7 +46,7 @@ export class FilesService {
   list(q: FileQuery) {
     return this.db.tx(async (tx) => {
       const files = await tx.studyFile.findMany({
-        where: { status: 'ready', kind: { in: ['photo', 'audio'] }, ...(q.courseId ? { courseId: q.courseId } : { noteId: q.noteId! }) },
+        where: { status: 'ready', kind: { in: [...OWN_FILE_KINDS] }, ...(q.courseId ? { courseId: q.courseId } : { noteId: q.noteId! }) },
         orderBy: { createdAt: 'desc' },
       });
       return { files: files.map(dto), storage: await this.storage(tx) };
@@ -71,7 +75,7 @@ export class FilesService {
       const f = await tx.studyFile.create({
         data: {
           ...(id ? { id } : {}), ...who(), kind, title: body.title, filename: body.filename.replace(/[\\/]/g, '_'), mime: UNKNOWN, size: body.size, parts: partsOf(body.size),
-          courseId: body.courseId ?? null, noteId: body.noteId ?? null, folderId: kind === 'upload' ? null : (body.folderId ?? null), durationSec: body.durationSec ?? null, thumb: thumb && kind === 'photo' ? new Uint8Array(thumb) : null,
+          courseId: body.courseId ?? null, noteId: body.noteId ?? null, folderId: kind === 'upload' ? null : (body.folderId ?? null), durationSec: body.durationSec ?? null, thumb: thumb && (kind === 'photo' || kind === 'pdf') ? new Uint8Array(thumb) : null,
         },
       });
       return { id: f.id, parts: f.parts, partBytes: FILE_PART_BYTES };
@@ -108,7 +112,7 @@ export class FilesService {
       if ((await tx.studyFilePart.count({ where: { fileId: id } })) !== f.parts) throw new BadRequestException('Part of the file is missing. Try again.');
       const type = typeOf(f.mime);
       if (f.kind !== 'upload' && type?.kind !== f.kind) {
-        throw new UnsupportedMediaTypeException(f.kind === 'photo' ? 'Choose a photo (JPG, PNG, WebP, GIF or HEIC)' : 'Choose a sound recording (M4A, MP3, WAV, OGG or WebM)');
+        throw new UnsupportedMediaTypeException(WRONG_KIND[f.kind as keyof typeof WRONG_KIND]);
       }
       // The saved name ends in what the file really is, so it opens on the device it is saved to.
       const filename = f.kind === 'upload' ? f.filename : `${f.filename.replace(/\.[A-Za-z0-9]{1,5}$/, '') || f.kind}.${type!.ext}`;
@@ -158,7 +162,7 @@ export class FilesService {
     return { originalname: f.filename, buffer: Buffer.concat(await Promise.all(parts.map((p) => this.store.read(p)))), size: f.size };
   }
 
-  /** How much of their space this person's photos and recordings take up, with the course materials in their personal space. */
+  /** How much of their space this person's files take up, with the course materials in their personal space. */
   async storage(tx: Tx) {
     const files = await tx.studyFile.aggregate({ _sum: { size: true } });
     const documents = ctx().personal ? await tx.document.aggregate({ _sum: { size: true } }) : null;

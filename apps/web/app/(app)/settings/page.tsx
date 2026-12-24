@@ -9,6 +9,7 @@ import { AccentPicker, TextSizePicker, ThemeToggle } from '@/components/theme-to
 import { EmptyState, IconTile, LoadingBlock, PageHeader, PanelHead, Skeleton, type Tone } from '@/components/ui';
 import { api } from '@/lib/auth';
 import { NotificationSettings } from '@/components/notification-settings';
+import { WidgetCard } from '@/components/widget-card';
 import { TUTOR_ON } from '@/lib/features';
 import { rich } from '@/lib/i18n/rich';
 import { getMe } from '@/lib/me';
@@ -59,6 +60,7 @@ export default function SettingsPage() {
           <TwoStep isAdmin={me.memberships.some((m) => m.university.kind === 'university' && m.role.endsWith('ADMIN'))} />
           {me.memberships.some((m) => m.university.kind === 'university') && <Spaces me={me} />}
           {me.memberships[0] && <NotificationSettings uni={me.memberships[0].university.id} />}
+          <WidgetCard />
           {me.emailAvailable && <EmailCard email={me.user.email} on={me.user.emailDigest} />}
           {TUTOR_ON && me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
           {me.memberships[0] && <BackupCard uni={me.memberships[0].university.id} email={me.user.email} onRestored={() => { setRestored((n) => n + 1); void load(true); }} />}

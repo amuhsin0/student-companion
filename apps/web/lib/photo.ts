@@ -13,7 +13,8 @@ async function isHeic(file: Blob) {
   return text.startsWith('ftyp') && /hei|hev|mif1|msf1/.test(text.slice(4));
 }
 
-async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
+/** A picture this browser can draw. */
+export async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
@@ -40,7 +41,7 @@ async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   throw fail('Choose a photo (JPG, PNG, WebP, GIF or HEIC)');
 }
 
-const sizeOf = (p: ImageBitmap | HTMLImageElement) => (p instanceof HTMLImageElement ? { w: p.naturalWidth, h: p.naturalHeight } : { w: p.width, h: p.height });
+export const sizeOf = (p: ImageBitmap | HTMLImageElement) => (p instanceof HTMLImageElement ? { w: p.naturalWidth, h: p.naturalHeight } : { w: p.width, h: p.height });
 
 async function draw(picture: ImageBitmap | HTMLImageElement, longest: number, quality: number): Promise<Shot> {
   const { w, h } = sizeOf(picture);
@@ -84,7 +85,7 @@ export async function photoToKeep(file: Blob): Promise<{ blob: Blob; thumb: stri
   return { blob, thumb: thumb.length <= 60_000 ? thumb : await toBase64((await draw(picture, 240, 0.5)).blob) };
 }
 
-async function toBase64(blob: Blob) {
+export async function toBase64(blob: Blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let text = '';
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));

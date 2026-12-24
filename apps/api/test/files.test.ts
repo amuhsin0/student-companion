@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { DbService } from '../src/common/db.service.js';
 import { createApp } from '../src/create-app.js';
 import { AUDIO, PHOTO, testConfig, THUMB } from './helpers.js';
+import { makePdf } from './make-pdf.js';
 import { SEED } from './seed.js';
 
 // Course colours, optional codes and cover photos; the departments of a personal space; and a person's own photos and recordings.
@@ -200,6 +201,32 @@ describe('photos and voice recordings', () => {
     expect((await me.send('put', `/files/${b.id}/parts/1`, AUDIO)).status).toBe(400);
     // A half-sent file is not shown.
     expect((await me.call('get', `/files?courseId=${course}`)).body.files).toHaveLength(1);
+  });
+
+  it('keeps a PDF made from photos, private and with a picture of its first page', async () => {
+    const pdf = Buffer.concat([makePdf(['Homework']), Buffer.alloc(FILE_PART_BYTES, 32)]);
+    const r = await me.add({ kind: 'pdf', title: 'Homework 3', filename: 'Homework 3.pdf', courseId: course, thumb: THUMB.toString('base64') }, pdf);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ kind: 'pdf', title: 'Homework 3', mime: 'application/pdf', size: pdf.length, parts: 2 });
+    expect(r.body.thumb).toMatch(/^data:image\/jpeg;base64,/);
+    expect((await me.call('get', `/files?courseId=${course}`)).body.files.map((f: { kind: string }) => f.kind).sort()).toEqual(['pdf', 'photo']);
+    // Not one of the course's materials.
+    expect((await me.call('get', `/courses/${course}/documents`)).body).toHaveLength(0);
+    const parts = await Promise.all([0, 1].map((n) => me.bytes(`/files/${r.body.id}/parts/${n}`)));
+    expect(Buffer.compare(Buffer.concat(parts.map((p) => p.body as Buffer)), pdf)).toBe(0);
+    expect((await other.call('get', `/files/${r.body.id}/parts/0`)).status).toBe(404);
+    // In a folder it counts like the others.
+    const folder = (await me.call('post', `/courses/${course}/folders`, { name: 'Homework' })).body.id;
+    expect((await me.call('patch', `/files/${r.body.id}`, { folderId: folder })).body.folderId).toBe(folder);
+    expect((await me.call('get', `/courses/${course}/folders`)).body.find((x: { id: string }) => x.id === folder).count).toBe(1);
+    // By its content, not its name; and no larger than 30 MB.
+    const not = await me.add({ kind: 'pdf', courseId: course }, PHOTO);
+    expect([not.status, not.body.message]).toEqual([415, 'This is not a PDF file']);
+    expect((await me.add({ kind: 'photo', courseId: course }, pdf.subarray(0, 2000))).status).toBe(415);
+    const large = await me.call('post', '/files', { kind: 'pdf', title: 'x', filename: 'x', size: 30 * 1024 * 1024 + 1, courseId: course });
+    expect([large.status, large.body.message]).toEqual([413, 'PDFs can be up to 30 MB']);
+    expect((await me.call('delete', `/files/${r.body.id}`)).status).toBeLessThan(300);
+    await me.call('delete', `/folders/${folder}`);
   });
 
   it('stops at the person’s storage limit, and clears uploads that were never finished', async () => {

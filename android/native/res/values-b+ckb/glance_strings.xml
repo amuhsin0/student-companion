@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glance_name">ڕۆژەکەم</string>
+    <string name="glance_about">وانە و دانیشتنی خوێندن و ئیمتیحانی داهاتووت</string>
+    <string name="glance_open">ZANORA بکەرەوە بۆ بینینی ڕۆژەکەت</string>
+    <string name="glance_day">پێنجشەممە، 24 کانوونی یەکەم</string>
+    <string name="glance_class">وانە</string>
+    <string name="glance_class_title">بازنە ئەلیکترۆنییەکان</string>
+    <string name="glance_class_when">ئەمڕۆ · ⁦10:00–11:30⁩</string>
+    <string name="glance_study">خوێندن</string>
+    <string name="glance_study_title">خوێندن: دایۆد</string>
+    <string name="glance_study_when">ئەمڕۆ · ⁦16:00–16:45⁩</string>
+    <string name="glance_exam">ئیمتیحان</string>
+    <string name="glance_exam_title">ئیمتیحانی نیوەی وەرز</string>
+    <string name="glance_exam_when">دوای 3 ڕۆژ</string>
+</resources>

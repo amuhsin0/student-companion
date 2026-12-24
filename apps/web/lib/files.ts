@@ -1,6 +1,6 @@
 'use client';
 
-// A person's own photos and voice recordings (the API's /files routes). Files go up and come down in parts of 3 MB, because
+// A person's own photos, voice recordings and PDFs (the API's /files routes). Files go up and come down in parts of 3 MB, because
 // the host limits each request to about 4.5 MB. Without the internet, a new photo or recording waits on this device and is
 // sent later (lib/outbox.ts); files opened once are kept on the device, so they open offline too (lib/offline-store.ts).
 import { api, apiResponse } from './auth';
@@ -9,8 +9,12 @@ import {
   addWaiting, asFile, forgetFile, isWaitingId, keepFile, keepKey, keptFile, lostConnection, removeWaiting, savedUser, updateWaiting, waitingAt, waitingBlob,
 } from './offline-store';
 
+/** What a person keeps for themselves. A PDF is one made here from their photos. */
+export type OwnKind = 'photo' | 'audio' | 'pdf';
+const OWN_KINDS: OwnKind[] = ['photo', 'audio', 'pdf'];
+const USUAL_MIME: Record<OwnKind, string> = { photo: 'image/jpeg', audio: 'audio/webm', pdf: 'application/pdf' };
 export interface StudyFile {
-  id: string; kind: 'photo' | 'audio'; courseId: string | null; noteId: string | null; folderId: string | null; title: string; filename: string; mime: string; size: number; parts: number;
+  id: string; kind: OwnKind; courseId: string | null; noteId: string | null; folderId: string | null; title: string; filename: string; mime: string; size: number; parts: number;
   durationSec: number | null; thumb: string | null; createdAt: string;
   /** Still only on this device, waiting to be uploaded (its id starts with "local-"). */
   waiting?: boolean;
@@ -19,7 +23,7 @@ export interface Storage { used: number; limit: number }
 /** A course or a note: what a photo or recording is kept on. */
 export type Place = { courseId: string } | { noteId: string };
 export interface NewFile {
-  kind: 'photo' | 'audio' | 'upload'; title: string; filename: string; durationSec?: number | null; thumb?: string | null;
+  kind: OwnKind | 'upload'; title: string; filename: string; durationSec?: number | null; thumb?: string | null;
   courseId?: string | null; noteId?: string | null; folderId?: string | null; restoreOf?: string;
 }
 
@@ -73,15 +77,15 @@ export function filesApi(universityId: string) {
       throw e;
     }
   };
-  /** Keeps a photo or recording on this device until it can be sent. Null where it cannot be kept. */
+  /** Keeps a photo, recording or PDF on this device until it can be sent. Null where it cannot be kept. */
   const queue = async (meta: NewFile, blob: Blob): Promise<StudyFile | null> => {
     const user = savedUser()?.id;
-    if (!user || (meta.kind !== 'photo' && meta.kind !== 'audio') || meta.restoreOf) return null;
+    if (!user || meta.kind === 'upload' || meta.restoreOf) return null;
     try {
       const w = await addWaiting({
         user, uni: universityId, kind: meta.kind, courseId: meta.noteId ? null : meta.courseId ?? null, noteId: meta.noteId ?? null,
         folderId: meta.noteId ? null : meta.folderId ?? null, title: meta.title.slice(0, 200), filename: meta.filename.slice(0, 200),
-        mime: blob.type || (meta.kind === 'audio' ? 'audio/webm' : 'image/jpeg'), size: blob.size, durationSec: meta.durationSec ?? null, thumb: meta.thumb ?? null,
+        mime: blob.type || USUAL_MIME[meta.kind], size: blob.size, durationSec: meta.durationSec ?? null, thumb: meta.thumb ?? null,
       }, blob);
       return asFile(w);
     } catch {
@@ -93,7 +97,7 @@ export function filesApi(universityId: string) {
     /** The files on a course or note, with those still waiting on this device to be uploaded. */
     list: async (at: Place) => {
       const r = await call<{ files: StudyFile[]; storage: Storage }>(`/files?${new URLSearchParams(at)}`);
-      return { ...r, files: [...r.files, ...(await waitingAt(at, ['photo', 'audio'])).map(asFile)] };
+      return { ...r, files: [...r.files, ...(await waitingAt(at, OWN_KINDS)).map(asFile)] };
     },
     rename: async (id: string, title: string) => (isWaitingId(id) ? asFile(await updateWaiting(id, { title })) : call<StudyFile>(`/files/${id}`, 'PATCH', { title })),
     /** Into one of the person's folders on its course, or out of it (null). */
@@ -104,7 +108,7 @@ export function filesApi(universityId: string) {
       void forgetFile(keepKey('file', id));
     },
     /**
-     * Sends a file in parts. onProgress gets the share done, 0 to 1. Without the internet a photo or recording waits on
+     * Sends a file in parts. onProgress gets the share done, 0 to 1. Without the internet a photo, recording or PDF waits on
      * this device instead, and comes back as a waiting file (`queue: false`: fail instead, for sending what waited).
      */
     send: async (meta: NewFile, blob: Blob, onProgress?: (share: number) => void, opts: { queue?: boolean } = {}): Promise<StudyFile> => {

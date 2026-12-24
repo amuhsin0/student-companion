@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@sc/db';
-import type { FolderInput, FolderPatch } from '@sc/schemas';
+import { OWN_FILE_KINDS, type FolderInput, type FolderPatch } from '@sc/schemas';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { visibleCourse } from '../courses/courses.service.js';
@@ -12,7 +12,7 @@ const MOST = 50;
 
 type FolderRow = { id: string; courseId: string; name: string; color: string | null; position: number; _count?: { files: number; places: number } };
 const dto = (f: FolderRow) => ({ id: f.id, courseId: f.courseId, name: f.name, color: f.color, position: f.position, count: (f._count?.files ?? 0) + (f._count?.places ?? 0) });
-const counted = { _count: { select: { files: { where: { status: 'ready', kind: { in: ['photo', 'audio'] } } }, places: true } } } satisfies Prisma.CourseFolderInclude;
+const counted = { _count: { select: { files: { where: { status: 'ready', kind: { in: [...OWN_FILE_KINDS] } } }, places: true } } } satisfies Prisma.CourseFolderInclude;
 
 /**
  * A person's own folders on a course, to sort its files into: their photos and recordings, and the course's materials.

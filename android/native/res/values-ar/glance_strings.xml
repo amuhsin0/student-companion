@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glance_name">يومي</string>
+    <string name="glance_about">محاضرتك وجلسة دراستك وامتحانك القادم</string>
+    <string name="glance_open">افتح ZANORA لترى يومك</string>
+    <string name="glance_day">الخميس، 24 كانون الأول</string>
+    <string name="glance_class">محاضرة</string>
+    <string name="glance_class_title">الدوائر الإلكترونية</string>
+    <string name="glance_class_when">اليوم · ⁦10:00–11:30⁩</string>
+    <string name="glance_study">دراسة</string>
+    <string name="glance_study_title">دراسة: الدايود</string>
+    <string name="glance_study_when">اليوم · ⁦16:00–16:45⁩</string>
+    <string name="glance_exam">امتحان</string>
+    <string name="glance_exam_title">امتحان نصف الفصل</string>
+    <string name="glance_exam_when">بعد 3 أيام</string>
+</resources>

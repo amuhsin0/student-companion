@@ -1,7 +1,7 @@
-// What a photo or recording really is, from its first bytes. The name and type a browser sends are not trusted.
+// What a photo, a recording or a PDF really is, from its first bytes. The name and type a browser sends are not trusted.
 
 export interface Sniffed {
-  kind: 'photo' | 'audio';
+  kind: 'photo' | 'audio' | 'pdf';
   mime: string;
   ext: string;
 }
@@ -15,6 +15,7 @@ const SOUNDS: Record<string, string> = {
 export function typeOf(mime: string): Sniffed | null {
   if (PHOTOS[mime]) return { kind: 'photo', mime, ext: PHOTOS[mime] };
   if (SOUNDS[mime]) return { kind: 'audio', mime, ext: SOUNDS[mime] };
+  if (mime === 'application/pdf') return { kind: 'pdf', mime, ext: 'pdf' };
   return null;
 }
 
@@ -23,6 +24,7 @@ export function sniff(b: Uint8Array): Sniffed | null {
   if (b.length < 4) return null;
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return typeOf('image/jpeg');
   if (b[0] === 0x89 && at(1, 'PNG')) return typeOf('image/png');
+  if (at(0, '%PDF-')) return typeOf('application/pdf');
   if (at(0, 'GIF8')) return typeOf('image/gif');
   if (at(0, 'RIFF') && at(8, 'WEBP')) return typeOf('image/webp');
   if (at(0, 'RIFF') && at(8, 'WAVE')) return typeOf('audio/wav');

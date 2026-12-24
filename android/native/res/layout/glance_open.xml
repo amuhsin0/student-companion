@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget before it has anything to show, or when the app was not opened for two weeks. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/glance" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
+    android:gravity="center" android:padding="10dp" android:background="@drawable/glance_back">
+    <ImageView android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/notice_zanora" android:importantForAccessibility="no"/>
+    <TextView android:id="@+id/glance_words" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/notice_ink" android:maxLines="3" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginStart="11dp" android:text="@string/glance_open"/>
+</LinearLayout>

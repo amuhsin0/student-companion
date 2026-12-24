@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget with two or three rows, and the day above them where there is room. Glance.java adds the rows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/glance" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="10dp" android:background="@drawable/glance_back">
+    <LinearLayout android:id="@+id/glance_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingBottom="8dp">
+        <TextView android:id="@+id/glance_day" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/notice_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold"/>
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/notice_zanora" android:importantForAccessibility="no"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/glance_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"></LinearLayout>
+</LinearLayout>

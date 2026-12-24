@@ -1,14 +1,16 @@
 import { z } from 'zod';
 
-// A person's own photos and voice recordings, and large files on their way to becoming course materials. The host limits each
+// A person's own photos, voice recordings and PDFs, and large files on their way to becoming course materials. The host limits each
 // request to about 4.5 MB, so files are sent and fetched in parts of FILE_PART_BYTES (the last one may be shorter).
 
 export const FILE_PART_BYTES = 3 * 1024 * 1024;
-export const FILE_KINDS = ['photo', 'audio', 'upload'] as const;
+/** What a person keeps for themselves on a course or a note. A PDF is one the app made from their photos. */
+export const OWN_FILE_KINDS = ['photo', 'audio', 'pdf'] as const;
+export const FILE_KINDS = [...OWN_FILE_KINDS, 'upload'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 const MB = 1024 * 1024;
 /** The largest file of each kind. A recording is about 14 MB an hour. */
-export const FILE_MAX_BYTES: Record<FileKind, number> = { photo: 15 * MB, audio: 60 * MB, upload: 15 * MB };
+export const FILE_MAX_BYTES: Record<FileKind, number> = { photo: 15 * MB, audio: 60 * MB, pdf: 30 * MB, upload: 15 * MB };
 /** How many parts a file of this size is sent in. */
 export const partsOf = (size: number) => Math.max(1, Math.ceil(size / FILE_PART_BYTES));
 
@@ -24,7 +26,7 @@ export const FileBegin = z
     courseId: z.uuid().nullish(),
     noteId: z.uuid().nullish(),
     durationSec: z.number().int().min(0).max(86_400).nullish(),
-    /** A small preview of a photo: base64 of a JPEG, PNG or WebP. */
+    /** A small preview of a photo, or of a PDF's first page: base64 of a JPEG, PNG or WebP. */
     thumb: z.string().max(60_000).regex(/^[A-Za-z0-9+/]+={0,2}$/).nullish(),
     /** From a backup: the file this one replaces, so restoring twice does not add it twice. */
     restoreOf: z.uuid().optional(),

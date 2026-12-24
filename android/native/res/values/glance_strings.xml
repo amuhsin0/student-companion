@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glance_name">My day</string>
+    <string name="glance_about">Your next class, study session and exam</string>
+    <string name="glance_open">Open ZANORA to see your day</string>
+    <!-- An example, in the list of widgets. -->
+    <string name="glance_day">Thursday, 24 December</string>
+    <string name="glance_class">Class</string>
+    <string name="glance_class_title">Electronic Circuits</string>
+    <string name="glance_class_when">Today · 10:00–11:30</string>
+    <string name="glance_study">Study</string>
+    <string name="glance_study_title">Study: Diodes</string>
+    <string name="glance_study_when">Today · 16:00–16:45</string>
+    <string name="glance_exam">Exam</string>
+    <string name="glance_exam_title">Midterm</string>
+    <string name="glance_exam_when">In 3 days</string>
+</resources>

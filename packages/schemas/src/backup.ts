@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COURSE_COLORS, ENROLLMENT_ROLES, SESSION_KINDS, WebAddress } from './courses.js';
+import { OWN_FILE_KINDS } from './files.js';
 import { DEFAULT_NOTIFICATION_PREFS, STUDY_LEADS } from './notifications.js';
 import { ASSESSMENT_TYPES } from './planner.js';
 
@@ -111,7 +112,7 @@ export const Backup = z.object({
   links: rows(z.object({ id, courseId: id, name: text(80), url: WebAddress, createdAt: when })),
   documentPlaces: rows(z.object({ documentId: id, folderId: id })),
   files: rows(
-    z.object({ id, kind: z.enum(['photo', 'audio']), courseId: ref, noteId: ref, folderId: ref.default(null), title: text(200), filename: text(200), size: z.number().int().min(1), durationSec: z.number().int().min(0).nullable(), thumb: z.string().max(60_000).nullable() }),
+    z.object({ id, kind: z.enum(OWN_FILE_KINDS), courseId: ref, noteId: ref, folderId: ref.default(null), title: text(200), filename: text(200), size: z.number().int().min(1), durationSec: z.number().int().min(0).nullable(), thumb: z.string().max(60_000).nullable() }),
   ),
   documents: rows(z.object({ id, courseId: id, title: text(200), filename: text(200), size: z.number().int().min(1), aiEnabled: z.boolean() })),
   covers: z.array(id).max(2000).default([]),

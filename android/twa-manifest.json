@@ -19,8 +19,8 @@
   "monochromeIconUrl": "https://studentcompanion-app.vercel.app/badge.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": { "path": "./companion-release.keystore", "alias": "companion" },
-  "appVersionName": "1.7.0",
-  "appVersionCode": 9,
+  "appVersionName": "1.8.0",
+  "appVersionCode": 10,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://your-site.vercel.app/manifest.webmanifest",
@@ -35,5 +35,5 @@
   "fingerprints": [],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
-  "appVersion": "1.7.0"
+  "appVersion": "1.8.0"
 }

@@ -176,6 +176,9 @@ export function finishFocus() {
 
 export const closeFocus = () => set(IDLE);
 
+/** A session of the plan can be ticked off however long it took; other study counts from five minutes. */
+export const canKeep = (s: { target: FocusTarget; minutes: number }) => !!s.target.uni && (!!s.target.itemId || s.minutes >= MIN_SAVED);
+
 // ---- Keeping it in the plan --------------------------------------------------------------------
 
 const savedListeners = new Set<() => void>();
@@ -251,8 +254,13 @@ const setPanel = (next: typeof panel) => {
   panel = next;
   panelListeners.forEach((l) => l());
 };
+/** Over, with nothing in it to save: only a message is left, which gives way to a new timer. */
+const nothingToKeep = () => state.phase === 'ended' && state.kind === 'focus' && !canKeep(state);
 /** Opens the timer: to set one, or, when one is going, to look at it. */
-export const openFocus = (draft: FocusDraft = {}) => setPanel({ open: true, tab: 'timer', draft });
+export const openFocus = (draft: FocusDraft = {}) => {
+  if (nothingToKeep()) set(IDLE);
+  setPanel({ open: true, tab: 'timer', draft });
+};
 export const openAlarms = (adding = false) => setPanel({ open: true, tab: 'alarm', draft: {}, adding });
 export const showTab = (tab: PanelTab) => setPanel({ ...panel, tab, adding: false });
 export const closeFocusPanel = () => {
@@ -265,7 +273,7 @@ export const closeFocusPanel = () => {
  * only a break gives way. Says whether it started.
  */
 export function startNow(target: FocusTarget, minutes: number): boolean {
-  const free = state.phase === 'idle' || state.phase === 'saved' || state.kind === 'break';
+  const free = state.phase === 'idle' || state.phase === 'saved' || state.kind === 'break' || nothingToKeep();
   if (free) startFocus(target, minutes);
   openFocus();
   return free;

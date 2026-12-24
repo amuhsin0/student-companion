@@ -87,15 +87,23 @@ function page(event) {
   })());
 }
 
+/**
+ * The app's background workers all start from one file, and learn what to run from what follows the # in its address. An answer
+ * from the cache brings the address it was kept under, with the # of the worker that came first. A new answer has no address of
+ * its own, so each worker sees the one it was started with.
+ */
+const unnamed = (r) => new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers });
+
 /** The app's code: kept once fetched (its names change with every version). */
 function code(event) {
+  const give = event.request.destination === 'worker' ? unnamed : (r) => r;
   event.respondWith((async () => {
     const cache = await caches.open(STATIC);
     const saved = await cache.match(event.request, { ignoreVary: true });
-    if (saved) return saved;
+    if (saved) return give(saved);
     const r = await fetch(event.request);
     if (r.status === 200) event.waitUntil(cache.put(event.request, r.clone()).then(() => trim(cache, 800)).catch(() => {}));
-    return r;
+    return give(r);
   })());
 }
 

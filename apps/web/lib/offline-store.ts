@@ -8,7 +8,7 @@
 // - Changes made while offline (a task, an exam, a note…), which wait in a queue of their own (lib/changes.ts).
 // - The pages and the server's answers, which the service worker (public/sw.js) keeps in its own caches.
 import { useSyncExternalStore } from 'react';
-import type { StudyFile } from './files';
+import type { OwnKind, StudyFile } from './files';
 import { isOfflineError } from './network';
 import { realId } from './pending-ids';
 import type { CourseDocument } from './tutor';
@@ -122,7 +122,8 @@ export interface Waiting {
   /** Whose it is: only they see it, and it is sent only while they are signed in. */
   user: string;
   uni: string;
-  kind: 'photo' | 'audio' | 'doc';
+  /** doc: a course material. A PDF of the person's own is a pdf. */
+  kind: OwnKind | 'doc';
   courseId: string | null;
   noteId: string | null;
   folderId: string | null;
@@ -280,10 +281,10 @@ export async function waitingAt(at: { courseId: string } | { noteId: string }, k
   return waitingFor(user).filter((w) => kinds.includes(w.kind) && ('courseId' in at ? w.courseId === at.courseId && !w.noteId : !!w.noteId && realId(w.noteId) === realId(at.noteId)));
 }
 
-/** A waiting photo or recording, as the lists show it. */
+/** A waiting photo, recording or PDF, as the lists show it. Its small picture gets an address, as the server gives one with its own. */
 export const asFile = (w: Waiting): StudyFile => ({
-  id: w.id, kind: w.kind === 'audio' ? 'audio' : 'photo', courseId: w.courseId, noteId: w.noteId && realId(w.noteId), folderId: w.folderId && realId(w.folderId), title: w.title,
-  filename: w.filename, mime: w.mime, size: w.size, parts: 1, durationSec: w.durationSec, thumb: w.thumb, createdAt: w.createdAt, waiting: true,
+  id: w.id, kind: w.kind === 'doc' ? 'pdf' : w.kind, courseId: w.courseId, noteId: w.noteId && realId(w.noteId), folderId: w.folderId && realId(w.folderId), title: w.title,
+  filename: w.filename, mime: w.mime, size: w.size, parts: 1, durationSec: w.durationSec, thumb: w.thumb && `data:image/jpeg;base64,${w.thumb}`, createdAt: w.createdAt, waiting: true,
 });
 /** A waiting course material, as the lists show it. */
 export const asDoc = (w: Waiting): CourseDocument => ({

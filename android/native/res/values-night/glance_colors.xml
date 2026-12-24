@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="glance_from">#F0101A3A</color>
+    <color name="glance_to">#F01B1446</color>
+    <color name="glance_edge">#33FFFFFF</color>
+    <color name="glance_card_course">#3310B981</color>
+    <color name="glance_card_study">#383B82F6</color>
+    <color name="glance_card_exam">#38FB7185</color>
+</resources>

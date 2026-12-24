@@ -1,12 +1,12 @@
 'use client';
 
-import { AlarmClock, Check, Coffee, Minus, Pause, Play, Plus, Square, Timer, X } from '@/components/icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { chooseSound, soundFor, useAlarms } from '@/lib/alarm';
+import { AlarmClock, BellOff, Check, Coffee, Minus, Pause, Play, Plus, Square, Timer, X } from '@/components/icons';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { allowQuiet, askAppAgain, chooseQuiet, chooseSound, soundFor, useAlarms } from '@/lib/alarm';
 import { celebrate } from '@/lib/celebrate';
 import { clock } from '@/lib/files';
 import {
-  BREAK_PRESETS, FOCUS_PRESETS, MAX_MINUTES, MIN_MINUTES, MIN_SAVED, addMinutes, canHoldScreen, closeFocus, closeFocusPanel, finishFocus, followFocus,
+  BREAK_PRESETS, FOCUS_PRESETS, MAX_MINUTES, MIN_MINUTES, addMinutes, canHoldScreen, canKeep, closeFocus, closeFocusPanel, finishFocus, followFocus,
   lastMinutes, leftOf, onFocusEnd, openFocus, pauseFocus, resumeFocus, runningTimer, saveFocus, showTab, startFocus, useFocus,
   useFocusPanel, type FocusDraft, type FocusState, type FocusTarget,
 } from '@/lib/focus';
@@ -19,7 +19,7 @@ import { AlarmPanel, AlarmWatch, notifyWhenHidden } from './alarm-panel';
 import { useAuth } from './auth-provider';
 import { useI18n } from './i18n-provider';
 import { SoundPicker } from './sound-picker';
-import { ProgressRing, Segmented } from './ui';
+import { ProgressRing, Segmented, Switch } from './ui';
 
 type Going = Extract<FocusState, { phase: 'running' | 'paused' }>;
 
@@ -40,7 +40,7 @@ export function FocusTimer() {
   /** The end of the timer, as the phone is told of it. */
   const phoneTimer = useCallback(() => {
     const r = runningTimer();
-    return r && (r.kind === 'focus' ? { at: r.at, title: tf.timeUp, body: tf.timeUpNotice } : { at: r.at, title: tf.breakOver, body: tf.breakOverBody });
+    return r && (r.kind === 'focus' ? { at: r.at, title: tf.timeUp, body: tf.timeUpNotice, quiet: true } : { at: r.at, title: tf.breakOver, body: tf.breakOverBody });
   }, [tf]);
   useEffect(
     () =>
@@ -262,6 +262,7 @@ function Setup({ draft }: { draft: FocusDraft }) {
         <input dir={name ? 'auto' : undefined} aria-label={tf.name} placeholder={tf.namePlaceholder} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} className="input mt-2 w-full" />
       )}
       <TimerSound />
+      <QuietPhone className="mt-3" />
       <button disabled={!minutes || uni === undefined} className="btn-primary mt-5 w-full py-3 text-base">
         <Play size={21} aria-hidden /> {minutes ? fill(tf.startFor, { time: fill(t.common.min, { n: minutes }) }) : tf.start}
       </button>
@@ -276,6 +277,45 @@ function TimerSound() {
   // An app from before there were sounds rings with the phone's own.
   if (phone && !phone.sounds) return null;
   return <SoundPicker what="timer" label={t.sounds.timer} value={soundFor('timer')} onChange={(name) => chooseSound('timer', name)} className="mt-3" />;
+}
+
+/**
+ * Do Not Disturb while the student focuses, in the Android app: a website cannot make a phone quiet. Android asks once whether
+ * the app may, on a page of its settings, so that is said before they are sent there.
+ */
+function QuietPhone({ className }: { className: string }) {
+  const { t } = useI18n();
+  const tq = t.quiet;
+  const { phone, quiet } = useAlarms();
+  const [asking, setAsking] = useState(false);
+  const id = useId();
+  // The oldest apps are told about the newer one by the line above this one.
+  if (!phone?.sounds) return null;
+  const box = `rounded-2xl border border-line bg-surface text-start ${className}`;
+  if (phone.quiet === undefined) {
+    return <p className={`${box} p-3 text-xs text-muted`}>{tq.newerApp} <button type="button" onClick={askAppAgain} className="font-bold text-blue underline underline-offset-2">{t.sounds.haveIt}</button></p>;
+  }
+  return (
+    <div className={box}>
+      <div className="flex items-center gap-3 px-3 py-2">
+        <span aria-hidden className="tone-blue on-tone grid size-10 shrink-0 place-items-center rounded-xl"><BellOff size={22} /></span>
+        <span className="min-w-0 flex-1">
+          <span id={id} className="block text-sm font-bold text-ink">{tq.title}</span>
+          <span className="block text-xs text-muted">{tq.about}</span>
+        </span>
+        <Switch on={quiet} labelledBy={id} onToggle={() => (phone.quiet ? chooseQuiet(!quiet) : setAsking(!asking))} />
+      </div>
+      {asking && !phone.quiet && (
+        <div className="fade-in border-t border-line p-3">
+          <p className="text-xs text-ink">{tq.allow}</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" onClick={allowQuiet} className="btn-primary px-3 py-2 text-xs">{tq.open}</button>
+            <button type="button" onClick={() => setAsking(false)} className="btn-ghost px-3 py-2 text-xs">{t.common.notNow}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ---- While it runs ----------------------------------------------------------------------------------
@@ -293,7 +333,7 @@ function Controls({ s }: { s: Going }) {
         <button type="button" onClick={resumeFocus} className="btn-primary flex-1"><Play size={18} aria-hidden />{tf.resume}</button>
       )}
       <button type="button" aria-label={tf.addFiveAria} onClick={() => addMinutes(5)} className={GHOST}>{tf.addFive}</button>
-      <button type="button" onClick={finishFocus} className={GHOST}><Square size={16} aria-hidden />{tf.finish}</button>
+      <button type="button" onClick={finishFocus} className={GHOST}><Square size={16} aria-hidden className="max-[339px]:hidden" />{tf.finish}</button>
     </div>
   );
 }
@@ -319,6 +359,7 @@ function Clock({ s }: { s: Going }) {
       </div>
       <p dir="auto" className="mb-4 mt-4 line-clamp-2 font-semibold text-ink">{nameOf(s, tf.breakName)}</p>
       <Controls s={s} />
+      {s.kind === 'focus' && <QuietPhone className="mt-3" />}
       <p className="mt-3 text-xs text-muted">{tf.goesOn}{phone ? ` ${t.alarm.timerRings}` : canHoldScreen() ? ` ${tf.screenOn}` : ''}</p>
     </div>
   );
@@ -384,8 +425,7 @@ function Over({ s }: { s: Extract<FocusState, { phase: 'ended' | 'saved' }> }) {
   }
 
   const session = !!s.target.itemId;
-  // A session of the plan can be ticked off however long it took; other study counts from five minutes.
-  const keep = !!s.target.uni && (session || s.minutes >= MIN_SAVED);
+  const keep = canKeep(s);
   const time = fill(t.common.min, { n: s.minutes });
   return (
     <div ref={box} role="alert">

@@ -9,11 +9,14 @@
 // From version 1.3 the app's notifications are its own too, and are turned on in the same way (lib/push.ts). From version 1.6 it
 // has ZANORA's own sounds: the list says which one rings for each alarm and for the timer, and which one notifications have.
 // There the page also opens zanora://sound, to pick one of the phone's ringtones or an audio file. The app keeps a copy, and opens
-// the page again with a note that has "picked" in it.
+// the page again with a note that has "picked" in it. From version 1.8 it can also keep the phone quiet while the focus timer runs:
+// that is said with the timer, and zanora://quiet opens the place where Android asks the person to allow it. That version has a
+// widget for the Home screen as well: what it shows (lib/glance.ts) goes with the list, and zanora://widget puts one there.
 // Browsers follow such a link only just after a tap, so a change that comes without one waits for the next tap.
 //
 // Anywhere else an alarm rings from the page, so only while ZANORA is open; the alarm panel says so.
 import { useSyncExternalStore } from 'react';
+import { stillRight, type Glance } from './glance';
 import { forgetOwnSound, isOwn, keepRingtone, knownSound, type OwnSound, type SoundName } from './sounds';
 
 export interface Alarm {
@@ -31,7 +34,7 @@ export interface Alarm {
 }
 /** The words the phone shows, and the end of the focus timer, which rings from the phone too. */
 export interface PhoneWords { alarm: string; stop: string; snooze: string; missed: string }
-export interface PhoneTimer { at: number; title: string; body: string }
+export interface PhoneTimer { at: number; title: string; body: string; quiet?: boolean }
 
 interface Store {
   /** Counts the changes, so that the page and the phone can see whether they hold the same list. */
@@ -42,6 +45,8 @@ interface Store {
   sounds?: { timer?: SoundName; notice?: SoundName; last?: SoundName };
   /** Picked by the person from this device, and in use. */
   own?: OwnSound[];
+  /** They want the phone quiet while they focus. */
+  quiet?: boolean;
   /** The last alarm dealt with, so that ringing stopped in one tab stops in the others. */
   handled?: number;
 }
@@ -50,10 +55,16 @@ interface Phone {
   /** Which list it has, and when the timer it was told of ends. */
   rev: number;
   timerAt: number;
+  /** Whether it keeps the phone quiet until then. */
+  timerQuiet?: boolean;
   /** Android does not let the app show notifications: an alarm would sound with nothing on screen to stop it. */
   blocked: boolean;
   /** Which set of ZANORA's sounds the app has (1.6 and newer have one). */
   sounds?: number;
+  /** Whether Android lets the app keep the phone quiet. Unknown to an app from before 1.8, which cannot. */
+  quiet?: boolean;
+  /** Its widget: how many are on the Home screen, whether the app can put one there itself, and when what it shows was made. */
+  glance?: { placed: number; pin: boolean; made: number };
   /** The app has notifications of its own: its name for this phone, and whether Android lets it show them. */
   push?: { device: string; shows: boolean };
 }
@@ -67,6 +78,8 @@ const LATE = 10 * MINUTE;
 const RING_MOST = 5 * MINUTE;
 const LIST_KEY = 'zanora-alarms';
 const PHONE_KEY = 'zanora-phone';
+/** What the widget was last given. */
+const GLANCE_KEY = 'zanora-glance';
 const PACKAGE = 'com.aistudentcompanion.app';
 const DEVICE = /^[\w-]{16,64}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -84,11 +97,11 @@ export interface Picked { what: SoundUse; name?: SoundName; error?: 'big' | 'bad
 export type SoundUse = 'alarm' | 'timer' | 'notice';
 let picked: Picked | null = null;
 /** waiting: something is set to ring, an alarm or one put off. */
-interface View { own: OwnSound[]; picked: Picked | null; alarms: Alarm[]; phone: Phone | null; ringing: Ringing | null; sounds: NonNullable<Store['sounds']>; waiting: boolean }
-const NOTHING: View = { own: [], picked: null, alarms: [], phone: null, ringing: null, sounds: {}, waiting: false };
+interface View { quiet: boolean; own: OwnSound[]; picked: Picked | null; alarms: Alarm[]; phone: Phone | null; ringing: Ringing | null; sounds: NonNullable<Store['sounds']>; waiting: boolean }
+const NOTHING: View = { quiet: false, own: [], picked: null, alarms: [], phone: null, ringing: null, sounds: {}, waiting: false };
 let view = NOTHING;
 const listeners = new Set<() => void>();
-const look = (): View => ({ own: store.own ?? [], picked, alarms: store.alarms, phone, ringing, sounds: store.sounds ?? {}, waiting: !!store.snooze || store.alarms.some((a) => a.on) });
+const look = (): View => ({ quiet: !!store.quiet && !!phone?.quiet, own: store.own ?? [], picked, alarms: store.alarms, phone, ringing, sounds: store.sounds ?? {}, waiting: !!store.snooze || store.alarms.some((a) => a.on) });
 const show = () => {
   view = look();
   listeners.forEach((l) => l());
@@ -130,6 +143,8 @@ interface Note {
   v: number; key: string; shows: boolean; rev: number; alarms: { id: string; t: string; days: number[]; label: string; sound?: string }[];
   sounds?: { timer: string; notice: string; set?: number };
   own?: OwnSound[];
+  quiet?: boolean;
+  glance?: { placed: number; pin: boolean; made: number };
   picked?: { what: SoundUse; id?: string; error?: 'big' | 'bad' };
   push?: { device?: string; shows: boolean; sub?: PushAddress };
 }
@@ -159,7 +174,13 @@ export function readAppNote(): boolean {
   }
   if (note.v !== 1 || !/^[\w-]{16,64}$/.test(note.key)) return false;
   const push = note.push?.device && DEVICE.test(note.push.device) ? { device: note.push.device, shows: note.push.shows } : undefined;
-  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0, ...(note.sounds ? { sounds: Number(note.sounds.set) || 1 } : {}), ...(push ? { push } : {}) };
+  const before = read<Phone>(PHONE_KEY);
+  phone = {
+    key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: before?.timerAt ?? 0, timerQuiet: before?.timerQuiet,
+    ...(typeof note.quiet === 'boolean' ? { quiet: note.quiet } : {}),
+    ...(note.glance ? { glance: { placed: Number(note.glance.placed) || 0, pin: !!note.glance.pin, made: Number(note.glance.made) || 0 } } : {}),
+    ...(note.sounds ? { sounds: Number(note.sounds.set) || 1 } : {}), ...(push ? { push } : {}),
+  };
   address = (push && note.push?.sub) || null;
   write(PHONE_KEY, phone);
   // The website's data was cleared on this phone, but the phone still rings: its alarms are shown again.
@@ -184,6 +205,8 @@ export function readAppNote(): boolean {
     if (picked.name) takeSound(what, picked.name);
   }
   show();
+  // The phone may just have been allowed to be quiet, with a timer running already.
+  tellPhone();
   return true;
 }
 
@@ -210,11 +233,52 @@ function send() {
   const ends = timer();
   // A timer that has just ended may still be sounding: hearing from the page makes it quiet.
   const has = phone.timerAt < Date.now() - MINUTE ? 0 : phone.timerAt;
-  if (phone.rev === store.rev && has === (ends?.at ?? 0)) return;
-  if (navigator.userActivation && !navigator.userActivation.isActive) return tellPhoneOnTap();
+  const known = phone.rev === store.rev && has === (ends?.at ?? 0) && (!ends || !!phone.timerQuiet === quietFor(ends));
+  if (known && !glanceIsDue()) return;
+  // The widget can wait until they are done writing.
+  if ((navigator.userActivation && !navigator.userActivation.isActive) || (known && isWriting())) return tellPhoneOnTap();
   handOver(ends);
 }
-function handOver(ends: PhoneTimer | null, again = !phone?.sounds) {
+const quietFor = (ends: PhoneTimer | null) => !!ends?.quiet && !!store.quiet && !!phone?.quiet;
+
+let glance: Glance | null = null;
+/** What the widget is to show from now on. The phone gets it with the next tap, if there is a widget and it shows something else. */
+export function showOnWidget(g: Glance) {
+  glance = g;
+  tellPhone();
+}
+function glanceIsDue(): boolean {
+  if (!glance || !phone?.glance?.placed) return false;
+  const had = read<Glance>(GLANCE_KEY);
+  return had?.made !== phone.glance.made || !stillRight(had, glance);
+}
+function gaveGlance(g: Glance | null, placed = phone?.glance?.placed ?? 0) {
+  if (!phone?.glance) return;
+  phone = { ...phone, glance: { ...phone.glance, placed, made: g?.made ?? 0 } };
+  write(GLANCE_KEY, g);
+  write(PHONE_KEY, phone);
+}
+/** Android asks where on the Home screen the widget is to go. */
+export function addWidget() {
+  if (!phone?.glance) return;
+  const data = glance;
+  gaveGlance(data, phone.glance.placed + 1);
+  show();
+  openApp('widget', { glance: data });
+}
+/** Before signing out, in the same tap: the next person must not find these studies on the Home screen. */
+export function clearWidget() {
+  load();
+  glance = null;
+  if (!phone?.glance?.made) return;
+  handOver(timer(), false, null);
+}
+function isWriting(): boolean {
+  const on = document.activeElement;
+  return on instanceof HTMLElement && (on.isContentEditable || on.matches('textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=range])'));
+}
+
+function handOver(ends: PhoneTimer | null, again = !phone?.sounds, widget: Glance | null | undefined = glanceIsDue() ? glance : undefined) {
   if (!phone || !words) return;
   const list = {
     rev: store.rev,
@@ -224,12 +288,14 @@ function handOver(ends: PhoneTimer | null, again = !phone?.sounds) {
     sounds: { timer: soundFor('timer'), notice: soundFor('notice') },
     // The app forgets the others.
     own: inUse(store).map((o) => o.id),
-    ...(ends ? { timer: ends } : {}),
+    ...(ends ? { timer: { ...ends, quiet: quietFor(ends) } } : {}),
+    ...(widget === undefined ? {} : { glance: widget }),
     // This page was open before the app was updated, perhaps: from version 1.6 it answers with a new note.
     ...(again ? { back: window.location.pathname + window.location.search } : {}),
   };
-  phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? 0 };
+  phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? 0, timerQuiet: quietFor(ends) };
   write(PHONE_KEY, phone);
+  if (widget !== undefined) gaveGlance(widget);
   show();
   openApp('alarms', list);
 }
@@ -238,7 +304,7 @@ function handOver(ends: PhoneTimer | null, again = !phone?.sounds) {
 export const askAppAgain = () => handOver(timer(), true);
 
 /** Opens the app with something to do. Browsers follow such a link only just after a tap. */
-function openApp(what: 'alarms' | 'notifications' | 'sound', data: unknown) {
+function openApp(what: 'alarms' | 'notifications' | 'sound' | 'quiet' | 'widget', data: unknown) {
   if (!phone) return;
   // When the app is no longer on the phone, the browser goes to this address instead, and the page does without it again.
   const without = new URL(window.location.href);
@@ -255,6 +321,20 @@ function openApp(what: 'alarms' | 'notifications' | 'sound', data: unknown) {
 /** Has the app show the phone's ringtones, or its audio files. What is picked comes back in a note, in `picked`. */
 export const pickInApp = (what: SoundUse, from: 'tones' | 'file', title: string) =>
   openApp('sound', { what, from, title, back: window.location.pathname + window.location.search });
+
+/** Whether the phone is to be quiet while the focus timer runs: from now on, and for one that is running. */
+export function chooseQuiet(on: boolean) {
+  store = { ...store, quiet: on };
+  write(LIST_KEY, store);
+  show();
+  tellPhone();
+}
+/** Chosen, but Android has yet to allow it: the app opens the place for that. The page hears of it when they come back. */
+export function allowQuiet() {
+  chooseQuiet(true);
+  // A timer that is running already is to be quiet as soon as they allow it.
+  openApp('quiet', { back: window.location.pathname + window.location.search, timer: !!timer()?.quiet });
+}
 
 /** The app on this phone, if its notifications are its own. */
 export const appPush = () => {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget as a small square: only what comes first. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/glance" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:background="@drawable/glance_back">
+    <LinearLayout android:id="@+id/glance_row" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/glance_card_course">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/glance_tile" android:layout_width="28dp" android:layout_height="28dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/glance_course"/>
+            <TextView android:id="@+id/glance_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12.5sp" android:textColor="@color/notice_course" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginStart="8dp"/>
+        </LinearLayout>
+        <TextView android:id="@+id/glance_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/notice_ink" android:maxLines="2" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="5dp"/>
+        <TextView android:id="@+id/glance_when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/notice_soft" android:maxLines="2" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:layout_marginTop="2dp"/>
+    </LinearLayout>
+</FrameLayout>

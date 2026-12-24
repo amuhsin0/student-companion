@@ -893,7 +893,7 @@ model StudyFile {
   userId       String          @map("user_id") @db.Uuid
   courseId     String?         @map("course_id") @db.Uuid
   noteId       String?         @map("note_id") @db.Uuid
-  /// photo, audio or upload.
+  /// photo, audio, pdf or upload.
   kind         String
   title        String
   filename     String
@@ -906,7 +906,7 @@ model StudyFile {
   folderId     String?         @map("folder_id") @db.Uuid
   /// uploading until every part has arrived and been checked, then ready.
   status       String          @default("uploading")
-  /// A small preview of a photo, for lists.
+  /// A small preview of a photo, or of a PDF's first page, for lists.
   thumb        Bytes?
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
