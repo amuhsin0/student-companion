@@ -82,16 +82,16 @@ function Hero({ me }: { me: Me }) {
   const places = [...(me.user.school ? [me.user.school] : []), ...me.memberships.filter((m) => m.university.kind === 'university').map((m) => m.university.name)];
   return (
     <section className="brand-panel brand-card relative mb-6 flex flex-wrap items-center gap-5 overflow-hidden rounded-[28px] p-6 sm:p-7">
-      <span aria-hidden className="pointer-events-none absolute -end-10 -top-16 size-56 rounded-full bg-white/10 blur-2xl" />
-      <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-3xl bg-white/15 text-2xl font-extrabold text-white ring-1 ring-white/30">
+      <span aria-hidden className="pointer-events-none absolute -end-10 -top-16 size-56 rounded-full bg-white/5 blur-2xl" />
+      <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-3xl glass-btn text-2xl font-extrabold text-white">
         {(me.user.displayName || me.user.email).slice(0, 1).toUpperCase()}
       </span>
       <div className="relative min-w-0 flex-1">
         <p dir="auto" className="truncate text-2xl font-extrabold text-white">{me.user.displayName || ts.noName}</p>
-        <p className="truncate text-sm text-white/80"><bdi>{me.user.email}</bdi></p>
+        <p className="truncate text-sm text-white"><bdi>{me.user.email}</bdi></p>
         <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-white">
-          <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25">{fill(ts.memberSince, { date: date(me.user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
-          {places.length > 0 && <span className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25"><bdi>{list([...new Set(places)])}</bdi></span>}
+          <span className="glass-btn rounded-full px-2.5 py-1">{fill(ts.memberSince, { date: date(me.user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
+          {places.length > 0 && <span className="glass-btn rounded-full px-2.5 py-1"><bdi>{list([...new Set(places)])}</bdi></span>}
         </p>
       </div>
     </section>

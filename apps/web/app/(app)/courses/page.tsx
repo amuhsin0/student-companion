@@ -21,6 +21,7 @@ import {
   type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult,
 } from '@/lib/courses';
 import { documentsApi, type DocumentsApi } from '@/lib/tutor';
+import { useList } from '@/lib/use-list';
 import { CourseForm } from './course-form';
 import { studyUnits, Topics } from './topics';
 
@@ -121,13 +122,10 @@ type Run = <T>(fn: () => Promise<T>) => Promise<T | undefined>;
 function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: string; client: CoursesApi; admin: boolean; personal: boolean; run: Run; busy: boolean; tick: number; onOpen: (id: string) => void }) {
   const { t } = useI18n();
   const co = t.courses;
-  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [archived, setArchived] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  useEffect(() => {
-    client.list(archived).then(setCourses).catch(() => setCourses([]));
-  }, [client, archived, tick]);
+  const { list: courses, setList: setCourses, failed, retry } = useList<CourseSummary>(() => client.list(archived), [client, archived, tick]);
 
   const intro = personal ? co.introPersonal : admin ? co.introAdmin : co.introStudent;
   const newCourse = <button onClick={() => setCreating(true)} className="btn-primary"><Plus size={15} aria-hidden />{co.newCourse}</button>;
@@ -159,7 +157,7 @@ function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: 
       )}
 
       {courses === null ? (
-        <CoursesLoading />
+        failed ? <ErrorNote text={failed} onRetry={retry} /> : <CoursesLoading />
       ) : courses.length === 0 ? (
         <EmptyState
           title={archived ? co.noArchived : co.noCoursesTitle}
@@ -252,15 +250,17 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
         />
       )}
       {!editing && <Cover color={colorOf(c)} photo={photo} className={`group mb-6 rounded-3xl p-6 shadow-[var(--shadow-md)] sm:p-7 ${photo ? 'flex min-h-56 flex-col justify-end' : ''}`}>
+        {/* A little darker than on the course's card, so the white words can be read on every colour. */}
+        {!photo && <span aria-hidden className="absolute inset-0 bg-black/30" />}
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 max-w-2xl">
             <CodeBadge code={c.code} />
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl"><bdi>{c.title}</bdi></h1>
-            <p className="mt-1 text-sm text-white/80">{parts([c.term, c.department?.name, fill(co.difficultyOf, { n: c.difficulty })])}</p>
-            {c.lecturers.length > 0 && <p className="mt-1 text-sm text-white/80">{fill(co.taughtBy, { names: list(c.lecturers.map((l) => l.displayName ?? l.email)) })}</p>}
+            <p className="mt-1 text-sm text-white">{parts([c.term, c.department?.name, fill(co.difficultyOf, { n: c.difficulty })])}</p>
+            {c.lecturers.length > 0 && <p className="mt-1 text-sm text-white">{fill(co.taughtBy, { names: list(c.lecturers.map((l) => l.displayName ?? l.email)) })}</p>}
             {student && units.length > 0 && (
               <div className="mt-4 max-w-sm">
-                <div className="flex justify-between gap-3 text-xs text-white/85"><span>{masteredText}</span><span>{studiedText}</span></div>
+                <div className="flex justify-between gap-3 text-xs text-white"><span>{masteredText}</span><span>{studiedText}</span></div>
                 <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-white/20" role="img" aria-label={fill(co.progressAria, { mastered: masteredText, studied: studiedText })}>
                   <span className="bar-reveal h-full bg-white" style={{ width: `${(mastered / units.length) * 100}%` }} />
                   <span className="bar-reveal h-full bg-white/50" style={cssVars({ width: `${(studied / units.length) * 100}%`, '--d': '150ms' })} />
@@ -271,12 +271,12 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           <div className="flex flex-wrap items-center gap-2">
             {student && <Link href="/planner" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#172554] shadow-md transition-transform hover:-translate-y-0.5"><CalendarDays size={15} aria-hidden />{co.openPlanner}</Link>}
             {c.canEdit && (
-              <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 transition-colors hover:bg-white/25">
+              <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 glass-btn rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-black/20">
                 <PencilLine size={15} aria-hidden />{co.editCourse}
               </button>
             )}
             {c.myRole === 'admin' && (
-              <button disabled={busy} onClick={() => run(() => client.update(c.id, { archived: !c.archived }))} className="rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 transition-colors hover:bg-white/25 disabled:opacity-60">
+              <button disabled={busy} onClick={() => run(() => client.update(c.id, { archived: !c.archived }))} className="glass-btn rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-black/20 disabled:opacity-60">
                 {c.archived ? co.restore : co.archive}
               </button>
             )}

@@ -6,6 +6,8 @@ import { ErrorWatch } from '@/components/error-watch';
 import { I18nProvider } from '@/components/i18n-provider';
 import { AppNote } from '@/components/app-note';
 import { ServiceWorker } from '@/components/service-worker';
+import { ScrollState } from '@/components/scroll-state';
+import { Sky } from '@/components/sky';
 import { LANG_INFO } from '@/lib/i18n/config';
 import { MESSAGES } from '@/lib/i18n/messages';
 import { getLang } from '@/lib/i18n/server';
@@ -47,8 +49,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** The phone's status bar matches the colour theme (the theme code switches it for dark mode and other themes). */
-export const viewport: Viewport = { themeColor: '#2f5bea' };
+/** The phone's status bar has the colour of the top of the sky (the theme code switches it for a chosen mode or colour theme). */
+export const viewport: Viewport = {
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#d5ddfb' }, { media: '(prefers-color-scheme: dark)', color: '#0a1030' }],
+};
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
@@ -61,6 +65,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="font-sans antialiased">
         <I18nProvider lang={lang} messages={MESSAGES[lang]}>
+          <Sky />
+          <ScrollState />
           {children}
           <ArabicMarks />
           <AppNote />

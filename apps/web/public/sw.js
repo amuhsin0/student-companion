@@ -11,7 +11,7 @@
 //   AI tutor are never kept. The oldest go past 500 answers.
 // The app clears zanora-data, and the files it keeps itself (zanora-files), when the person signs out (lib/offline-store.ts).
 // It also asks, after each new version and once a day, for its main pages and their code to be kept ("warm").
-const SHELL = 'zanora-shell-v1';
+const SHELL = 'zanora-shell-v2';
 const STATIC = 'zanora-static-v1';
 const DATA = 'zanora-data-v1';
 const KEEP = [SHELL, STATIC, DATA, 'zanora-files'];

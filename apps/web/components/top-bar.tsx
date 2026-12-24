@@ -130,7 +130,7 @@ function CommandMenu({ onClose }: { onClose: () => void }) {
     router.push(`/${slug}`);
   };
   return (
-    <div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-[#060914]/35 px-4 pt-[14vh] backdrop-blur-[3px]" onClick={onClose}>
+    <div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-[#060914]/30 px-4 pt-[14vh]" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -142,7 +142,7 @@ function CommandMenu({ onClose }: { onClose: () => void }) {
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((a) => Math.max(0, a - 1)); }
           else if (e.key === 'Enter' && items[at]) { e.preventDefault(); go(items[at].slug); }
         }}
-        className="msg-in w-full max-w-lg overflow-hidden rounded-3xl border border-line bg-surface-solid shadow-[var(--shadow-md)]"
+        className="glass-float menu-in relative w-full max-w-lg overflow-hidden rounded-3xl"
       >
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search size={18} aria-hidden className="shrink-0 text-muted" />

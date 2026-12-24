@@ -62,7 +62,7 @@ export function AlarmWatch({ timer }: { timer: () => PhoneTimer | null }) {
       role="alertdialog"
       aria-label={ringing || ta.title}
       onClose={stopRinging}
-      className="card m-auto w-[min(24rem,calc(100vw-2rem))] overflow-hidden border-0 bg-transparent p-0 text-white shadow-2xl backdrop:bg-black/60"
+      className="sheet-up m-auto w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-white shadow-2xl"
     >
       {on && (
         <div className="bg-[linear-gradient(135deg,#0b1a4a,#2f5bea_55%,#6d3beb)] px-6 pb-6 pt-8 text-center">

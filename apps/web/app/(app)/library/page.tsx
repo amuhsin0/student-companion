@@ -17,6 +17,7 @@ import {
   type NoteListItem, type Quiz, type QuizListItem, type QuizQuestion,
 } from '@/lib/library';
 import { realId } from '@/lib/pending-ids';
+import { useList } from '@/lib/use-list';
 import { plannerApi, type Course } from '@/lib/planner';
 
 type Tab = 'review' | 'cards' | 'quizzes' | 'mistakes' | 'notes';
@@ -162,10 +163,14 @@ const GRADES: { grade: Grade; cls: string }[] = [
   { grade: 'easy', cls: 'border-success/30 bg-success/5 text-success hover:bg-success/10' },
 ];
 
+/** Ready for the keyboard, without scrolling the screen down to it when the library opens. */
+const focusInPlace = (el: HTMLButtonElement | null) => el?.focus({ preventScroll: true });
+
 function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => void }) {
-  const { t, fill, plural, day } = useI18n();
+  const { t, fill, plural, day, err } = useI18n();
   const tl = t.library;
   const [queue, setQueue] = useState<Card[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(0);
   const [last, setLast] = useState<Card | null>(null);
@@ -174,8 +179,8 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
 
   useEffect(() => {
     // Load once per visit; reviews then work through the queue without reloading it.
-    if (queue === null) ctx.lib.cards(true).then(setQueue).catch(() => setQueue([]));
-  }, [ctx.lib, queue, tick]);
+    if (queue === null && !failed) ctx.lib.cards(true).then(setQueue).catch((e) => setFailed(err(e)));
+  }, [ctx.lib, queue, failed, tick, err]);
 
   const card = queue?.[0];
   const grade = async (g: Grade) => {
@@ -224,6 +229,7 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
     }
   }, [queue, done]);
 
+  if (queue === null && failed) return <div className="mx-auto max-w-2xl"><ErrorNote text={failed} onRetry={() => setFailed(null)} /></div>;
   if (queue === null) return <div className="mx-auto max-w-2xl"><LoadingBlock label={tl.loadingCards} rows={3} /></div>;
 
   if (!card) {
@@ -283,7 +289,7 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
 
       <div className="mt-4">
         {!shown ? (
-          <button onClick={() => setShown(true)} className="btn-primary w-full py-3" autoFocus>
+          <button onClick={() => setShown(true)} className="btn-primary w-full py-3" ref={focusInPlace}>
             <RotateCcw size={16} aria-hidden /> {tl.showAnswer}
           </button>
         ) : (
@@ -332,7 +338,6 @@ function Face({ back = false, hidden, label, children }: { back?: boolean; hidde
 function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const { t, fill, plural, day, parts } = useI18n();
   const tl = t.library;
-  const [cards, setCards] = useState<Card[] | null>(null);
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [labels, setLabels] = useState<{ courseId: string; topicId: string }>({ courseId: '', topicId: '' });
@@ -341,9 +346,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const [note, setNote] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  useEffect(() => {
-    ctx.lib.cards().then(setCards).catch(() => setCards([]));
-  }, [ctx.lib, tick]);
+  const { list: cards, failed, retry } = useList<Card>(() => ctx.lib.cards(), [ctx.lib, tick]);
 
   const l = { courseId: labels.courseId || null, topicId: labels.topicId || null };
   const q = query.trim().toLowerCase();
@@ -396,7 +399,9 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
           <span className="chip bg-bg-subtle text-muted">{cards?.length ?? 0}</span>
           {cards && cards.length > 5 && <SearchBox label={tl.searchCards} value={query} onChange={setQuery} className="w-full sm:ms-auto sm:w-56" />}
         </div>
-        {cards === null ? (
+        {cards === null && failed ? (
+          <div className="p-4"><ErrorNote text={failed} onRetry={retry} /></div>
+        ) : cards === null ? (
           <LoadingLine label={tl.loadingCards} className="p-5" />
         ) : shown.length === 0 ? (
           <EmptyState
@@ -438,12 +443,9 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const { t, fill, plural, parts } = useI18n();
   const tl = t.library;
-  const [list, setList] = useState<QuizListItem[] | null>(null);
   const [mode, setMode] = useState<{ kind: 'list' } | { kind: 'new' } | { kind: 'take'; quiz: Quiz }>({ kind: 'list' });
 
-  useEffect(() => {
-    ctx.lib.quizzes().then(setList).catch(() => setList([]));
-  }, [ctx.lib, tick]);
+  const { list, failed, retry } = useList<QuizListItem>(() => ctx.lib.quizzes(), [ctx.lib, tick]);
 
   if (mode.kind === 'new') return <QuizBuilder ctx={ctx} onDone={() => setMode({ kind: 'list' })} />;
   if (mode.kind === 'take') return <TakeQuiz ctx={ctx} quiz={mode.quiz} onClose={() => setMode({ kind: 'list' })} />;
@@ -459,7 +461,9 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         </div>
         {list && list.length > 0 && newQuiz}
       </div>
-      {list === null ? (
+      {list === null && failed ? (
+        <div className="p-4"><ErrorNote text={failed} onRetry={retry} /></div>
+      ) : list === null ? (
         <LoadingLine label={tl.loadingQuizzes} className="p-5" />
       ) : list.length === 0 ? (
         <EmptyState compact title={tl.noQuizzesTitle} body={tl.noQuizzesBody} action={newQuiz} />
@@ -747,13 +751,10 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const { t, fill, day, parts } = useI18n();
   const tl = t.library;
   const [resolved, setResolved] = useState(false);
-  const [list, setList] = useState<Mistake[] | null>(null);
   const [form, setForm] = useState({ question: '', wrongAnswer: '', rightAnswer: '', note: '' });
   const [labels, setLabels] = useState({ courseId: '', topicId: '' });
 
-  useEffect(() => {
-    ctx.lib.mistakes(resolved).then(setList).catch(() => setList([]));
-  }, [ctx.lib, resolved, tick]);
+  const { list, setList, failed, retry } = useList<Mistake>(() => ctx.lib.mistakes(resolved), [ctx.lib, resolved, tick]);
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[22rem_1fr]">
@@ -793,7 +794,9 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
             options={[{ id: 'open', label: tl.open }, { id: 'right', label: tl.putRightTab }]}
           />
         </div>
-        {list === null ? (
+        {list === null && failed ? (
+          <div className="p-4"><ErrorNote text={failed} onRetry={retry} /></div>
+        ) : list === null ? (
           <LoadingLine label={tl.loadingMistakes} className="p-5" />
         ) : list.length === 0 ? (
           <EmptyState
@@ -855,14 +858,11 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
 function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const { t, fill, date, day, parts } = useI18n();
   const tl = t.library;
-  const [list, setList] = useState<NoteListItem[] | null>(null);
   const [open, setOpen] = useState<Note | 'new' | null>(null);
   const [draft, setDraft] = useState({ title: '', body: '', courseId: '' });
   const [query, setQuery] = useState('');
 
-  useEffect(() => {
-    ctx.lib.notes().then(setList).catch(() => setList([]));
-  }, [ctx.lib, tick]);
+  const { list, failed, retry } = useList<NoteListItem>(() => ctx.lib.notes(), [ctx.lib, tick]);
 
   const dirty = open === null
     ? false
@@ -898,7 +898,9 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
           <button onClick={() => mayLeave() && edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />{tl.newNote}</button>
           <SearchBox label={tl.searchNotes} value={query} onChange={setQuery} />
         </div>
-        {list === null ? (
+        {list === null && failed ? (
+          <div className="p-4"><ErrorNote text={failed} onRetry={retry} /></div>
+        ) : list === null ? (
           <LoadingLine label={tl.loadingNotes} className="p-4" />
         ) : shown.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted">{list.length ? tl.noNoteMatch : tl.noNotes}</p>

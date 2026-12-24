@@ -37,7 +37,7 @@ export function PageHeader({ icon, title, subtitle, tone = 'blue', children }: {
       {/* Keeps room for the words: buttons that do not fit beside them go to the next line. */}
       <div className="min-w-[min(100%-5rem,18rem)] flex-1">
         <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[calc(1.75rem*var(--ts))] md:sr-only">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-muted md:mt-0 md:max-w-3xl md:text-md md:leading-relaxed">{subtitle}</p>}
+        {subtitle && <p className="mt-0.5 text-sm text-ink/80 md:mt-0 md:max-w-3xl md:text-md md:leading-relaxed">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
@@ -80,9 +80,9 @@ export function CountUp({ value, duration = 900, format = (n: number) => String(
   );
 }
 
-/** A ring that fills to a share (0 to 1), with anything in its middle. */
-export function ProgressRing({ value, size = 112, stroke = 10, label, children, track = 'rgb(255 255 255 / 0.16)', from = '#fde68a', to = '#f59e0b' }: {
-  value: number; size?: number; stroke?: number; label: string; children?: ReactNode; track?: string; from?: string; to?: string;
+/** A ring that fills to a share (0 to 1), with anything in its middle. A `head` rides on the end of it. */
+export function ProgressRing({ value, size = 112, stroke = 10, label, children, head, track = 'rgb(255 255 255 / 0.16)', from = '#fde68a', to = '#f59e0b' }: {
+  value: number; size?: number; stroke?: number; label: string; children?: ReactNode; head?: ReactNode; track?: string; from?: string; to?: string;
 }) {
   const id = useId().replace(/:/g, '');
   const r = (size - stroke) / 2;
@@ -103,6 +103,11 @@ export function ProgressRing({ value, size = 112, stroke = 10, label, children, 
           strokeDasharray={c} strokeDashoffset={c * (1 - k)} className="ring-in" style={cssVars({ '--c': c })}
         />
       </svg>
+      {head && (
+        <div aria-hidden className="turn-to absolute inset-0" style={{ transform: `rotate(${k * 360}deg)` }}>
+          <div className="absolute left-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center" style={{ top: stroke / 2 }}>{head}</div>
+        </div>
+      )}
       <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
     </div>
   );
@@ -113,9 +118,14 @@ export function StatTile({ icon: Icon, tone, label, value, format, display, hint
   icon: LucideIcon; tone: Tone; label: string; value?: number; format?: (n: number) => string; display?: string; hint?: ReactNode;
   href?: string; warn?: boolean; spark?: number[]; className?: string; onClick?: () => void; pressed?: boolean;
 }) {
+  const color = `tone-${warn ? 'amber' : tone}`;
   const body = (
     <>
-      <span aria-hidden className={`tone-${warn ? 'amber' : tone} tone-shadow grid size-10 place-items-center rounded-xl text-white`}>
+      {/* The icon's colour glows through the glass, and the icon itself stands large and faint in the far corner. */}
+      <span aria-hidden className={`${color} tile-glow pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]`}>
+        <Icon size={76} strokeWidth={1.4} className="tile-mark absolute -end-4 -top-3" />
+      </span>
+      <span aria-hidden className={`${color} tone-shadow tile-icon grid size-10 place-items-center rounded-xl text-white`}>
         <Icon size={19} />
       </span>
       <span className="mt-1 line-clamp-2 text-xs font-semibold text-muted">{label}</span>
@@ -128,7 +138,7 @@ export function StatTile({ icon: Icon, tone, label, value, format, display, hint
       </span>
     </>
   );
-  const cls = `card flex min-h-[8.5rem] min-w-0 flex-col gap-1.5 p-4 sm:p-5 ${className}`;
+  const cls = `card group isolate flex min-h-[8.5rem] min-w-0 flex-col gap-1.5 p-4 sm:p-5 ${className}`;
   if (href) return <Link href={href} className={`sheen ${cls}`}>{body}</Link>;
   if (onClick) {
     return (
@@ -149,12 +159,12 @@ export function PanelHead({ icon: Icon, title, hint, aside, href, as: H = 'h2', 
 }) {
   return (
     <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${className}`}>
-      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-pale text-blue ring-1 ring-blue/15">
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-pale text-blue shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ring-1 ring-blue/15">
         <Icon size={17} />
       </span>
       <div className="min-w-[8rem] flex-1">
-        <H className="text-md font-bold leading-9 text-ink">{title}</H>
-        {hint && <p className="-mt-1 text-xs text-muted">{hint}</p>}
+        <H className={`flex items-center text-md font-bold leading-snug text-ink ${hint ? 'min-h-7' : 'min-h-9'}`}><span>{title}</span></H>
+        {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
       {aside && (href ? (
         <Link href={href} className="group mt-1.5 inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-bg-subtle hover:text-ink">
@@ -269,7 +279,7 @@ export function EmptyArt({ className = '' }: { className?: string }) {
 /** What a screen or list shows when there is nothing in it yet, and the way forward. */
 export function EmptyState({ title, body, action, compact = false }: { title: string; body: ReactNode; action?: ReactNode; compact?: boolean }) {
   return (
-    <div className={`flex flex-col items-center text-center ${compact ? 'px-5 py-8' : 'card border-dashed px-6 py-12'}`}>
+    <div className={`flex flex-col items-center text-center ${compact ? 'px-5 py-8' : 'card px-6 py-12'}`}>
       <EmptyArt className={compact ? 'mb-3 scale-90' : 'mb-5'} />
       <h2 className="text-base font-semibold text-ink">{title}</h2>
       <div className="mt-1 max-w-md text-sm text-muted">{body}</div>
@@ -334,7 +344,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
             {o.icon && <o.icon size={size === 'sm' ? 13 : 15} aria-hidden />}
             {o.label}
             {o.count !== undefined && o.count > 0 && (
-              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-2xs font-bold ${on ? 'bg-white/25 text-white' : o.alert ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{o.count}</span>
+              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-2xs font-bold ${on ? 'bg-black/20 text-white' : o.alert ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{o.count}</span>
             )}
           </button>
         );

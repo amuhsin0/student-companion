@@ -236,6 +236,7 @@ export const en = {
     addTopic: 'Add a topic',
     addTopicAria: 'Add topic',
     addCourseFirst: 'Add a course first.',
+    deadlinesInCourses: 'Your deadlines come from My Courses. Add an exam or assignment to a course there, and it shows here.',
     course: 'Course',
     titleLabel: 'Title',
     titlePlaceholder: 'e.g. Circuits midterm',

@@ -30,7 +30,7 @@ export default async function SignIn() {
   const p = t.landing.preview;
   return (
     <main className="app-shell grid min-h-dvh overflow-x-hidden lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#0b1433_0%,var(--fill-1)_58%,var(--fill-2)_118%)] px-6 py-10 text-white sm:px-12 lg:m-3 lg:flex lg:flex-col lg:justify-between lg:rounded-[32px] lg:py-14 lg:shadow-[0_30px_70px_-30px_rgb(var(--accent-rgb)/0.8)]">
+      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#0b1433_0%,var(--fill-1)_58%,var(--fill-2)_118%)] brand-card m-2 rounded-[28px] px-6 py-8 text-white sm:m-3 sm:rounded-[32px] sm:px-12 sm:py-10 lg:flex lg:flex-col lg:justify-between lg:py-14">
         {/* Slowly drifting coloured light */}
         <div aria-hidden className="welcome-drift pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-[#7c3aed]/35 blur-3xl" style={v({ '--t': '24s' })} />
@@ -60,7 +60,7 @@ export default async function SignIn() {
         </div>
 
         <div className="relative mt-10 max-w-lg lg:mt-0">
-          <p className="welcome-rise text-sm font-medium text-white/75" style={v({ '--d': '100ms' })}>
+          <p className="welcome-rise text-sm font-medium text-white/95" style={v({ '--d': '100ms' })}>
             {s.hello} <span className="welcome-wave" aria-hidden>👋</span>
           </p>
           <h1 className="welcome-rise mt-3 text-3xl font-semibold leading-tight sm:text-4xl lg:text-[2.75rem]" style={v({ '--d': '200ms' })}>
@@ -68,7 +68,7 @@ export default async function SignIn() {
             <br />
             <RotatingWord words={s.words} />
           </h1>
-          <p className="welcome-rise mt-4 text-base text-white/80 sm:text-lg" style={v({ '--d': '320ms' })}>
+          <p className="welcome-rise mt-4 text-base text-white/95 sm:text-lg" style={v({ '--d': '320ms' })}>
             {s.intro}
           </p>
           <ul className="mt-8 hidden space-y-3 sm:block">
@@ -88,7 +88,7 @@ export default async function SignIn() {
 
         {/* A glimpse of the app: today's plan ticking itself off, with floating badges around it */}
         <div aria-hidden className="welcome-rise relative mt-12 hidden lg:block" style={v({ '--d': '800ms' })}>
-          <div className="welcome-bob relative max-w-sm rounded-2xl bg-white/10 p-4 ring-1 ring-white/20 backdrop-blur" style={v({ '--t': '7s' })}>
+          <div className="welcome-bob relative max-w-sm rounded-2xl glass-btn p-4" style={v({ '--t': '7s' })}>
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium uppercase tracking-wide text-white/60">{p.today}</p>
               <p className="text-xs text-white/60">{s.demoDay}</p>
@@ -126,7 +126,7 @@ export default async function SignIn() {
         </div>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-12 sm:px-10">
+      <section className="flex items-center justify-center px-4 py-8 sm:px-10 sm:py-12">
         <div className="card w-full max-w-sm p-7 sm:p-8">
           <h2 className="welcome-slide text-2xl font-semibold text-ink" style={v({ '--d': '250ms' })}>{s.title}</h2>
           <p className="welcome-slide mt-2 text-sm leading-relaxed text-muted" style={v({ '--d': '350ms' })}>

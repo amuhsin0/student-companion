@@ -17,10 +17,6 @@ const SIZE_KEY = 'zanora-text';
 /** Whether the sidebar is folded down to its icons (computers only). */
 const NAV_KEY = 'zanora-nav';
 
-/** The phone's status bar colour: the theme's own colour in light mode, the page's near-black in dark mode. */
-const BAR: Record<Accent, string> = { sapphire: '#2f5bea', aquamarine: '#0f766e', rubellite: '#be185d', onyx: '#1c1917' };
-const DARK_BAR = '#060914';
-
 /**
  * Runs in the page's <head> before anything is drawn, so the right theme, colour, text size and sidebar width show from the first frame
  * (no white flash in dark mode, no jump of the sidebar). It also marks that scripts run, which lets the public pages animate
@@ -37,10 +33,10 @@ function storedAccent(): Accent {
   }
 }
 
-function paintBar() {
-  const root = document.documentElement;
-  const dark = root.dataset.theme === 'dark';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? DARK_BAR : BAR[storedAccent()]);
+/** The phone's status bar takes the colour of the top of the sky (--sky-top in globals.css), so the sky goes on up through it. */
+export function paintBar() {
+  const top = getComputedStyle(document.documentElement).getPropertyValue('--sky-top').trim();
+  if (top) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', top));
 }
 
 function apply(choice: ThemeChoice) {

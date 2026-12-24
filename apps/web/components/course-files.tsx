@@ -1088,7 +1088,7 @@ function PickBar({ n, bulk, folders, deletable, keepable, onMove, onDelete, onKe
   const ts = t.study;
   const idle = !bulk && n > 0;
   return (
-    <div role="region" aria-label={ts.pickBar} className="fade-in sticky bottom-24 z-10 mx-3 mb-3 flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)] sm:mx-4 sm:flex-nowrap md:bottom-4">
+    <div role="region" aria-label={ts.pickBar} className="glass-float fade-in sticky bottom-24 z-10 mx-3 mb-3 flex flex-wrap items-center gap-1 rounded-2xl p-1.5 sm:mx-4 sm:flex-nowrap md:bottom-4">
       <IconButton icon={X} label={t.common.done} disabled={!!bulk} onClick={onDone} />
       <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums text-ink">
         {bulk ? fill(bulk.keeping ? t.offline.keeping : ts.pickWorking, { done: bulk.done, total: bulk.total }) : n ? plural(ts.picked, n) : ts.pickNothing}
@@ -1217,7 +1217,7 @@ function NowPlaying({ f, player }: { f: StudyFile; player: Player }) {
   const { t, fill } = useI18n();
   const tf = t.files;
   return (
-    <div role="region" aria-label={t.study.nowPlaying} className="fade-in sticky bottom-24 z-10 mx-3 mb-3 rounded-2xl border border-line bg-surface-solid p-2.5 shadow-[var(--shadow-md)] sm:mx-4 md:bottom-4">
+    <div role="region" aria-label={t.study.nowPlaying} className="glass-float fade-in sticky bottom-24 z-10 mx-3 mb-3 rounded-2xl p-2.5 sm:mx-4 md:bottom-4">
       <div className="flex items-center gap-2.5">
         <button type="button" onClick={() => void player.toggle(f)} aria-label={fill(player.on ? tf.pauseAria : tf.playAria, { title: f.title })} className="tone-navy grid size-10 shrink-0 place-items-center rounded-full text-white shadow-md transition-transform active:scale-95">
           {player.on ? <Pause size={17} fill="currentColor" aria-hidden /> : <Play size={17} fill="currentColor" aria-hidden className="translate-x-px" />}

@@ -21,7 +21,7 @@ export default async function NotFound() {
         </span>
         <p className="mt-8 text-7xl font-extrabold tracking-tight text-white/90">404</p>
         <h1 className="mt-3 text-2xl font-bold">{t.notFound.title}</h1>
-        <p className="mt-2 text-white/75">{t.notFound.body}</p>
+        <p className="mt-2 text-white/95">{t.notFound.body}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-navy shadow-lg transition-transform hover:-translate-y-0.5">
             {t.common.goToDashboard}

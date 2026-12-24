@@ -228,6 +228,7 @@ export const kmr: Messages = {
     addTopic: 'بابەتەکی زێدە بکە',
     addTopicAria: 'زێدەکرنا بابەتی',
     addCourseFirst: 'ل دەستپێکێ کۆرسەکێ زێدە بکە.',
+    deadlinesInCourses: 'ژڤانێن تە ژ «کۆرسێن من» دهێن. ل وێرێ ئەزموونەکێ یان ئەرکەکی ل کۆرسەکێ زێدە بکە، دێ ل ڤێرە دیار بیت.',
     course: 'کۆرس',
     titleLabel: 'ناڤونیشان',
     titlePlaceholder: 'بۆ نموونە ئەزموونا نیڤا وەرزی یا بازنان',

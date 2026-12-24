@@ -14,7 +14,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Sidebar />
         <div className="min-w-0 flex-1">
           <TopBar />
-          <main className="px-4 pb-32 pt-5 group-has-[[data-floating]]/shell:pb-48 md:px-6 md:pb-10 md:pt-3 md:group-has-[[data-floating]]/shell:pb-24 lg:px-8">
+          {/* Clipped sideways: a screen that slides in from the side must not make the page wider while it does. */}
+          <main className="overflow-x-clip px-4 pb-32 pt-5 group-has-[[data-floating]]/shell:pb-48 md:px-6 md:pb-10 md:pt-3 md:group-has-[[data-floating]]/shell:pb-24 lg:px-8">
             <div className="mx-auto max-w-6xl">
               <DesktopTopBar />
               <PageTransition>{children}</PageTransition>

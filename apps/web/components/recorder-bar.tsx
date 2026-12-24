@@ -34,7 +34,7 @@ export function RecorderBar() {
   const time = clock(elapsed(s) / 1000);
 
   return (
-    <section aria-label={tr.label} className="glass-panel fade-in fixed inset-x-3 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-40 rounded-[24px] !bg-surface-solid p-4 shadow-2xl md:inset-x-auto md:bottom-6 md:end-6 md:w-[25rem]">
+    <section aria-label={tr.label} className="glass-float fade-in fixed inset-x-3 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-40 rounded-[24px] p-4 md:inset-x-auto md:bottom-6 md:end-6 md:w-[25rem]">
       {s.phase === 'refused' ? (
         <div className="flex items-start gap-3">
           <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-xl ${s.reason === 'full' ? 'bg-blue-pale text-blue' : 'bg-error/10 text-error'}`}>{s.reason === 'full' ? <Mic size={18} /> : <MicOff size={18} />}</span>

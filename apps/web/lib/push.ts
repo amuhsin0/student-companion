@@ -87,11 +87,19 @@ function remember(userId: string | null) {
   }
 }
 
-/** Run when the app opens: Google sometimes gives a phone a new address, and the API must know it. */
+/**
+ * Run when the app opens. If the app shows this person's notifications and they were also turned on in the phone's browser, they
+ * stop there: nothing should come twice. And Google sometimes gives a phone a new address, which the API must know.
+ */
 export async function refreshAppPush() {
   const app = appPush();
-  if (!app?.address || !app.shows || localStorage.getItem(APP_ON_KEY) !== (await getMe<{ user: { id: string } }>()).user.id) return;
-  if ((await appState(app.device)).endpoint === app.address.endpoint) return;
+  if (!app?.address || !app.shows) return;
+  const [me, state] = await Promise.all([getMe<{ user: { id: string } }>().then((m) => m.user.id), appState(app.device)]);
+  if (state.on) {
+    remember(me);
+    await forgetBrowser();
+  } else if (localStorage.getItem(APP_ON_KEY) !== me) return;
+  if (state.endpoint === app.address.endpoint) return;
   await api('/push/subscriptions', { method: 'POST', body: JSON.stringify({ ...app.address, device: app.device }) });
 }
 

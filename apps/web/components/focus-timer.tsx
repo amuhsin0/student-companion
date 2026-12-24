@@ -73,7 +73,7 @@ export function FocusTimer() {
         aria-label={tab === 'alarm' ? t.alarm.title : tf.title}
         onClose={closeFocusPanel}
         onClick={(e) => e.target === dialog.current && closeFocusPanel()}
-        className="card m-auto w-[min(26rem,calc(100vw-2rem))] !bg-surface-solid p-0 text-ink shadow-xl backdrop:bg-black/40"
+        className="glass-float sheet-up m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl p-0 text-ink"
       >
         {open && (
           <div className="p-5 sm:p-6">
@@ -98,7 +98,7 @@ export function FocusTimer() {
           // The page leaves room under it to scroll clear of this (see the app's layout).
           data-floating
           // The voice recorder's bar has the bottom place: while it shows, this one sits at the top.
-          className={`glass-panel fade-in fixed z-40 !bg-surface-solid shadow-2xl ${going ? 'end-3 rounded-full p-1.5 md:end-6' : 'inset-x-3 rounded-[24px] p-3.5 md:inset-x-auto md:end-6 md:w-[25rem]'} ${
+          className={`glass-float fade-in fixed z-40 ${going ? 'end-3 rounded-full p-1.5 md:end-6' : 'inset-x-3 rounded-[24px] p-3.5 md:inset-x-auto md:end-6 md:w-[25rem]'} ${
             recorder.phase === 'idle' ? 'bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:bottom-6' : 'top-20 md:top-24'
           }`}
         >

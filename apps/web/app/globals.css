@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
 /*
- * ZANORA design tokens: frosted glass over a slowly moving aurora of the chosen colour theme.
+ * ZANORA design tokens: panes of glass over a living sky of the chosen colour theme (components/sky.tsx draws it).
  * Light first; dark under [data-theme="dark"], set by the theme switch in Settings (which follows the device by default).
  * The colour theme is [data-accent] (none means Sapphire): it sets the "fill" colours (filled shapes with white text on them,
- * dark enough for that in both modes), the accent text colour, and the aurora behind the screens.
- * Surfaces are see-through so the aurora shows through them; anything that floats over other content (menus, sheets,
- * tooltips) uses --surface-solid. People who ask their device for less transparency get solid surfaces everywhere.
+ * dark enough for that in both modes), the accent text colour, and the sky's colours.
+ * Three thicknesses of glass: --surface for the panels of a screen, --glass-bar for the bars that stay while it scrolls, and
+ * --glass-float for what opens over other content (menus, dialogs, the timer). People who ask their device for less
+ * transparency get solid surfaces everywhere.
  */
 :root {
   /* Sapphire: blue into violet. */
@@ -26,27 +27,29 @@
   --blue-pale: color-mix(in srgb, var(--fill-1) 8%, transparent);
   --gold: #f59e0b;
   --gold-soft: #fef3c7;
-  --gold-ink: #b45309;
-  --bg: #eef1f8;
-  --bg-subtle: rgb(15 23 42 / 0.045);
-  --surface: rgb(255 255 255 / 0.66);
-  --surface-strong: rgb(255 255 255 / 0.78);
+  --gold-ink: #944106;
+  --bg: #eef1fb;
+  --sky-top: #d5ddfb;
+  --bg-subtle: rgb(255 255 255 / 0.42);
+  --surface: rgb(255 255 255 / 0.56);
   --surface-solid: #ffffff;
-  --sidebar: rgb(255 255 255 / 0.62);
-  --border: rgb(15 23 42 / 0.09);
-  --glass-edge: rgb(255 255 255 / 0.85);
-  --glass-hi: rgb(255 255 255 / 0.9);
+  --glass-bar: rgb(255 255 255 / 0.6);
+  --glass-float: rgb(255 255 255 / 0.84);
+  --border: rgb(30 41 90 / 0.1);
+  /* The light on a pane: from its top corner, fading, with a little coming back at the far corner. */
+  --glass-light: linear-gradient(150deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.1) 46%, rgb(255 255 255 / 0.3));
+  /* The lit rim: bright where the light meets it, nearly gone along the sides. */
+  --glass-rim: linear-gradient(150deg, #fff, rgb(255 255 255 / 0.35) 32%, rgb(255 255 255 / 0.2) 64%, rgb(255 255 255 / 0.95));
   --text: #0f1424;
-  --text-muted: #4f5875;
-  --success: #15803d;
+  --text-muted: #3f4662;
+  --success: #126a32;
   --success-fill: #16a34a;
-  --warning: #b45309;
-  --error: #dc2626;
+  --warning: #944106;
+  --error: #bf1d1d;
   --error-fill: #dc2626;
-  --ai: #7c3aed;
-  --aurora-o: 0.45;
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -18px rgb(15 23 42 / 0.28);
-  --shadow-md: 0 2px 4px rgb(15 23 42 / 0.04), 0 22px 44px -22px rgb(15 23 42 / 0.38);
+  --ai: #6425cf;
+  --shadow-sm: 0 1px 2px rgb(30 41 90 / 0.05), 0 14px 34px -20px rgb(30 41 90 / 0.4);
+  --shadow-md: 0 2px 6px rgb(30 41 90 / 0.06), 0 26px 50px -24px rgb(30 41 90 / 0.5);
   --shadow-glow: 0 10px 28px -10px rgb(var(--accent-rgb) / 0.6);
   --skeleton: rgb(120 134 170 / 0.14);
   --skeleton-hi: rgb(120 134 170 / 0.26);
@@ -60,22 +63,22 @@
   --gold-ink: #fbbf24;
   --blue-soft: color-mix(in srgb, var(--fill-1) 30%, transparent);
   --blue-pale: color-mix(in srgb, var(--fill-1) 15%, transparent);
-  --bg: #060914;
-  --bg-subtle: rgb(255 255 255 / 0.055);
-  --surface: rgb(20 26 46 / 0.56);
-  --surface-strong: rgb(18 23 41 / 0.78);
+  --bg: #050817;
+  --sky-top: #0a1030;
+  --bg-subtle: rgb(255 255 255 / 0.06);
+  --surface: rgb(13 18 40 / 0.5);
   --surface-solid: #111729;
-  --sidebar: rgb(16 21 38 / 0.58);
-  --border: rgb(255 255 255 / 0.1);
-  --glass-edge: rgb(255 255 255 / 0.1);
-  --glass-hi: rgb(255 255 255 / 0.08);
+  --glass-bar: rgb(13 18 40 / 0.56);
+  --glass-float: rgb(17 23 46 / 0.82);
+  --border: rgb(255 255 255 / 0.11);
+  --glass-light: linear-gradient(150deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.06));
+  --glass-rim: linear-gradient(150deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1) 30%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.28));
   --text: #f3f5fb;
-  --text-muted: #a3adc4;
+  --text-muted: #b6bfd5;
   --success: #4ade80;
   --warning: #fbbf24;
-  --error: #f87171;
-  --ai: #a78bfa;
-  --aurora-o: 0.7;
+  --error: #fc9a9a;
+  --ai: #cdbdff;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 34px -20px rgb(0 0 0 / 0.7);
   --shadow-md: 0 2px 4px rgb(0 0 0 / 0.3), 0 24px 48px -22px rgb(0 0 0 / 0.8);
   --skeleton: rgb(160 175 210 / 0.1);
@@ -84,17 +87,17 @@
 }
 
 /* Aquamarine: teal into cyan. */
-[data-accent="aquamarine"] { --fill-1: #0f766e; --fill-2: #0e7490; --accent-rgb: 20 184 166; --spark: #a3e635; --aurora-1: #0d9488; --aurora-2: #0e7490; --aurora-3: #4f46e5; --blue: #0f766e; }
-[data-theme="dark"][data-accent="aquamarine"] { --blue: #5eead4; }
+[data-accent="aquamarine"] { --fill-1: #0f766e; --fill-2: #0e7490; --accent-rgb: 20 184 166; --spark: #a3e635; --aurora-1: #0d9488; --aurora-2: #0ea5b7; --aurora-3: #4f46e5; --blue: #0b635c; --sky-top: #c9ece8; }
+[data-theme="dark"][data-accent="aquamarine"] { --blue: #5eead4; --sky-top: #04211f; }
 /* Rubellite: wine into pink. */
-[data-accent="rubellite"] { --fill-1: #be185d; --fill-2: #db2777; --accent-rgb: 219 39 119; --spark: #fb923c; --aurora-1: #be123c; --aurora-2: #db2777; --aurora-3: #7c3aed; --blue: #be185d; }
-[data-theme="dark"][data-accent="rubellite"] { --blue: #f9a8d4; }
+[data-accent="rubellite"] { --fill-1: #be185d; --fill-2: #db2777; --accent-rgb: 219 39 119; --spark: #fb923c; --aurora-1: #e11d62; --aurora-2: #ec4899; --aurora-3: #7c3aed; --blue: #a8124f; --sky-top: #f8d5e5; }
+[data-theme="dark"][data-accent="rubellite"] { --blue: #f9a8d4; --sky-top: #2a0818; }
 /* Onyx: graphite with the logo's gold. */
-[data-accent="onyx"] { --fill-1: #1c1917; --fill-2: #44403c; --accent-rgb: 120 113 108; --spark: #f59e0b; --aurora-1: #a8a29e; --aurora-2: #d6d3d1; --aurora-3: #fcd34d; --blue: #a16207; }
-[data-theme="dark"][data-accent="onyx"] { --fill-1: #44403c; --fill-2: #78716c; --aurora-1: #44403c; --aurora-2: #57534e; --aurora-3: #92400e; --blue: #fbbf24; }
+[data-accent="onyx"] { --fill-1: #1c1917; --fill-2: #44403c; --accent-rgb: 120 113 108; --spark: #f59e0b; --aurora-1: #a8a29e; --aurora-2: #d6d3d1; --aurora-3: #fcd34d; --blue: #854d0e; --sky-top: #e4e1dd; }
+[data-theme="dark"][data-accent="onyx"] { --fill-1: #44403c; --fill-2: #78716c; --aurora-1: #44403c; --aurora-2: #57534e; --aurora-3: #92400e; --blue: #fbbf24; --sky-top: #16130f; }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root, [data-theme="dark"] { --surface: var(--surface-solid); --surface-strong: var(--surface-solid); --sidebar: var(--surface-solid); }
+  :root, [data-theme="dark"] { --surface: var(--surface-solid); --glass-bar: var(--surface-solid); --glass-float: var(--surface-solid); --glass-light: none; }
 }
 
 /*
@@ -134,7 +137,6 @@
   --color-bg-subtle: var(--bg-subtle);
   --color-surface: var(--surface);
   --color-surface-solid: var(--surface-solid);
-  --color-sidebar: var(--sidebar);
   --color-line: var(--border);
   --color-ink: var(--text);
   --color-muted: var(--text-muted);
@@ -148,8 +150,11 @@
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
-html, body {
+/* Only the page itself has a colour: one on <body> would lie over the sky. */
+html {
   background: var(--bg);
+}
+html, body {
   color: var(--text);
 }
 body { font-size: calc(1rem * var(--ts)); }
@@ -190,54 +195,102 @@ body { font-size: calc(1rem * var(--ts)); }
 /* Thin, quiet scrollbars that follow the theme. */
 * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 
-/* ---------- The aurora: three soft clouds of the theme's colours that drift behind the signed-in screens. ---------- */
+/* ---------- The sky behind every screen (components/sky.tsx). These gradients show until its canvas has drawn, or where it cannot. ---------- */
 .app-shell { position: relative; isolation: isolate; }
-.app-shell::before {
-  content: '';
+/* On phones the note about being offline sits under the top bar: the screen makes room for it. */
+@media (width < 48rem) {
+  .app-shell main { transition: padding-top 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  body:has([data-offline-note]) .app-shell main { padding-top: 3.6rem; }
+}
+.sky {
   position: fixed;
-  inset: -12%;
+  inset: 0 0 auto;
+  height: 100lvh;
   z-index: -1;
+  overflow: hidden;
+  contain: strict;
   pointer-events: none;
-  opacity: var(--aurora-o);
   background:
-    radial-gradient(64vmax 52vmax at 68% 2%, var(--aurora-1), transparent 70%),
-    radial-gradient(52vmax 52vmax at 102% 78%, var(--aurora-2), transparent 70%),
-    radial-gradient(54vmax 46vmax at 12% 102%, var(--aurora-3), transparent 70%),
-    radial-gradient(40vmax 40vmax at 0% 8%, var(--aurora-2), transparent 70%);
-  animation: aurora-drift 34s ease-in-out infinite alternate;
-  transition: opacity 0.6s ease;
+    linear-gradient(var(--sky-top), transparent 12%),
+    radial-gradient(64vmax 52vmax at 68% 2%, color-mix(in srgb, var(--aurora-1) 34%, transparent), transparent 70%),
+    radial-gradient(52vmax 52vmax at 102% 78%, color-mix(in srgb, var(--aurora-2) 34%, transparent), transparent 70%),
+    radial-gradient(54vmax 46vmax at 12% 102%, color-mix(in srgb, var(--aurora-3) 34%, transparent), transparent 70%),
+    var(--bg);
 }
-/* A faint grain over the aurora keeps the gradients from banding. */
-.app-shell::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+.sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s ease; }
+.sky canvas[data-on] { opacity: 1; }
+/* Stars in the dark; in the light, motes that catch the sun and float up. */
+.sky-dots, .sky-group { position: absolute; inset: 0; }
+.sky-group { animation: sky-mote 26s linear infinite; animation-delay: calc(var(--d) * 3.4); }
+.sky-group i { position: absolute; border-radius: 50%; background: #fff; scale: 2; box-shadow: 0 0 6px 1px rgb(255 255 255 / 0.9); }
+[data-theme='dark'] .sky-group { animation: sky-glimmer 7.8s ease-in-out infinite; animation-delay: var(--d); }
+[data-theme='dark'] .sky-group i { scale: 1; box-shadow: 0 0 5px rgb(190 210 255 / 0.8); }
+.sky-comet {
+  display: none;
+  position: absolute;
+  top: 9%;
+  left: 78%;
+  width: 7.5rem;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, transparent);
+  opacity: 0;
+  animation: sky-comet 19s 6s linear infinite;
 }
-@keyframes aurora-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(3vmax, -2vmax, 0) scale(1.06); }
-  100% { transform: translate3d(-2vmax, 3vmax, 0) scale(1.1); }
+[data-theme='dark'] .sky-comet { display: block; }
+@keyframes sky-glimmer {
+  0%, 100% { opacity: 0.28; }
+  50% { opacity: 0.95; }
 }
-
+@keyframes sky-mote {
+  0% { opacity: 0; transform: translateY(5vh); }
+  15%, 80% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateY(-9vh); }
+}
+@keyframes sky-comet {
+  0% { opacity: 0; transform: rotate(-24deg) translateX(0); }
+  0.6% { opacity: 0.95; }
+  4.5%, 100% { opacity: 0; transform: rotate(-24deg) translateX(-62vmax); }
+}
 /* Shared building blocks of the app's screens. */
 @layer components {
-  /* A pane of frosted glass. On computers the glass also blurs what is behind it; phones skip the blur to stay fast. */
+  /* A pane of glass. On computers it also blurs what is behind it; on phones a screen holds many panes and only the soft sky is
+     behind them, so they skip the blur to stay fast. */
   .card {
-    @apply rounded-3xl border bg-surface;
-    border-color: var(--glass-edge);
-    box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-sm);
+    @apply rounded-3xl bg-surface;
+    background-image: var(--glass-light);
+    box-shadow: var(--shadow-sm);
   }
-  /* Glass that floats over other content (the sidebar, the phone's bars): always blurred, and a little thicker. */
+  .card:not(dialog) { position: relative; }
+  /* Glass that stays in place while the screen scrolls under it (the sidebar, the phone's bars): always blurred.
+     Write only `backdrop-filter`: the build adds the -webkit- one, and loses the standard one when both are written. */
   .glass-panel {
-    border: 1px solid var(--glass-edge);
-    background: var(--surface-strong);
-    box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-md);
-    backdrop-filter: blur(22px) saturate(160%);
-    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    background: var(--glass-light), var(--glass-bar);
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  /* The lit rim of a pane: a hair of light round its edge. */
+  .card::before, .glass-panel::before, .glass-float::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: var(--glass-rim);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  /* Glass that opens over other content (menus, dialogs, the timer): thick enough to read on whatever is under it. */
+  .glass-float {
+    background: var(--glass-light), var(--glass-float);
+    box-shadow: var(--shadow-md), 0 0 0 1px rgb(var(--accent-rgb) / 0.06);
+    backdrop-filter: blur(28px) saturate(190%);
+  }
+  /* A glass button on a coloured panel. */
+  .glass-btn {
+    background: linear-gradient(150deg, rgb(255 255 255 / 0.06), rgb(0 0 30 / 0.12));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.28);
+    backdrop-filter: blur(8px);
   }
   .input {
     @apply rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-blue focus:outline-none;
@@ -282,12 +335,15 @@ body { font-size: calc(1rem * var(--ts)); }
   .tone-cyan { background-image: linear-gradient(135deg, #0e7490, #22d3ee); --tone: 6 182 212; }
   .tone-brown { background-image: linear-gradient(135deg, #5b3a1e, #a8744a); --tone: 146 98 58; }
   .tone-black { background-image: linear-gradient(135deg, #0a0a0a, #404040); --tone: 64 64 64; }
-  .tone-shadow { box-shadow: 0 8px 20px -8px rgb(var(--tone) / 0.7); }
+  .tone-shadow { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 8px 20px -8px rgb(var(--tone) / 0.7); }
+  .tile-glow { background-image: radial-gradient(9rem 7rem at 0 0, rgb(var(--tone) / 0.2), transparent 75%); }
+  .tile-mark { color: rgb(var(--tone) / 0.16); rotate: 10deg; transition: rotate 0.5s ease, scale 0.5s ease; }
+  .group:hover .tile-mark { rotate: 0deg; scale: 1.12; }
   /* The hero panels: the colour theme's gradient, lit from one corner. */
   .brand-panel {
     background:
-      radial-gradient(520px 320px at 88% -10%, rgb(255 255 255 / 0.26), transparent 62%),
-      radial-gradient(480px 260px at 0% 110%, color-mix(in srgb, var(--spark) 32%, transparent), transparent 62%),
+      radial-gradient(520px 320px at 88% -10%, rgb(255 255 255 / 0.06), transparent 62%),
+      radial-gradient(480px 260px at 0% 110%, color-mix(in srgb, var(--spark) 8%, transparent), transparent 62%),
       linear-gradient(135deg, var(--fill-1) 0%, var(--fill-2) 100%);
     @apply text-white;
   }
@@ -304,10 +360,14 @@ body { font-size: calc(1rem * var(--ts)); }
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .card { backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); }
+  .card { backdrop-filter: blur(18px) saturate(160%); }
+  /* The rim catches the light of the pointer (components/sky.tsx says where it is). */
+  .card:hover::before, .glass-panel:hover::before {
+    background: radial-gradient(16rem circle at var(--mx, 50%) var(--my, 0%), rgb(var(--accent-rgb) / 0.95), transparent 72%), var(--glass-rim);
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .card, .glass-panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .card, .glass-panel, .glass-float, .glass-btn { backdrop-filter: none; }
 }
 
 /* ---------- The sidebar folded down to its icons (computers). The names stay for screen readers and show as tooltips. ---------- */
@@ -437,13 +497,40 @@ body { font-size: calc(1rem * var(--ts)); }
 
 
 /* ---------- In-app motion: tab changes, the navigation, cards. Stops for people who ask for less motion. ---------- */
-@keyframes app-page-in {
-  from { opacity: 0; transform: translateY(14px) scale(0.995); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
+/* --from-x is which side the screen comes from: the side of the tab that was tapped (components/page-transition.tsx). */
+/* It leaves out where it ends: that is each part's own place, so a mirrored icon stays mirrored and a faint part stays faint. */
 @keyframes app-rise {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translate(calc(var(--from-x, 0px) * var(--dir-x, 1)), 18px) scale(0.985); }
+}
+/* The pill under a chosen tab stretches like a drop on its way. */
+@keyframes app-drop {
+  0% { transform: scale(0.8, 1); }
+  35% { transform: scale(1.42, 0.8); }
+  70% { transform: scale(0.94, 1.06); }
+  100% { transform: none; }
+}
+@keyframes glint {
+  0%, 78% { transform: translateX(-160%) skewX(-18deg); }
+  100% { transform: translateX(320%) skewX(-18deg); }
+}
+@keyframes wave-x {
+  to { transform: translateX(-50%); }
+}
+@keyframes turn-to {
+  from { transform: rotate(0deg); }
+}
+@keyframes splash-orbit {
+  to { transform: rotate(var(--turn, 360deg)); }
+}
+@keyframes flame {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.06, 1.12) rotate(-3deg); }
+  55% { transform: scale(0.97, 0.95) rotate(3deg); }
+  80% { transform: scale(1.03, 1.07) rotate(-1deg); }
+}
+@keyframes halo {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  50% { opacity: 0.8; transform: scale(1.06); }
 }
 @keyframes app-pop {
   0% { transform: scale(1); }
@@ -505,8 +592,8 @@ body { font-size: calc(1rem * var(--ts)); }
   to { background-position: -100% 0; }
 }
 @keyframes pulse-dot {
-  0% { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.5); }
-  75%, 100% { box-shadow: 0 0 0 7px rgb(var(--accent-rgb) / 0); }
+  0% { opacity: 0.6; transform: scale(1); }
+  75%, 100% { opacity: 0; transform: scale(3); }
 }
 @keyframes check-draw {
   from { stroke-dashoffset: 22; }
@@ -546,21 +633,20 @@ body { font-size: calc(1rem * var(--ts)); }
   to { stroke-dashoffset: -24; }
 }
 
-/* The whole screen glides in when you change tab; then its sections follow one after another. */
-.app-page { animation: app-page-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.app-page > * > * { animation: app-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.app-page > * > :nth-child(1) { animation-delay: 40ms; }
-.app-page > * > :nth-child(2) { animation-delay: 100ms; }
-.app-page > * > :nth-child(3) { animation-delay: 160ms; }
-.app-page > * > :nth-child(4) { animation-delay: 220ms; }
-.app-page > * > :nth-child(5) { animation-delay: 280ms; }
-.app-page > * > :nth-child(6) { animation-delay: 340ms; }
-.app-page > * > :nth-child(n + 7) { animation-delay: 400ms; }
+/* The parts of a screen come in one after another when you change tab, from the side of the tab you chose. */
+.app-page > * > :not(svg) { animation: app-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--late, 0ms) backwards; }
+.app-page > * > :nth-child(2) { --late: 50ms; }
+.app-page > * > :nth-child(3) { --late: 100ms; }
+.app-page > * > :nth-child(4) { --late: 150ms; }
+.app-page > * > :nth-child(5) { --late: 200ms; }
+.app-page > * > :nth-child(6) { --late: 250ms; }
+.app-page > * > :nth-child(n + 7) { --late: 300ms; }
 
 /* Navigation: the sliding highlight, icons that pop when chosen and nudge on hover. */
 .app-indicator { transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1), height 0.3s ease, opacity 0.2s ease; }
 .app-pop { animation: app-pop 0.5s cubic-bezier(0.34, 1.4, 0.64, 1); }
 .app-hop { animation: app-hop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.app-drop { animation: app-drop 0.5s cubic-bezier(0.3, 0.8, 0.4, 1); }
 .app-badge { animation: app-badge 0.4s cubic-bezier(0.34, 1.6, 0.64, 1); }
 .app-nav-link svg { transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1); }
 .app-nav-link:hover svg { transform: translateX(calc(2px * var(--dir-x, 1))) scale(1.08); }
@@ -569,17 +655,65 @@ body { font-size: calc(1rem * var(--ts)); }
 
 /* Cards that are links or buttons lift under the pointer; empty states float gently. */
 a.card, button.card, a.rounded-2xl, button.rounded-2xl, a.rounded-xl, .app-lift {
-  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), scale 0.3s cubic-bezier(0.34, 1.5, 0.64, 1), box-shadow 0.25s ease, border-color 0.25s ease;
 }
-a.card:hover, button.card:hover, a.rounded-2xl:hover, button.rounded-2xl:hover, a.rounded-xl:hover, .app-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-  border-color: rgb(var(--accent-rgb) / 0.4);
+@media (hover: hover) {
+  a.card:hover, button.card:hover, a.rounded-2xl:hover, button.rounded-2xl:hover, a.rounded-xl:hover, .app-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: rgb(var(--accent-rgb) / 0.4);
+  }
 }
+/* Under a finger it gives a little, and springs back. */
+a.card:active, button.card:active, a.rounded-2xl:active, button.rounded-2xl:active, .app-lift:active { scale: 0.965; }
 .app-float { animation: app-float 4s ease-in-out infinite; }
 .btn-primary { transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease; }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, var(--shadow-glow); }
 .btn-primary:active:not(:disabled), .btn-ghost:active:not(:disabled) { transform: scale(0.97); }
+
+/* Menus grow out of their button; dialogs rise, and the screen behind them goes out of focus. */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.94); }
+}
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(26px) scale(0.95); }
+}
+@keyframes behind-in {
+  from { opacity: 0; }
+}
+.menu-in { animation: menu-in 0.26s cubic-bezier(0.2, 1.1, 0.3, 1) both; }
+.sheet-up[open] { animation: sheet-up 0.42s cubic-bezier(0.16, 1.1, 0.3, 1) both; }
+.sheet-up::backdrop { background: rgb(6 9 20 / 0.42); backdrop-filter: blur(6px); animation: behind-in 0.3s ease both; }
+
+/* A glint of light crosses the most important button of a screen every few seconds. */
+.glint { position: relative; overflow: hidden; isolation: isolate; }
+.glint::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent-rgb) / 0.22), transparent);
+  animation: glint 6.5s ease-in-out infinite;
+  pointer-events: none;
+}
+/* Waves that roll along the foot of a hero panel: two identical halves, so the loop has no seam. */
+.wave-x { width: 200%; animation: wave-x var(--t, 18s) linear infinite; }
+.turn-to { animation: turn-to 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.splash-orbit { animation: splash-orbit var(--t, 8s) linear infinite; }
+.flame { transform-origin: 50% 90%; animation: flame 1.9s ease-in-out infinite; }
+.halo { animation: halo 5s ease-in-out infinite; }
+
+/* The phone's top bar turns to glass once the screen has scrolled under it (components/scroll-state.tsx); at the very top the name
+   stands free in the sky. */
+.bar-forms { background: none; box-shadow: none; backdrop-filter: none; }
+.bar-forms::before { display: none; }
+.bar-forms > .bar-glass { opacity: 0; transition: opacity 0.25s ease; }
+html[data-scrolled] .bar-forms > .bar-glass { opacity: 1; }
+
+/* The small endless movements hold still while the page is being scrolled: they are not missed, and scrolling stays smooth. */
+html[data-moving] :is(.sky-group, .sky-comet, .sparkle, .flame, .halo, .wave-x, .app-float, .app-tutor-glow, .orbit, .dash-flow,
+  .welcome-drift, .welcome-bob, .welcome-twinkle, .welcome-wave, .welcome-tick, .welcome-check, .welcome-strike, .welcome-bar, .sound-bar),
+html[data-moving] :is(.glint, .pulse-dot)::after { animation-play-state: paused; }
 
 /* A light sweep across a card or button under the pointer. */
 .sheen { position: relative; overflow: hidden; isolation: isolate; }
@@ -603,7 +737,10 @@ a.card:hover, button.card:hover, a.rounded-2xl:hover, button.rounded-2xl:hover, 
 .grow-up { transform-origin: bottom; animation: grow-up 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 45ms + 150ms); }
 .pop-in { animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 9ms + 100ms); }
 .ring-in { animation: ring-in 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; transition: stroke-dashoffset 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.pulse-dot { animation: pulse-dot 1.8s ease-out infinite; }
+/* A dot that sends out a ring. The ring is a part of its own that only grows and fades: as a growing shadow it made the browser
+   paint the whole panel round it again in every frame. */
+.pulse-dot { position: relative; }
+.pulse-dot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: pulse-dot 1.8s ease-out infinite; }
 .spark-draw { stroke-dasharray: 1; animation: spark-draw 1.4s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .check-draw { stroke-dasharray: 22; animation: check-draw 0.35s ease-out both; }
 .sparkle { animation: sparkle var(--t, 3s) ease-in-out infinite; animation-delay: var(--d, 0s); transform-origin: center; }
@@ -632,10 +769,11 @@ html.js .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0
 html.js .reveal.is-in { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell::before, .app-page, .app-page > * > *, .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
-  .ring-in, .pulse-dot, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
+  .splash-orbit, .menu-in, .sheet-up[open], .sheet-up::backdrop, .sky-group, .sky-comet, .glint::after, .wave-x, .turn-to, .flame, .halo, .app-drop, .app-page > * > :not(svg), .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
+  .ring-in, .pulse-dot::after, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
     animation: none !important;
   }
+  .glint::after, .pulse-dot::after { display: none; }
   .app-indicator, .app-nav-link svg, a.card, button.card, a.rounded-2xl, button.rounded-2xl, a.rounded-xl, .app-lift, .btn-primary, .btn-ghost, .flip-inner, .input {
     transition: none !important;
   }

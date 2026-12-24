@@ -20,7 +20,7 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
   return (
-    <section className="card overflow-hidden !border-error/30 lg:col-span-2">
+    <section className="card overflow-hidden outline outline-1 -outline-offset-1 outline-error/40 lg:col-span-2">
       <div className="flex items-start gap-3 px-5 pt-5">
         <IconTile icon={Trash2} tone="rose" size="sm" />
         <div>

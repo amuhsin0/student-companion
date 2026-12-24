@@ -38,7 +38,7 @@ export default async function Home() {
 
       {/* ---------------- Hero ---------------- */}
       <section className="brand-panel brand-card relative m-2 overflow-hidden rounded-[28px] pb-24 sm:m-3 sm:rounded-[36px] sm:pb-28">
-        <div aria-hidden className="welcome-drift pointer-events-none absolute -right-32 -top-32 size-[30rem] rounded-full bg-spark/25 blur-3xl" />
+        <div aria-hidden className="welcome-drift pointer-events-none absolute -right-32 -top-32 size-[30rem] rounded-full bg-spark/10 blur-3xl" />
         <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-40 -left-24 size-[32rem] rounded-full bg-[#7c3aed]/30 blur-3xl" style={v({ '--t': '26s' })} />
         <div aria-hidden className="welcome-drift pointer-events-none absolute left-1/2 top-1/3 size-80 rounded-full bg-[#f59e0b]/10 blur-3xl" style={v({ '--t': '32s' })} />
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
@@ -58,7 +58,7 @@ export default async function Home() {
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
           <div>
-            <p className="welcome-rise inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 ring-1 ring-white/20 backdrop-blur" style={v({ '--d': '80ms' })}>
+            <p className="welcome-rise inline-flex items-center gap-2 glass-btn rounded-full px-3 py-1.5 text-xs font-semibold text-white" style={v({ '--d': '80ms' })}>
               <Star className="size-3.5 text-gold" /> {l.badge}
             </p>
             <h1 className="welcome-rise mt-5 text-4xl font-extrabold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl" style={v({ '--d': '160ms' })}>
@@ -66,18 +66,18 @@ export default async function Home() {
               <br />
               {l.titleLine2}
             </h1>
-            <p className="welcome-rise mt-5 max-w-xl text-base text-white/80 sm:text-lg" style={v({ '--d': '260ms' })}>
+            <p className="welcome-rise mt-5 max-w-xl text-base text-white sm:text-lg" style={v({ '--d': '260ms' })}>
               {l.intro}
             </p>
             <div className="welcome-rise mt-8 flex flex-wrap gap-3" style={v({ '--d': '360ms' })}>
-              <Link href="/sign-in" className="sheen group inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5">
+              <Link href="/sign-in" className="glint group inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5">
                 {l.start} <ArrowRight size={16} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
               </Link>
-              <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/10">
+              <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-xl glass-btn px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
                 {l.open}
               </Link>
             </div>
-            <ul className="welcome-rise mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/75" style={v({ '--d': '460ms' })}>
+            <ul className="welcome-rise mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white" style={v({ '--d': '460ms' })}>
               {l.points.map((point) => (
                 <li key={point} className="flex items-center gap-1.5"><CheckCircle2 size={15} aria-hidden className="text-[#86efac]" />{fill(point, { age: MIN_AGE })}</li>
               ))}
@@ -114,8 +114,8 @@ export default async function Home() {
       </section>
 
       {/* ---------------- How it works ---------------- */}
-      <section id="how" className="scroll-mt-10 border-y border-line bg-bg-subtle">
-        <div className="mx-auto max-w-6xl px-5 py-20">
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-10 px-3 sm:px-5">
+        <div className="card px-4 py-16 sm:px-10 sm:py-20">
           <div className="reveal mx-auto max-w-2xl text-center">
             <p className="chip mx-auto bg-gold-soft text-gold-ink"><Flame size={13} aria-hidden /> {l.howChip}</p>
             <h2 className="mt-4 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{l.howTitle}</h2>
@@ -143,7 +143,7 @@ export default async function Home() {
           {l.pillars.map((p, i) => {
             const Icon = PILLAR_ICONS[i]!;
             return (
-              <div key={p.title} className="reveal rounded-2xl p-5 transition-colors hover:bg-bg-subtle" style={v({ '--d': `${i * 80}ms` })}>
+              <div key={p.title} className="reveal card p-5" style={v({ '--d': `${i * 80}ms` })}>
                 <span className="grid size-10 place-items-center rounded-xl bg-gold-soft text-gold-ink"><Icon size={19} aria-hidden /></span>
                 <h3 className="mt-4 font-semibold text-ink">{p.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted">{p.text}</p>
@@ -156,13 +156,13 @@ export default async function Home() {
       {/* ---------------- Call to action ---------------- */}
       <section className="mx-auto max-w-6xl px-5 pb-24">
         <div className="reveal brand-panel brand-card relative overflow-hidden rounded-[2rem] px-6 py-14 text-center sm:px-12">
-          <div aria-hidden className="welcome-drift pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[#38bdf8]/25 blur-3xl" />
+          <div aria-hidden className="welcome-drift pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[#38bdf8]/10 blur-3xl" />
           <Star className="sparkle absolute left-[10%] top-10 size-6 text-gold" />
           <Star className="sparkle absolute bottom-10 right-[12%] size-5 text-[#fde68a]" style={v({ '--d': '-1.5s' })} />
           <Star className="sparkle absolute right-[30%] top-8 size-3 text-[#93c5fd]" style={v({ '--d': '-0.8s' })} />
           <img src="/emblem.png" alt="" width={64} height={64} className="welcome-bob relative mx-auto size-16 rounded-2xl shadow-xl ring-1 ring-white/30" />
           <h2 className="relative mt-6 text-3xl font-bold tracking-tight sm:text-4xl">{l.ctaTitle}</h2>
-          <p className="relative mx-auto mt-3 max-w-lg text-white/80">{l.ctaText}</p>
+          <p className="relative mx-auto mt-3 max-w-lg text-white">{l.ctaText}</p>
           <Link href="/sign-in" className="sheen group relative mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3 text-sm font-bold text-navy shadow-xl transition-transform hover:-translate-y-0.5">
             {l.ctaButton} <ArrowRight size={16} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
           </Link>
@@ -177,7 +177,7 @@ export default async function Home() {
 /** A glimpse of the app working: today's plan ticking itself off, a lecture recording playing, a flashcard turning over. */
 function HeroPreview({ p }: { p: Messages['landing']['preview'] }) {
   return (
-    <div aria-hidden className="welcome-slide relative mx-auto w-full max-w-md lg:max-w-none" style={v({ '--d': '420ms' })}>
+    <div aria-hidden className="welcome-slide relative mx-auto mt-10 w-full max-w-md sm:mt-0 lg:max-w-none" style={v({ '--d': '420ms' })}>
       <div className="welcome-bob relative rounded-3xl bg-white/[0.08] p-5 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.6)] ring-1 ring-white/20 backdrop-blur-md" style={v({ '--t': '8s' })}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -225,7 +225,7 @@ function HeroPreview({ p }: { p: Messages['landing']['preview'] }) {
       </div>
 
       {/* A flashcard turning over by itself */}
-      <div className="flip flip-loop absolute -end-2 -top-12 w-44 sm:-end-8">
+      <div className="flip flip-loop absolute -end-2 -top-20 w-44 sm:-end-8 sm:-top-12">
         <div className="flip-inner">
           <div className="rounded-2xl bg-gradient-to-br from-[#f59e0b] to-[#fbbf24] p-3.5 text-navy shadow-2xl">
             <p className="flex items-center gap-1 text-3xs font-bold uppercase tracking-wide opacity-70"><Layers size={11} /> {p.flashcard}</p>

@@ -152,7 +152,7 @@ export function OfflineSupport({ user }: { user: SessionUser }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[4.6rem] z-30 flex flex-col items-center gap-2 px-4 md:bottom-5 md:top-auto">
       {(offline || pending > 0) && (
-        <p role="status" className="glass-panel fade-in pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-ink shadow-[var(--shadow-md)]">
+        <p role="status" data-offline-note className="glass-panel fade-in pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-ink shadow-[var(--shadow-md)]">
           {offline
             ? <CloudOff size={15} aria-hidden className="shrink-0 text-muted" />
             : <CloudUpload size={15} aria-hidden className={`shrink-0 text-blue ${going || changes.sending ? 'motion-safe:animate-pulse' : ''}`} />}

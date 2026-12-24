@@ -101,7 +101,7 @@ export function Sidebar() {
           {/* The highlight glides to the chosen tab: a pill in the colour theme's gradient, with a soft glow. */}
           <span
             aria-hidden
-            className="app-indicator tone-navy pointer-events-none absolute inset-x-0 top-0 rounded-2xl shadow-[0_10px_24px_-10px_rgb(var(--accent-rgb)/0.9)]"
+            className="app-indicator tone-navy pointer-events-none absolute inset-x-0 top-0 rounded-2xl shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_24px_-10px_rgb(var(--accent-rgb)/0.9)]"
             style={{ transform: `translateY(${at?.top ?? 0}px)`, height: at?.height ?? 0, opacity: at ? 1 : 0 }}
           />
           {NAV.map((item) => {
@@ -160,7 +160,7 @@ function StreakCard() {
   return (
     <Link href="/progress" title={plural(t.progress.streak, n)} className="nav-user group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-2.5 transition-colors hover:border-blue/30">
       <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl text-white ${n ? 'bg-gradient-to-br from-[#fb923c] to-[#f43f5e] shadow-[0_8px_18px_-8px_#f43f5e]' : 'bg-gradient-to-br from-[#94a3b8] to-[#64748b]'}`}>
-        <Flame size={18} className={n ? 'app-float' : undefined} />
+        <Flame size={18} className={n ? 'flame' : undefined} />
       </span>
       <span className="nav-label min-w-0 flex-1 leading-tight">
         <span className="block text-sm font-bold text-ink">{n ? plural(t.progress.streak, n) : t.progress.dayStreak}</span>
@@ -183,7 +183,7 @@ export function BottomBar() {
         className="app-indicator pointer-events-none absolute start-1 top-0 flex h-full w-[calc((100%-0.5rem)/5)] justify-center"
         style={{ transform: `translateX(${Math.max(at, 0) * 100 * (dir === 'rtl' ? -1 : 1)}%)`, opacity: at < 0 ? 0 : 1 }}
       >
-        <span className="tone-navy mt-2 h-8 w-14 rounded-full shadow-[0_8px_18px_-8px_rgb(var(--accent-rgb)/0.9)]" />
+        <span key={at} className="app-drop tone-navy mt-2 h-8 w-14 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_8px_20px_-8px_rgb(var(--accent-rgb))]" />
       </span>
       {items.map((item) => {
         const Icon = NAV_ICONS[item.slug];
@@ -214,7 +214,8 @@ export function TopBar() {
   const items = NAV.filter((i) => !i.mobile);
   return (
     <header className="sticky top-0 z-20 px-3 pt-3 md:hidden">
-      <div className="glass-panel flex items-center gap-1 rounded-[22px] px-3 py-2">
+      <div className="glass-panel bar-forms relative isolate flex items-center gap-1 rounded-[22px] px-3 py-2">
+      <span aria-hidden className="bar-glass glass-panel absolute inset-0 -z-10 rounded-[22px]" />
       <span className="flex-1">
         <Brand small />
       </span>

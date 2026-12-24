@@ -228,6 +228,7 @@ export const ckb: Messages = {
     addTopic: 'بابەتێک زیاد بکە',
     addTopicAria: 'زیادکردنی بابەت',
     addCourseFirst: 'سەرەتا کۆرسێک زیاد بکە.',
+    deadlinesInCourses: 'وادەکانت لە «کۆرسەکانم»ەوە دێن. لەوێ ئیمتیحانێک یان ئەرکێک بۆ کۆرسێک زیاد بکە، لێرە دەردەکەوێت.',
     course: 'کۆرس',
     titleLabel: 'ناونیشان',
     titlePlaceholder: 'بۆ نموونە ئیمتیحانی نیوەی وەرزی سوڕەکان',

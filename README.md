@@ -307,7 +307,7 @@ The app opens and reads without the internet, and what is changed or added offli
 The Android app is a **Trusted Web Activity**: a small app that opens the website full screen through Chrome, with its own icon, splash screen and place in the app list. Everything new on the website reaches the app at once, without an app update. A plain app web view is not used because Google blocks its sign-in there. The website is also installable straight from Chrome (Install app), from `apps/web/app/manifest.ts`.
 
 Pieces:
-- **On the website:** the manifest (`/manifest.webmanifest`), icons drawn in code (`apps/web/lib/app-icon.tsx`: `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, the favicon and the Apple icon), the blue theme colour, the service worker (`public/sw.js`, see Offline above), and `/.well-known/assetlinks.json`.
+- **On the website:** the manifest (`/manifest.webmanifest`), icons drawn in code (`apps/web/lib/app-icon.tsx`: `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, the favicon and the Apple icon), the theme colour (the top of the sky, see The look), the service worker (`public/sw.js`, see Offline above), and `/.well-known/assetlinks.json`.
 - **In `android/`:** `twa-manifest.json` (package `com.aistudentcompanion.app`, name, colours, version) and `build.mjs`, which fills in the website's address, generates the Android project into `android/build/` with Google's [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap), adds the alarm and the notifications to it and builds it. `native/` holds both: small Java classes, the look of the notifications (`res/`), their permissions and their manifest entries. `build/`, `out/` and keys are not committed.
 
 ### Build it (after the website is online)
@@ -331,6 +331,16 @@ Play needs a release key of your own, kept safe and never committed (losing it m
 - The alarm uses `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT` and a `systemExempted` foreground service. Play allows these for apps with an alarm clock or calendar as a core feature, and asks you to declare them (Policy › App content). If it refuses, take the alarm out by dropping the `addAlarms` call in `build.mjs`.
 
 Bubblewrap's own helpers (unzip, tar and image libraries) have known security warnings in `npm audit`. They run only on your computer, on the app's own icons and Bubblewrap's own downloads, and none of them is in the app.
+
+## The look
+
+Behind every screen is a sky (`apps/web/components/sky.tsx`): folds of light in the colour theme, drawn on a very small WebGL canvas that the browser stretches. Each screen has its own shade, another tab carries the sky along sideways, scrolling moves it, a touch makes it swell, and the horizon is warm in the morning and towards the evening. After 25 seconds without a touch it comes to rest, and with less motion asked for it stands still. Without WebGL, plain gradients show.
+
+Glass is for things that lie on the sky or float over the screen (`globals.css`): `.card` (blurs only on computers, to stay fast on phones), `.glass-panel` (bars that stay in place), `.glass-float` (menus and dialogs) and `.glass-btn` (buttons on a coloured panel). Write only `backdrop-filter` there: the build adds the `-webkit-` one, and loses the standard one when both are written. The phone's status bar takes `--sky-top`; the Android app's opening colours in `twa-manifest.json` match it.
+
+Movement has to stay cheap on phones. Move only `transform` and `opacity` in animations that never end (a growing `box-shadow` makes the browser paint everything round it again in every frame), do not tie animations to scrolling (`animation-timeline`), and let the endless ones hold still while the page is scrolled: `components/scroll-state.tsx` says on `<html>` when that is, and the list is in `globals.css`.
+
+Text keeps a contrast of at least 4.5 to 1 (3 to 1 when large) over the sky, in every colour theme, light and dark. Check that again after changing `uKind` or the shades in `sky.tsx`, or the colours in `globals.css`.
 
 ## Rate limits
 

@@ -183,10 +183,10 @@ function ThisWeek({ p }: { p: Progress }) {
           <span className="text-lg font-bold">{Math.min(pct, 999)}%</span>
         </ProgressRing>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/70"><TrendingUp size={14} aria-hidden className="rtl:-scale-x-100" /> {pr.thisWeek}</p>
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/95"><TrendingUp size={14} aria-hidden className="rtl:-scale-x-100" /> {pr.thisWeek}</p>
           <p className="mt-1 text-lg font-bold leading-snug sm:text-xl">{line}</p>
           {p.totals.streak > 1 && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20">
+            <p className="mt-2 inline-flex items-center gap-1.5 glass-btn rounded-full px-2.5 py-1 text-xs font-semibold">
               <Flame size={13} className="text-gold" aria-hidden /> {plural(pr.streak, p.totals.streak)}
             </p>
           )}

@@ -228,6 +228,7 @@ export const ar: Messages = {
     addTopic: 'أضف موضوعًا',
     addTopicAria: 'إضافة موضوع',
     addCourseFirst: 'أضف مقررًا أولًا.',
+    deadlinesInCourses: 'مواعيدك تأتي من «مقرراتي». أضف امتحانًا أو واجبًا إلى مقرر هناك، وسيظهر هنا.',
     course: 'المقرر',
     titleLabel: 'العنوان',
     titlePlaceholder: 'مثل: امتحان نصف الفصل للدوائر',

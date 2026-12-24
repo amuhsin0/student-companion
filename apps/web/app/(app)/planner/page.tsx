@@ -184,7 +184,7 @@ function Planner({ uni }: { uni: string }) {
       <div className={view === 'day' ? 'grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_20rem]' : ''}>
         <section aria-label={view === 'day' ? day(anchor, { weekday: 'long', day: 'numeric', month: 'long' }) : p.thisWeek}>
           {courses.length === 0 && (
-            <div className="card mb-4 border-dashed p-5">
+            <div className="card mb-4 p-5">
               <div className="flex gap-3">
                 <IconTile icon={GraduationCap} tone="indigo" size="sm" />
                 <div className="text-sm">
@@ -275,7 +275,7 @@ function Day(props: {
     <div className="card @container overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-5 pb-2 pt-5">
         <span className={`grid min-w-14 shrink-0 place-items-center rounded-2xl px-1.5 py-2 text-center ${isToday ? 'tone-navy tone-shadow text-white' : 'bg-bg-subtle text-ink ring-1 ring-line'}`}>
-          <span className="whitespace-nowrap px-0.5 text-3xs font-semibold uppercase opacity-80">{day(date, { weekday: 'short' })}</span>
+          <span className="whitespace-nowrap px-0.5 text-3xs font-semibold uppercase">{day(date, { weekday: 'short' })}</span>
           <span className="text-xl font-extrabold leading-none">{Number(date.slice(8, 10))}</span>
         </span>
         <div className="min-w-0 flex-1">

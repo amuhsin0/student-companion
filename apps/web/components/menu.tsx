@@ -159,7 +159,7 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
           aria-label={label}
           onKeyDown={keys}
           style={at ?? { top: 0, left: 0, visibility: 'hidden' }}
-          className="fade-in fixed z-[60] max-h-[min(70vh,30rem)] min-w-52 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface-solid p-1.5 shadow-[var(--shadow-md)]"
+          className="glass-float menu-in fixed z-[60] max-h-[min(70vh,30rem)] min-w-52 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5"
         >
           <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
         </div>,

@@ -1,6 +1,7 @@
 'use client';
 
-import { Plus, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, GraduationCap, Plus, SlidersHorizontal, X } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, PanelHead } from '@/components/ui';
@@ -143,7 +144,13 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
   const upcoming = assessments.filter((a) => a.date >= plan.today);
   return (
     <div className="space-y-4">
-      <form
+      {!own.length ? (
+        <Link href="/courses" className="group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-3 text-sm text-muted">
+          <span aria-hidden className="tone-emerald tone-shadow grid size-9 shrink-0 place-items-center rounded-xl text-white"><GraduationCap size={17} /></span>
+          <span className="min-w-0 flex-1">{u.deadlinesInCourses}</span>
+          <ArrowRight size={16} aria-hidden className="arrow-nudge shrink-0 text-blue rtl:-scale-x-100" />
+        </Link>
+      ) : <form
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -190,7 +197,7 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
           </fieldset>
         )}
         <button disabled={busy || !title.trim() || !date} className="btn-primary w-full">{u.addDeadline}</button>
-      </form>
+      </form>}
       <ul className="space-y-2">
         {upcoming.map((a) => (
           <li key={a.id} className="flex items-start gap-3 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">

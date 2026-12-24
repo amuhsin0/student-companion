@@ -51,7 +51,7 @@ export function MfaPrompt() {
         e.preventDefault();
         finish(false);
       }}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] card p-6 text-ink shadow-xl backdrop:bg-black/40"
+      className="glass-float sheet-up m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl p-6 text-ink"
     >
       <div className="mb-3 flex items-center gap-2">
         <ShieldCheck size={20} className="text-blue" aria-hidden />

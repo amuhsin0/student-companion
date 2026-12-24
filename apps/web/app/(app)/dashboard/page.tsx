@@ -29,12 +29,25 @@ type Row = { key: string; start: string; end: string; title: string; sub?: strin
 
 const daysTo = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-/** Good morning / afternoon / evening, with a matching picture. */
-function greeting(): { word: 'morning' | 'afternoon' | 'evening'; icon: LucideIcon } {
+/** Good morning / afternoon / evening, with a matching picture, and the light that falls on the banner at that time. */
+function greeting(): { word: 'morning' | 'afternoon' | 'evening'; icon: LucideIcon; light: string } {
   const h = new Date().getHours();
-  if (h < 12) return { word: 'morning', icon: Sunrise };
-  if (h < 18) return { word: 'afternoon', icon: Sun };
-  return { word: 'evening', icon: Moon };
+  if (h < 12) return { word: 'morning', icon: Sunrise, light: '#ffb27a' };
+  if (h < 18) return { word: 'afternoon', icon: Sun, light: '#7cc8ff' };
+  return { word: 'evening', icon: Moon, light: '#c084fc' };
+}
+
+/** Two layers of soft waves that roll along the foot of the banner. */
+function Waves() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20 overflow-hidden">
+      {([['20s', 'M0 46Q150 4 300 46T600 46T900 46T1200 46V80H0Z', 0.06], ['13s', 'M0 58Q100 30 200 58T400 58T600 58T800 58T1000 58T1200 58V80H0Z', 0.07]] as const).map(([time, path, light]) => (
+        <svg key={time} viewBox="0 0 1200 80" preserveAspectRatio="none" className="wave-x absolute bottom-0 left-0 h-full" style={cssVars({ '--t': time })}>
+          <path d={path} fill="#fff" fillOpacity={light} />
+        </svg>
+      ))}
+    </div>
+  );
 }
 
 export default function Dashboard() {
@@ -62,51 +75,55 @@ function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className 
   first: string; summary: React.ReactNode; done?: number; planned?: number; next?: Row; now?: number; className?: string;
 }) {
   const { t, fill, date, dur } = useI18n();
-  const { word, icon: Icon } = greeting();
+  const { word, icon: Icon, light } = greeting();
   const [school, setSchool] = useState<string | null>(null);
   useEffect(() => { getMe<{ user: { school: string | null } }>().then((m) => setSchool(m.user.school)).catch(() => {}); }, []);
   const greet = t.dashboard[word];
   const share = planned ? done / planned : 0;
   return (
     <section className={`brand-panel brand-card relative flex min-h-[15rem] overflow-hidden rounded-[28px] px-6 py-7 sm:px-8 ${className}`}>
-      <div aria-hidden className="pointer-events-none absolute -end-24 -top-32 size-[22rem] rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.24),transparent_65%)]" />
-      <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-24 start-1/4 size-72 rounded-full bg-spark/25 blur-3xl" />
-      <Star className="sparkle absolute end-[34%] top-6 size-4 text-gold" />
-      <Star className="sparkle absolute bottom-7 end-[42%] size-2.5 text-[#fde68a]" style={cssVars({ '--d': '-1.6s' })} />
+      <div aria-hidden className="halo pointer-events-none absolute -end-24 -top-32 size-[24rem] rounded-full" style={{ background: `radial-gradient(circle, ${light}2e, transparent 66%)` }} />
+      <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-24 start-1/4 size-72 rounded-full bg-spark/10 blur-3xl" />
+      <Waves />
+      <Star className="sparkle absolute end-[38%] top-5 size-4 text-gold max-sm:end-[7.5rem]" />
+      <Star className="sparkle absolute bottom-7 end-[42%] size-2.5 text-[#fde68a] max-sm:bottom-auto max-sm:end-6 max-sm:top-36" style={cssVars({ '--d': '-1.6s' })} />
+      <Star className="sparkle absolute end-[30%] top-1/2 size-2 text-white/80 max-sm:end-16 max-sm:top-44" style={cssVars({ '--d': '-2.4s' })} />
       <div className="relative flex w-full flex-wrap items-center gap-6">
         {/* The words keep at least 15rem: on a phone the ring moves under them rather than squeezing them into a narrow column. */}
-        <div className={`min-w-0 flex-[1_1_15rem] ${planned > 0 ? 'max-sm:pe-24' : ''}`}>
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+        <div className="min-w-0 flex-[1_1_15rem]">
+          <div className={planned > 0 ? 'max-sm:min-h-24 max-sm:pe-24' : ''}>
+          <p className="glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white">
             <Icon size={14} aria-hidden className="text-[#fde68a]" />
             {date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
           {school && <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-white/80"><GraduationCap size={14} aria-hidden className="shrink-0" /><span dir="auto" className="line-clamp-1">{school}</span></p>}
           <h1 className="mt-3.5 text-3xl font-extrabold tracking-tight sm:text-[calc(2.1rem*var(--ts))]">{first ? fill(t.dashboard.greetName, { word: greet, name: first }) : greet}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-md">{summary}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Link href="/planner" className="group inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0f1424] shadow-[0_12px_26px_-12px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-0.5">
+          </div>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white sm:text-md">{summary}</p>
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <Link href="/planner" className="glint group col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0f1424] shadow-[0_12px_26px_-12px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-0.5">
               <CalendarDays size={16} aria-hidden /> {t.dashboard.openPlanner}
             </Link>
-            <Link href={TUTOR_ON ? '/tutor' : '/courses'} className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+            <Link href={TUTOR_ON ? '/tutor' : '/courses'} className="glass-btn inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-center text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 sm:px-4">
               {TUTOR_ON ? <><Sparkles size={16} aria-hidden /> {t.nav.items.tutor.label}</> : <><GraduationCap size={16} aria-hidden /> {t.nav.items.courses.label}</>}
             </Link>
-            <button type="button" onClick={() => openFocus()} className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+            <button type="button" onClick={() => openFocus()} className="glass-btn inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-center text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 sm:px-4">
               <Timer size={16} aria-hidden /> {t.focus.title}
             </button>
           </div>
           {next && (
-            <p className="mt-3 inline-flex max-w-full items-center gap-2 text-sm text-white/85">
+            <p className="mt-3 inline-flex max-w-full items-center gap-2 text-sm text-white">
               <span className="pulse-dot size-2 shrink-0 rounded-full bg-[#86efac]" aria-hidden />
               <span className="line-clamp-2">{fill(t.dashboard.nextLine, { when: toMin(next.start) <= now ? t.dashboard.now : t.dashboard.next, title: next.title, time: next.start })}</span>
             </p>
           )}
         </div>
         {planned > 0 && (
-          <div className="max-sm:absolute max-sm:-end-4 max-sm:-top-5 max-sm:origin-top-right max-sm:scale-[0.6] max-sm:rtl:origin-top-left">
-          <ProgressRing value={share} size={148} stroke={12} from="#ffffff" to="#ffffff99" track="rgb(255 255 255 / 0.18)" label={fill(t.dashboard.ringLabel, { done: dur(done), planned: dur(planned) })}>
+          <div className="max-sm:absolute max-sm:-end-2.5 max-sm:-top-3.5 max-sm:origin-top-right max-sm:scale-[0.6] max-sm:rtl:origin-top-left">
+          <ProgressRing value={share} size={148} stroke={12} from="#ffffff" to="#ffffff99" track="rgb(255 255 255 / 0.18)" head={<span className="grid size-9 place-items-center rounded-full bg-white text-[#f59e0b] shadow-[0_0_22px_4px_rgb(255_236_170/0.75)]"><Icon size={20} /></span>} label={fill(t.dashboard.ringLabel, { done: dur(done), planned: dur(planned) })}>
             <div>
               <p className="text-3xl font-extrabold" dir="ltr">{Math.round(share * 100)}%</p>
-              <p className="text-xs text-white/75">{t.dashboard.ofToday}</p>
+              <p className="text-xs text-white">{t.dashboard.ofToday}</p>
             </div>
           </ProgressRing>
           </div>
@@ -222,7 +239,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
 
       <StatTile tone="navy" className="col-span-6 lg:col-span-3" icon={Clock} label={d0.studyToday} display={dur(planned ? done : 0)} hint={planned ? fill(d0.ofPlanned, { planned: dur(planned) }) : d0.nothingPlanned} spark={last8} href="/planner" />
       <StatTile
-        tone="navy"
+        tone="rose"
         className="col-span-6 lg:col-span-3"
         icon={Flame}
         label={t.progress.dayStreak}
@@ -231,9 +248,9 @@ function Today({ uni, first }: { uni: string; first: string }) {
         spark={last8}
         href="/progress"
       />
-      <StatTile tone="navy" className="col-span-6 lg:col-span-3" icon={Layers} label={d0.cardsDue} value={lib?.cardsDue ?? 0} hint={lib?.openMistakes ? plural(d0.mistakesToFix, lib.openMistakes) : d0.readyToReview} href="/library" warn={(lib?.openMistakes ?? 0) > 0} />
+      <StatTile tone="violet" className="col-span-6 lg:col-span-3" icon={Layers} label={d0.cardsDue} value={lib?.cardsDue ?? 0} hint={lib?.openMistakes ? plural(d0.mistakesToFix, lib.openMistakes) : d0.readyToReview} href="/library" warn={(lib?.openMistakes ?? 0) > 0} />
       <StatTile
-        tone="navy"
+        tone="emerald"
         className="col-span-6 lg:col-span-3"
         icon={Trophy}
         label={t.progress.quizAverage}
@@ -414,10 +431,11 @@ function NextExam({ upcoming, courses, plan, risk, className }: {
   );
 }
 
-/** Minutes studied on each of the last seven days, today's column lit and labelled. */
+/** Minutes studied on each of the last seven days: today's column is lit and labelled, and a tap shows another day's. */
 function WeekChart({ progress, className }: { progress: Progress | null; className: string }) {
   const { t, fill, day, dur } = useI18n();
   const d0 = t.dashboard;
+  const [picked, setPicked] = useState(6);
   if (!progress) return <Skeleton className={`h-72 rounded-3xl ${className}`} />;
   const week = progress.days.slice(-7);
   const total = week.reduce((s, x) => s + x.minutes, 0);
@@ -429,17 +447,19 @@ function WeekChart({ progress, className }: { progress: Progress | null; classNa
         <div className="relative mt-6 flex h-40 items-end gap-2 sm:gap-3.5">
           {daily > 0 && <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-blue/40" style={{ bottom: `${(daily / top) * 100}%` }} />}
           {week.map((x, i) => {
-            const isToday = i === week.length - 1;
+            const lit = i === picked;
             const h = x.minutes ? Math.max(6, (x.minutes / top) * 100) : 3;
             return (
-              <div key={x.date} className="relative flex h-full min-w-0 flex-1 items-end justify-center">
+              <div key={x.date} onClick={() => setPicked(i)} className="relative flex h-full min-w-0 flex-1 cursor-pointer items-end justify-center">
                 <div
                   title={fill(t.progress.dayTitle, { date: day(x.date, { weekday: 'long', day: 'numeric', month: 'long' }), time: x.minutes ? dur(x.minutes) : t.progress.noStudy })}
-                  className={`grow-up relative w-full max-w-11 rounded-b-md rounded-t-xl ${isToday ? 'bg-gradient-to-t from-blue-fill to-fill-2 shadow-[0_0_30px_-4px_rgb(var(--accent-rgb)/0.9)]' : 'bg-gradient-to-t from-blue-fill/25 to-fill-2/70'}`}
+                  className={`grow-up relative w-full max-w-11 rounded-b-md rounded-t-xl bg-gradient-to-t from-blue-fill to-fill-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.45)] transition-[opacity,box-shadow] duration-300 ${lit ? 'shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_0_30px_-4px_rgb(var(--accent-rgb)/0.9)]' : 'opacity-45'}`}
                   style={{ height: `${h}%`, ...cssVars({ '--i': i }) }}
                 >
-                  {isToday && x.minutes > 0 && (
-                    <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-0.5 text-2xs font-bold text-bg">{dur(x.minutes)}</span>
+                  {lit && x.minutes > 0 && (
+                    <span className={`absolute -top-7 whitespace-nowrap ${i === 0 ? 'start-0' : i === week.length - 1 ? 'end-0' : 'left-1/2 -translate-x-1/2'}`}>
+                      <span className="app-pop block rounded-lg bg-ink px-2 py-0.5 text-2xs font-bold text-bg">{dur(x.minutes)}</span>
+                    </span>
                   )}
                 </div>
               </div>
@@ -448,7 +468,7 @@ function WeekChart({ progress, className }: { progress: Progress | null; classNa
         </div>
         <div aria-hidden className="mt-2 flex gap-2 sm:gap-3.5">
           {week.map((x, i) => (
-            <span key={x.date} className={`min-w-0 flex-1 truncate text-center text-xs font-semibold ${i === week.length - 1 ? 'text-ink' : 'text-muted'}`}>
+            <span key={x.date} className={`min-w-0 flex-1 truncate text-center text-xs font-semibold ${i === picked ? 'text-ink' : 'text-muted'}`}>
               <span className="sm:hidden" dir="ltr">{Number(x.date.slice(8))}</span>
               <span className="hidden sm:inline">{day(x.date, { weekday: 'short' })}</span>
             </span>
