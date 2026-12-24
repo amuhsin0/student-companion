@@ -10,6 +10,8 @@ export function dayText(lang: Lang, d: Date, time?: string | null): string {
 }
 
 interface Notices {
+  /** What each kind is called, as in the app. */
+  kinds: Record<string, string>;
   study: string;
   studyBody: (session: string, time: string) => string;
   /** The last study reminder before they stop. */
@@ -34,6 +36,7 @@ const typeName = (lang: Lang, type: string) => phrasesFor(lang).types[type as ke
 
 const NOTICES: Record<Lang, Notices> = {
   en: {
+    kinds: { study: 'Study reminder', exam: 'Exam', assignment: 'Assignment', course: 'Course update' },
     study: 'Ready to study?',
     studyBody: (s, at) => `Your planned session is waiting: ${s} at ${at}.`,
     studyLastBody: 'You haven’t studied here lately, so this is the last reminder for now. They start again when you do.',
@@ -52,6 +55,7 @@ const NOTICES: Record<Lang, Notices> = {
     newMaterial: (c) => `New lecture material is available in ${c}`,
   },
   ar: {
+    kinds: { study: 'تذكير دراسة', exam: 'امتحان', assignment: 'واجب', course: 'تحديث مقرر' },
     study: 'جاهز للدراسة؟',
     studyBody: (s, at) => `جلستك المخططة بانتظارك: ${s} الساعة ${at}.`,
     studyLastBody: 'لم تدرس هنا مؤخرا، لذلك هذا آخر تذكير الآن. ستعود التذكيرات عندما تدرس.',
@@ -70,6 +74,7 @@ const NOTICES: Record<Lang, Notices> = {
     newMaterial: (c) => `مادة دراسية جديدة متاحة في ${c}`,
   },
   ckb: {
+    kinds: { study: 'بیرخستنەوەی خوێندن', exam: 'ئیمتیحان', assignment: 'ئەرک', course: 'هەواڵی کۆرس' },
     study: 'ئامادەیت بۆ خوێندن؟',
     studyBody: (s, at) => `کاتی خوێندنەکەت چاوەڕێتە: ${s} کاتژمێر ${at}.`,
     studyLastBody: 'لەم دواییەدا لێرە نەتخوێندووە، بۆیە ئەمە دوایین بیرخستنەوەیە بۆ ئێستا. کە بخوێنیت دەگەڕێنەوە.',
@@ -88,6 +93,7 @@ const NOTICES: Record<Lang, Notices> = {
     newMaterial: (c) => `کەرەستەی نوێی وانە لە ${c} بەردەستە`,
   },
   kmr: {
+    kinds: { study: 'بیرئینانا خواندنێ', exam: 'ئەزموون', assignment: 'ئەرک', course: 'دەنگوباسێ کۆرسی' },
     study: 'تو بەرهەڤی بۆ خواندنێ؟',
     studyBody: (s, at) => `دەمێ خواندنا تە ل هیڤیا تە یە: ${s} دەمژمێر ${at}.`,
     studyLastBody: 'ڤێ دوماهیێ تە ل ڤێرە نەخواندیە، لەوما ئەڤە دوماهی بیرئینانە بۆ نوکە. دەما تو بخوینی دێ زڤڕن.',

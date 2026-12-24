@@ -47,9 +47,11 @@ interface Device {
   endpoint: string;
   p256dh: string;
   auth: string;
+  /** A browser from before the person's Android app had notifications of its own. */
+  replaced: boolean;
 }
 interface Outgoing {
-  payload: string;
+  payload: object;
   ttl: number;
   urgency: webpush.Urgency;
 }
@@ -131,7 +133,8 @@ export class PushService implements OnModuleInit {
       return false;
     }
     try {
-      await this.send({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, push.payload, {
+      const payload = JSON.stringify(d.replaced ? { ...push.payload, inApp: true } : push.payload);
+      await this.send({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, {
         vapidDetails: { subject: this.contact, publicKey: this.config.VAPID_PUBLIC_KEY!, privateKey: this.config.VAPID_PRIVATE_KEY! },
         TTL: push.ttl,
         urgency: push.urgency,
@@ -161,20 +164,25 @@ const noteFrom = (r: WaitingRow): Note => ({
 function compose(notes: Note[], id: string, lang: Parameters<typeof notices>[0], now: Date): Outgoing {
   const [first] = notes as [Note, ...Note[]];
   const one = notes.length === 1;
+  const mixed = notes.some((n) => n.kind !== first.kind);
+  const words = notices(lang);
   // A phone that is off or asleep gets it later, but not once it is of no use.
   const ends = notes.map((n) => (n.expiresAt ? Math.ceil((n.expiresAt.getTime() - now.getTime()) / 1000) : DAY_S));
   return {
-    payload: JSON.stringify({
+    payload: {
       // Opened, these count as read.
       ids: notes.map((n) => n.id),
       kind: first.kind,
+      // For the app: what the kind is called, or that there are several, which then look like ZANORA itself.
+      label: mixed ? 'ZANORA' : (words.kinds[first.kind] ?? 'ZANORA'),
+      ...(mixed ? { mixed } : {}),
       lang,
-      title: withSide(one ? first.title : notices(lang).several(notes.length)),
+      title: withSide(one ? first.title : words.several(notes.length)),
       body: withSide(one ? (first.body ?? '') : notes.map((n) => n.title).join('\n')),
       link: one ? (first.link ?? '/notifications') : '/notifications',
       // A newer study reminder takes the place of one still on the phone; everything else stands on its own.
       tag: one && first.kind === 'study' ? 'study' : id,
-    }),
+    },
     ttl: Math.min(DAY_S, Math.max(60, ...ends)),
     // "high" wakes a sleeping phone. The rest can wait until it is next looked at.
     urgency: notes.some((n) => n.urgent || n.kind === 'study') ? 'high' : 'normal',

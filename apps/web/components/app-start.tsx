@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { currentUniversity } from '@/lib/me';
 import { announceUnreadChange, notificationsApi } from '@/lib/notifications';
 import { plannerApi } from '@/lib/planner';
+import { refreshAppPush } from '@/lib/push';
 
 const ZONE_KEY = 'sc:zone-set';
 
@@ -24,6 +25,8 @@ export function AppStart() {
       localStorage.setItem(ZONE_KEY, uni);
     })().catch(() => {});
   }, []);
+
+  useEffect(() => void refreshAppPush().catch(() => {}), []);
 
   // Opened by tapping a notification: it has been read. The address carries which (see public/sw.js).
   useEffect(() => {

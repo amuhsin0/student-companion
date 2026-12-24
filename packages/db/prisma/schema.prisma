@@ -714,7 +714,7 @@ model NotificationPreference {
 }
 
 /// A browser or installed app a person turned push notifications on in. Belongs to the person, not a university.
-/// Written only through app_push_subscribe(), which moves a device to whoever signed in on it last.
+/// Written only through app_push_subscribe() and app_push_subscribe_app(), which move a device to whoever signed in on it last.
 model PushSubscription {
   id        String   @id @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -722,6 +722,10 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The Android app's own name for this phone; null for a browser.
+  device    String?  @unique
+  /// A browser from before this person's app had notifications of its own.
+  replaced  Boolean  @default(false)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])

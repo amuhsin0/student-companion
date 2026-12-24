@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notice_ink">#0F172A</color>
+    <color name="notice_soft">#475569</color>
+    <color name="notice_study">#2563EB</color>
+    <color name="notice_exam">#BE123C</color>
+    <color name="notice_assignment">#B45309</color>
+    <color name="notice_course">#047857</color>
+    <color name="notice_zanora">#4F46E5</color>
+    <color name="notice_card_study">#142563EB</color>
+    <color name="notice_card_exam">#14E11D48</color>
+    <color name="notice_card_assignment">#14D97706</color>
+    <color name="notice_card_course">#14059669</color>
+    <color name="notice_card_zanora">#144F46E5</color>
+</resources>

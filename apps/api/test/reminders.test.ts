@@ -171,7 +171,7 @@ describe('reminders, from the plan to the phone', () => {
     await tick('2030-01-09T09:00');
     const last = p.pushes().at(-1)!;
     expect(p.pushes()).toHaveLength(3);
-    expect(last).toMatchObject({ kind: 'exam', title: '2 things to remember', link: '/notifications', urgency: 'high' });
+    expect(last).toMatchObject({ kind: 'exam', label: 'ZANORA', mixed: true, title: '2 things to remember', link: '/notifications', urgency: 'high' });
     expect(last.body.split('\n')).toEqual(['Your Electronic Circuits Final exam is tomorrow', 'Electronic Circuits Lab report is due tomorrow']);
     // The one that waited comes the next morning, not before.
     await tick('2030-01-09T21:00');

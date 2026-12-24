@@ -77,6 +77,8 @@ final class Alarms {
     static Uri tellPage(Context c, Uri uri) {
         // Android forgets the alarms of an app that was force-stopped; opening it brings them back.
         setAgain(c, false);
+        AppPush.refresh(c);
+        Notices.tidy(c);
         if (uri == null || uri.getFragment() != null || !c.getString(R.string.hostName).equals(uri.getHost())) return uri;
         return uri.buildUpon().encodedFragment("zanora=" + forPage(c)).build();
     }
@@ -93,7 +95,8 @@ final class Alarms {
                 alarms.put(new JSONObject().put("id", a.getString("id")).put("t", a.getString("t"))
                         .put("days", a.getJSONArray("days")).put("label", a.getString("label")));
             }
-            out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms);
+            out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms)
+                    .put("push", AppPush.forPage(c));
         } catch (JSONException e) {
             return "";
         }

@@ -46,6 +46,8 @@ export const RULES = {
   emailOff: { by: 'ip', limit: 30, windowSec: 300 },
   /** Crash reports from the website, which work without signing in. */
   problem: { by: 'ip', limit: 60, windowSec: 300 },
+  /** The Android app saving its phone, which works with a ticket instead of signing in. */
+  appPush: { by: 'ip', limit: 120, windowSec: 300 },
   /** Making a backup file, and putting one back. */
   export: { by: 'user', limit: 10, windowSec: 3600 },
 } as const satisfies Record<string, Rule>;

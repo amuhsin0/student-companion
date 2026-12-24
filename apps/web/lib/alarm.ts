@@ -6,6 +6,7 @@
 // app closed or no internet. A website may not do that, so the app and this page talk in two ways (see android/native):
 //   - the app opens the page with "#zanora=…" in the address: a key, and what is set on the phone now;
 //   - the page opens zanora://alarms with that key and the whole list. Android gives it to the app, which has nothing to show.
+// From version 1.3 the app's notifications are its own too, and are turned on in the same way (lib/push.ts).
 // Browsers follow such a link only just after a tap, so a change that comes without one waits for the next tap.
 //
 // Anywhere else an alarm rings from the page, so only while ZANORA is open; the alarm panel says so.
@@ -41,7 +42,10 @@ interface Phone {
   timerAt: number;
   /** Android does not let the app show notifications: an alarm would sound with nothing on screen to stop it. */
   blocked: boolean;
+  /** The app has notifications of its own: its name for this phone, and whether Android lets it show them. */
+  push?: { device: string; shows: boolean };
 }
+export interface PushAddress { endpoint: string; keys: { p256dh: string; auth: string } }
 
 export const MAX_ALARMS = 20;
 export const SNOOZE_MINUTES = 5;
@@ -52,6 +56,7 @@ const RING_MOST = 5 * MINUTE;
 const LIST_KEY = 'zanora-alarms';
 const PHONE_KEY = 'zanora-phone';
 const PACKAGE = 'com.aistudentcompanion.app';
+const DEVICE = /^[\w-]{16,64}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const EMPTY: Store = { rev: 0, alarms: [] };
@@ -101,10 +106,24 @@ const byTime = (a: Alarm, b: Alarm) => a.time.localeCompare(b.time);
 
 // ---- The phone --------------------------------------------------------------------------------------
 
-interface Note { v: number; key: string; shows: boolean; rev: number; alarms: { id: string; t: string; days: number[]; label: string }[] }
+interface Note {
+  v: number; key: string; shows: boolean; rev: number; alarms: { id: string; t: string; days: number[]; label: string }[];
+  push?: { device?: string; shows: boolean; sub?: PushAddress };
+}
+/** Where the app gets its notifications now. Known from its opening until the page closes. */
+let address: PushAddress | null = null;
 
 /** Reads what the app left in the address, and takes it out again. Runs on every page, before anyone signs in. */
 export function readAppNote() {
+  // Sent back here because the app is no longer on the phone (see openApp).
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('phone') === 'gone') {
+    url.searchParams.delete('phone');
+    window.history.replaceState(window.history.state, '', url);
+    write(PHONE_KEY, null);
+    loaded = false;
+    load();
+  }
   const found = /[#&]zanora=([\w-]+)/.exec(window.location.hash);
   if (!found) return;
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
@@ -116,7 +135,9 @@ export function readAppNote() {
     return;
   }
   if (note.v !== 1 || !/^[\w-]{16,64}$/.test(note.key)) return;
-  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0 };
+  const push = note.push?.device && DEVICE.test(note.push.device) ? { device: note.push.device, shows: note.push.shows } : undefined;
+  phone = { key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: read<Phone>(PHONE_KEY)?.timerAt ?? 0, ...(push ? { push } : {}) };
+  address = (push && note.push?.sub) || null;
   write(PHONE_KEY, phone);
   // The website's data was cleared on this phone, but the phone still rings: its alarms are shown again.
   const kept = read<Store>(LIST_KEY);
@@ -159,19 +180,40 @@ function send() {
     alarms: store.alarms.filter((a) => a.on).map((a) => ({ id: a.id, t: a.time, days: a.days, label: a.label })),
     ...(ends ? { timer: ends } : {}),
   };
-  // When the app is no longer on the phone, the browser goes to this address instead, and the page rings by itself again.
-  const without = new URL(window.location.href);
-  without.searchParams.set('phone', 'gone');
   phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? 0 };
   write(PHONE_KEY, phone);
   show();
+  openApp('alarms', list);
+}
+
+/** Opens the app with something to do. Browsers follow such a link only just after a tap. */
+function openApp(what: 'alarms' | 'notifications', data: unknown) {
+  if (!phone) return;
+  // When the app is no longer on the phone, the browser goes to this address instead, and the page does without it again.
+  const without = new URL(window.location.href);
+  without.searchParams.set('phone', 'gone');
   // Such a link leaves the page where it is, so questions about unsaved work are not asked.
   const hush = (e: Event) => e.stopImmediatePropagation();
   window.addEventListener('beforeunload', hush, { capture: true });
   setTimeout(() => window.removeEventListener('beforeunload', hush, { capture: true }), 1000);
   window.location.href =
-    `intent://alarms?k=${encodeURIComponent(phone.key)}&d=${encodeURIComponent(JSON.stringify(list))}` +
+    `intent://${what}?k=${encodeURIComponent(phone.key)}&d=${encodeURIComponent(JSON.stringify(data))}` +
     `#Intent;scheme=zanora;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(without.toString())};end`;
+}
+
+/** The app on this phone, if its notifications are its own. */
+export const appPush = () => {
+  load();
+  return phone?.push ? { ...phone.push, address } : null;
+};
+/** Has the app ask Android for permission, and give this phone's address to the API with the ticket. */
+export const askAppForPush = (data: { api: string; server: string; ticket: string; names: Record<string, string> }) => openApp('notifications', data);
+/** The app did it, so Android lets it show notifications now. */
+export function appShowsNow() {
+  if (!phone?.push || (phone.push.shows && !phone.blocked)) return;
+  phone = { ...phone, blocked: false, push: { ...phone.push, shows: true } };
+  write(PHONE_KEY, phone);
+  show();
 }
 
 /** The same at the next tap: the phone is ringing for the timer, and is made quiet once the person is here. */
@@ -299,14 +341,6 @@ export function snoozeRinging() {
 /** Watches the clock while the app is open. Returns the way to stop. */
 export function followAlarms() {
   load();
-  // Sent back here because the app is no longer on the phone (see send).
-  const url = new URL(window.location.href);
-  if (url.searchParams.get('phone') === 'gone') {
-    url.searchParams.delete('phone');
-    window.history.replaceState(window.history.state, '', url);
-    phone = null;
-    write(PHONE_KEY, null);
-  }
   // 07:00 stays 07:00 where the person is now.
   const now = Date.now();
   store = { ...store, alarms: store.alarms.map((a) => (a.on && a.at > now ? { ...a, at: nextAt(a.time, a.days, now) } : a)) };

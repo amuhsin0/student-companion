@@ -3,7 +3,7 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { announceUnreadChange, NOTIFICATION_LOOK, notificationsApi, STUDY_LEADS, type NotificationPrefs, type SavedPrefs } from '@/lib/notifications';
-import { pushState, turnPushOff, turnPushOn, type PushState } from '@/lib/push';
+import { usePush } from '@/lib/use-push';
 import { useI18n } from './i18n-provider';
 import { ErrorNote, IconTile, PanelHead, Skeleton, Switch } from './ui';
 
@@ -41,6 +41,13 @@ export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: 
       setError(err(e));
     }
   };
+  const device = usePush();
+  /** Switched on, they are also turned on for this phone or computer, if they are not yet: that is what is meant. */
+  const toggle = () => {
+    if (!p) return;
+    if (!p.enabled && (device.state === 'off' || device.state === 'app-blocked')) void device.turnOn();
+    void save({ enabled: !p.enabled });
+  };
   const lead = (m: number) => (m === 0 ? tp.leadStart : m === 60 ? tp.leadHour : plural(tp.leadMin, m));
 
   return (
@@ -51,8 +58,8 @@ export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: 
         !error && <div role="status" className="space-y-3 p-5"><span className="sr-only">{t.common.loading}</span><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
       ) : (
         <div className="px-5 pb-5 pt-2">
-          <Row label={tp.all} control={(id) => <Switch on={p.enabled} labelledBy={id} onToggle={() => void save({ enabled: !p.enabled })} />}>
-            {p.enabled && <ThisDevice />}
+          <Row label={tp.all} control={(id) => <Switch on={p.enabled} labelledBy={id} onToggle={toggle} />}>
+            {p.enabled && <ThisDevice {...device} />}
           </Row>
           {p.enabled && (
             <div className="fade-in divide-y divide-line border-t border-line">
@@ -134,32 +141,16 @@ function QuietHours({ value, onSave }: { value: { from: string; to: string }; on
 }
 
 /** Whether this phone or computer shows them, and the button that changes it. */
-function ThisDevice() {
-  const { t, fill, err } = useI18n();
+function ThisDevice({ state, busy, error, turnOn, turnOff }: ReturnType<typeof usePush>) {
+  const { t } = useI18n();
   const tp = t.notifications.prefs;
-  const [state, setState] = useState<PushState>('loading');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { pushState().then(setState).catch(() => setState('unsupported')); }, []);
-
-  const run = async (f: () => Promise<PushState>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      setState(await f());
-    } catch (e) {
-      // Errors from the browser itself (its push service refusing, for example) carry their own reason.
-      setError(e instanceof DOMException ? fill(tp.browserError, { reason: `${e.name}: ${e.message}` }) : err(e));
-    } finally {
-      setBusy(false);
-    }
-  };
   if (state === 'loading') return null;
+  const on = { off: tp.deviceOn, 'app-blocked': tp.deviceSettings, asking: tp.deviceAgain }[state as string];
   return (
     <div className="fade-in mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <p className="min-w-0 flex-[1_1_12rem] text-xs text-muted">{tp.device[state]}</p>
-      {state === 'off' && <button type="button" disabled={busy} onClick={() => void run(turnPushOn)} className="btn-primary px-3 py-1.5 text-xs">{tp.deviceOn}</button>}
-      {state === 'on' && <button type="button" disabled={busy} onClick={() => void run(turnPushOff)} className="rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-colors hover:bg-bg-subtle hover:text-ink">{tp.deviceOff}</button>}
+      <p className="min-w-0 flex-[1_1_12rem] text-xs text-muted" role="status">{tp.device[state]}</p>
+      {on && <button type="button" disabled={busy} onClick={() => void turnOn()} className={`${state === 'asking' ? 'btn-ghost' : 'btn-primary'} px-3 py-1.5 text-xs`}>{on}</button>}
+      {state === 'on' && <button type="button" disabled={busy} onClick={() => void turnOff()} className="rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-colors hover:bg-bg-subtle hover:text-ink">{tp.deviceOff}</button>}
       {error && <p className="basis-full text-xs text-error" role="alert">{error}</p>}
     </div>
   );

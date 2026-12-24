@@ -1,14 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import request from 'supertest';
 import webpush from 'web-push';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/create-app.js';
 import { isPushEndpoint, PushService } from '../src/push/push.service.js';
+import { makeTicket } from '../src/push/ticket.js';
 import { testConfig } from './helpers.js';
 import { SEED } from './seed.js';
 
 const vapid = webpush.generateVAPIDKeys();
+const KEY = randomBytes(32).toString('base64');
 const FCM = 'https://fcm.googleapis.com/fcm/send/';
 
 let app: INestApplication;
@@ -36,7 +39,7 @@ const notify = (user: string, title: string, extra: { kind?: string; read?: bool
 const sub = (endpoint: string) => ({ endpoint, keys: { p256dh: 'BPubKey', auth: 'AuthSecret' } });
 
 beforeAll(async () => {
-  app = await createApp(testConfig({ VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey }));
+  app = await createApp(testConfig({ VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, SSO_SECRET_KEY: KEY }));
   await app.init();
   http = request(app.getHttpServer());
   su = new pg.Client({ connectionString: inject('superUrl') });
@@ -121,6 +124,74 @@ describe('push notifications', () => {
     expect((await su.query('SELECT count(*)::int n FROM push_subscription WHERE endpoint = $1', [shared])).rows[0].n).toBe(1);
     expect((await as(b.token).delete('/push/subscriptions', { endpoint: shared })).status).toBe(204);
     expect((await su.query('SELECT count(*)::int n FROM push_subscription WHERE endpoint = $1', [shared])).rows[0].n).toBe(0);
+  });
+
+  it('saves the Android app on a phone with a ticket from the page, and only as long as the ticket is good', async () => {
+    const phone = 'phone-seven-0123456';
+    const { token } = await signIn('push.seven@example.com');
+    const me = await userId('push.seven@example.com');
+    expect((await as(token).get(`/push/app/${phone}`)).body).toEqual({ on: false, endpoint: null, at: null });
+    expect((await http.post('/push/app/ticket').send({ device: phone })).status).toBe(401);
+    const { ticket } = (await as(token).post('/push/app/ticket', { device: phone })).body as { ticket: string };
+
+    const app = (t: string, endpoint = `${FCM}seven-app`) => http.post('/push/app').send({ ticket: t, ...sub(endpoint) });
+    // Someone else's id or another phone put into a real ticket, an old one, and an address that is not a push service.
+    const other = await userId('push.two@example.com');
+    for (const bad of [ticket.replace(me, other), ticket.replace(phone, 'phone-other-0123456'), makeTicket(KEY, me, phone, Date.now() - 16 * 60_000), makeTicket(randomBytes(32).toString('base64'), me, phone), 'nonsense']) {
+      expect((await app(bad)).status, bad).toBe(403);
+    }
+    expect((await app(ticket, 'https://internal.example/hook')).status).toBe(400);
+    expect((await as(token).get(`/push/app/${phone}`)).body.on).toBe(false);
+
+    expect((await app(ticket)).status).toBe(204);
+    const saved = (await as(token).get(`/push/app/${phone}`)).body as { on: boolean; endpoint: string; at: string };
+    expect(saved).toEqual({ on: true, endpoint: `${FCM}seven-app`, at: expect.any(String) });
+    // Nobody else sees it.
+    expect((await as((await signIn('push.two@example.com')).token).get(`/push/app/${phone}`)).body.on).toBe(false);
+
+    // Google gave the phone a new address: the page passes it on, and the phone still has one row.
+    expect((await as(token).post('/push/subscriptions', { ...sub(`${FCM}seven-app-new`), device: phone })).status).toBe(204);
+    expect((await su.query('SELECT endpoint FROM push_subscription WHERE user_id = $1', [me])).rows).toEqual([{ endpoint: `${FCM}seven-app-new` }]);
+    expect((await as(token).delete('/push/subscriptions', { device: phone })).status).toBe(204);
+    expect((await as(token).get(`/push/app/${phone}`)).body.on).toBe(false);
+  });
+
+  it('gives a phone to whoever turns it on last, and only they can turn it off', async () => {
+    const phone = 'phone-eight-0123456';
+    const a = await signIn('push.eight@example.com');
+    const b = await signIn('push.nine@example.com');
+    const turnOn = async (token: string) => {
+      const { ticket } = (await as(token).post('/push/app/ticket', { device: phone })).body as { ticket: string };
+      expect((await http.post('/push/app').send({ ticket, ...sub(`${FCM}eight-app`) })).status).toBe(204);
+    };
+    await turnOn(a.token);
+    await turnOn(b.token);
+    expect((await as(a.token).get(`/push/app/${phone}`)).body.on).toBe(false);
+    await as(a.token).delete('/push/subscriptions', { device: phone });
+    expect((await as(b.token).get(`/push/app/${phone}`)).body.on).toBe(true);
+  });
+
+  it('tells the browsers from before that the app took over, but not one turned on later', async () => {
+    const phone = 'phone-ten-012345678';
+    const { token } = await signIn('push.ten@example.com');
+    const me = await userId('push.ten@example.com');
+    await su.query(`INSERT INTO notification_preference (id, university_id, user_id, quiet_from, quiet_to, updated_at) VALUES (gen_random_uuid(), $1, $2, NULL, NULL, now())`, [SEED.uniA, me]);
+    await as(token).post('/push/subscriptions', sub(`${FCM}ten-old`));
+    const app = { ...sub(`${FCM}ten-app`), device: phone };
+    await as(token).post('/push/subscriptions', app);
+    await as(token).post('/push/subscriptions', sub(`${FCM}ten-tablet`));
+    // Saved again, the same phone changes nothing for the others.
+    await as(token).post('/push/subscriptions', app);
+
+    sent.length = 0;
+    await notify(me, 'Lab moved');
+    await push.tick();
+    const got = Object.fromEntries(sent.filter((s) => s.endpoint.startsWith(`${FCM}ten-`)).map((s) => [s.endpoint.slice(FCM.length), s.payload]));
+    expect(Object.keys(got).sort()).toEqual(['ten-app', 'ten-old', 'ten-tablet']);
+    expect(got['ten-old']).toMatchObject({ title: 'Lab moved', inApp: true });
+    expect(got['ten-app']).toMatchObject({ title: 'Lab moved', kind: 'course', label: 'Course update' });
+    expect(got['ten-app']).not.toHaveProperty('inApp');
+    expect(got['ten-tablet']).not.toHaveProperty('inApp');
   });
 
   it('the API role cannot read other people’s devices or write subscriptions directly', async () => {

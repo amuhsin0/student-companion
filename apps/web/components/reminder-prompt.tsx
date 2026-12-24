@@ -2,10 +2,12 @@
 
 import { BellRing, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { pushState, turnPushOn } from '@/lib/push';
+import { appPush } from '@/lib/alarm';
+import { usePush } from '@/lib/use-push';
 import { useI18n } from './i18n-provider';
 
-const KEY = 'sc:reminder-prompt';
+/** The app with notifications of its own asks anew, whatever was said to the browser's. */
+const key = () => (appPush() ? 'sc:reminder-prompt-app' : 'sc:reminder-prompt');
 /** After "Not now", ask again two weeks later. */
 const AGAIN_MS = 14 * 86_400_000;
 
@@ -25,34 +27,43 @@ export function installedApp() {
  * they are then the app's own notifications. "Not now" hides it for two weeks.
  */
 export function ReminderPrompt({ className = '' }: { className?: string }) {
-  const { t, err } = useI18n();
+  const { t } = useI18n();
   const ts = t.study;
-  const [show, setShow] = useState(false);
-  const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const tp = t.notifications.prefs;
+  const { state, busy, error, turnOn } = usePush();
+  const [hidden, setHidden] = useState(true);
   const [app, setApp] = useState(false);
+  // Shown once there is something to turn on, and then until that is done or put off.
+  const [show, setShow] = useState(false);
+  const done = show && state === 'on';
 
   useEffect(() => {
-    const later = Number(localStorage.getItem(KEY) ?? 0);
-    if (Date.now() - later < AGAIN_MS) return;
+    setHidden(Date.now() - Number(localStorage.getItem(key()) ?? 0) < AGAIN_MS);
     setApp(installedApp());
-    pushState().then((s) => setShow(s === 'off')).catch(() => {});
   }, []);
+  useEffect(() => {
+    if (state === 'off' || state === 'app-blocked') setShow(true);
+  }, [state]);
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setHidden(true), 4000);
+    return () => clearTimeout(id);
+  }, [done]);
 
-  if (!show) return null;
+  if (!show || hidden) return null;
   const later = () => {
-    localStorage.setItem(KEY, String(Date.now()));
-    setShow(false);
+    localStorage.setItem(key(), String(Date.now()));
+    setHidden(true);
   };
+  const about = done ? ts.promptDone : state === 'asking' || state === 'app-blocked' || state === 'blocked' ? tp.device[state] : ts.promptBody;
 
   return (
     <section className={`card fade-in relative flex flex-wrap items-center gap-4 overflow-hidden p-5 ${className}`} aria-labelledby="reminder-prompt">
       <span aria-hidden className="tone-amber grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-md"><BellRing size={22} /></span>
       <div className="min-w-0 flex-[1_1_16rem]">
         <h2 id="reminder-prompt" className="text-md font-bold text-ink">{ts.promptTitle}</h2>
-        <p className="mt-0.5 text-sm text-muted">{done ? ts.promptDone : ts.promptBody}</p>
-        {!done && app && <p className="mt-1 text-xs text-muted">{ts.promptAppBody}</p>}
+        <p className="mt-0.5 text-sm text-muted">{about}</p>
+        {state === 'off' && app && <p className="mt-1 text-xs text-muted">{ts.promptAppBody}</p>}
         {error && <p role="alert" className="mt-1 text-xs text-error">{error}</p>}
       </div>
       {done ? (
@@ -61,27 +72,9 @@ export function ReminderPrompt({ className = '' }: { className?: string }) {
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button" disabled={busy} className="btn-primary"
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                const s = await turnPushOn();
-                if (s === 'on') {
-                  setDone(true);
-                  setTimeout(() => setShow(false), 4000);
-                } else if (s === 'blocked') {
-                  setError(t.notifications.prefs.device.blocked);
-                } else {
-                  later();
-                }
-              } catch (e) {
-                setError(err(e));
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => void turnOn()}
           >
-            <BellRing size={15} aria-hidden />{ts.promptOn}
+            <BellRing size={15} aria-hidden />{state === 'app-blocked' ? tp.deviceSettings : state === 'asking' ? tp.deviceAgain : ts.promptOn}
           </button>
           <button type="button" onClick={later} className="btn-ghost">{ts.promptLater}</button>
           <button type="button" aria-label={t.common.close} onClick={later} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-bg-subtle hover:text-ink sm:hidden"><X size={16} aria-hidden /></button>

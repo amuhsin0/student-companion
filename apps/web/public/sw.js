@@ -182,7 +182,7 @@ self.addEventListener('message', (event) => {
 });
 
 // Push notifications from the API (see lib/push.ts). The payload is { ids, kind, lang, title, body,
-// link, tag }. Study reminders share the tag 'study', so a newer one takes the place of one still showing; every other
+// link, tag, inApp }. Study reminders share the tag 'study', so a newer one takes the place of one still showing; every other
 // notification stands on its own.
 self.addEventListener('push', (event) => {
   let data = {};
@@ -190,6 +190,12 @@ self.addEventListener('push', (event) => {
     data = event.data ? event.data.json() : {};
   } catch {
     data = { title: event.data ? event.data.text() : '' };
+  }
+  // The person's Android app shows this one itself now. A browser on an Android phone from before that stops by itself, so
+  // that nothing comes twice; other devices go on.
+  if (data.inApp && /Android/i.test(navigator.userAgent)) {
+    event.waitUntil(self.registration.pushManager.getSubscription().then((s) => s && s.unsubscribe()));
+    return;
   }
   const link = typeof data.link === 'string' && data.link.startsWith('/') && !data.link.startsWith('//') ? data.link : '/notifications';
   const tag = typeof data.tag === 'string' && data.tag ? data.tag : data.id || undefined;

@@ -7,7 +7,7 @@
 // With companion-release.keystore and BUBBLEWRAP_KEYSTORE_PASSWORD + BUBBLEWRAP_KEY_PASSWORD set, it makes the signed
 // APK and the .aab for Google Play. See README › Android app.
 import { execSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,8 +95,9 @@ run('npx bubblewrap update --skipVersionUpgrade');
 addAlarms(join(work, 'app', 'src', 'main'));
 
 /**
- * Adds the alarm clock (native/) to the project Bubblewrap has just made: its classes, what they need in the Android manifest,
- * and the line in the launcher that lets the website know this app can ring. Bubblewrap makes these files anew each time.
+ * Adds the alarm clock and the app's own notifications (native/) to the project Bubblewrap has just made: their classes and
+ * pictures, what they need in the Android manifest, and the line in the launcher that lets the website know what this app
+ * can do. Bubblewrap makes these files anew each time.
  */
 function addAlarms(main) {
   const change = (file, from, to) => {
@@ -108,6 +109,8 @@ function addAlarms(main) {
   for (const name of readdirSync(join(here, 'native')).filter((n) => n.endsWith('.java'))) {
     writeFileSync(join(code, name), readFileSync(join(here, 'native', name), 'utf8').replaceAll('com.aistudentcompanion.app', twa.packageId));
   }
+  // The look of the app's own notifications.
+  cpSync(join(here, 'native', 'res'), join(main, 'res'), { recursive: true });
   change(join(code, 'LauncherActivity.java'), 'return uri;', 'return Alarms.tellPage(this, uri);');
   const manifest = join(main, 'AndroidManifest.xml');
   change(manifest, '<application\n', `${readFileSync(join(here, 'native', 'permissions.xml'), 'utf8').trim()}\n\n    <application\n`);
