@@ -354,7 +354,7 @@ export function DoneBox({ done, label, disabled, onToggle, size = 'md' }: {
       aria-pressed={done}
       disabled={disabled}
       onClick={(e) => onToggle(e.currentTarget)}
-      className={`relative z-10 grid shrink-0 place-items-center rounded-lg border-2 transition-all duration-200 active:scale-90 disabled:cursor-wait ${size === 'sm' ? 'size-5' : 'size-6'} ${
+      className={`relative z-10 grid shrink-0 place-items-center rounded-lg border-2 transition-all duration-200 before:absolute before:-inset-2 active:scale-90 disabled:cursor-wait ${size === 'sm' ? 'size-5' : 'size-6'} ${
         done ? 'border-success-fill bg-success-fill text-white' : 'border-line bg-surface hover:border-blue hover:shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.14)]'
       }`}
     >

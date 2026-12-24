@@ -103,7 +103,7 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
             disabled={busy}
             title={fill(u.topicTitle, { status: u.status[tp.status] })}
             onClick={() => act(() => client.updateTopic(tp.id, STATUS_NEXT[tp.status]))}
-            className={`rounded-full px-2 py-0.5 text-xs font-medium transition-transform active:scale-95 ${STATUS_STYLE[tp.status]}`}
+            className={`rounded-full px-2.5 py-1 text-xs font-medium transition-transform active:scale-95 ${STATUS_STYLE[tp.status]}`}
           >
             {tp.title}
           </button>

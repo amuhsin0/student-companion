@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  AlertTriangle, ArrowRight, ArrowUp, BarChart3, CalendarDays, Check, Clock, Flame, GraduationCap, Layers, ListChecks,
+  AlertTriangle, ArrowUp, BarChart3, CalendarDays, Check, Clock, Flame, GraduationCap, Layers, ListChecks,
   MessageCircle, Moon, Sparkles, Sun, Sunrise, Target, Trophy, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';

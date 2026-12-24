@@ -1,10 +1,10 @@
 'use client';
 
-import { AlertTriangle, ArrowRight, Brain, CalendarDays, CircleHelp, Clock, Flame, GraduationCap, LineChart, TrendingUp, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Brain, CalendarDays, CircleHelp, Clock, Flame, GraduationCap, LineChart, TrendingUp, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, PanelHead, ProgressRing, Segmented, StatTile, Star, cssVars, type Tone } from '@/components/ui';
+import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, ProgressRing, Segmented, StatTile, Star, cssVars, type Tone } from '@/components/ui';
 import { currentUniversity } from '@/lib/me';
 import { progressApi, type Progress, type ProgressCourse } from '@/lib/progress';
 
