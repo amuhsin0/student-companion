@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -8,7 +9,7 @@ import { AppModule } from './app.module.js';
 import { webOrigins, type Config } from './config.js';
 
 export async function createApp(config: Config): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule.forRoot(config), {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
     logger: config.NODE_ENV === 'test' && !process.env.TEST_LOGS ? false : ['error', 'warn', 'log'],
   });
   app.use(helmet());
@@ -29,6 +30,8 @@ export async function createApp(config: Config): Promise<INestApplication> {
       res.status(403).json({ statusCode: 403, message: 'Use the website.' });
     });
   }
+  // The usual limit is 100 KB, less than a long note: 200,000 characters of Arabic or Kurdish are 400 KB, and a big quiz can be more.
+  app.useBodyParser('json', { limit: '2mb' });
   // Behind proxies, trust their X-Forwarded-For entries so rate limits and audit entries see the visitor's address.
   if (config.NODE_ENV === 'production') app.getHttpAdapter().getInstance().set('trust proxy', config.TRUST_PROXY);
   app.enableCors({
