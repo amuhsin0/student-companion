@@ -145,6 +145,8 @@ public class RingService extends Service {
     @SuppressWarnings("deprecation")
     private Notification.Builder builder(String title, String body) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this).setPriority(Notification.PRIORITY_MAX);
+        // Otherwise Android may show it only after ten seconds, though it is heard at once.
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.setSmallIcon(R.drawable.ic_notification_icon).setColor(0xFF2F5BEA).setContentTitle(title).setContentText(body)
                 .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true)
                 // Not only for its looks: Android 16 bundles an app's notifications, such as this one and an unread reminder, and
