@@ -181,8 +181,9 @@ self.addEventListener('message', (event) => {
   if (pages) event.waitUntil(warm(pages.filter((p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//')).slice(0, 20)));
 });
 
-// Push notifications from the API (see lib/push.ts). The payload is { id, title, body, link, tag }. Study reminders share the
-// tag 'study', so a newer one takes the place of one still showing; every other notification stands on its own.
+// Push notifications from the API (see lib/push.ts). The payload is { ids, kind, lang, title, body,
+// link, tag }. Study reminders share the tag 'study', so a newer one takes the place of one still showing; every other
+// notification stands on its own.
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -192,10 +193,14 @@ self.addEventListener('push', (event) => {
   }
   const link = typeof data.link === 'string' && data.link.startsWith('/') && !data.link.startsWith('//') ? data.link : '/notifications';
   const tag = typeof data.tag === 'string' && data.tag ? data.tag : data.id || undefined;
+  const ids = Array.isArray(data.ids) ? data.ids.filter((x) => typeof x === 'string') : [];
   event.waitUntil(
     self.registration.showNotification(data.title || 'ZANORA', {
       body: data.body || '',
-      icon: '/icon-192.png',
+      lang: typeof data.lang === 'string' ? data.lang : undefined,
+      dir: 'auto',
+      // A small picture for the kind of notification, in the app's own colours.
+      icon: ['study', 'exam', 'assignment', 'course'].includes(data.kind) ? `/notify/${data.kind}.png` : '/icon-192.png',
       // The phone's status bar draws only a shape, in one colour: this is the mark as a white shape.
       badge: '/badge.png',
       tag,
@@ -203,15 +208,18 @@ self.addEventListener('push', (event) => {
       renotify: !!tag,
       vibrate: [80, 40, 80],
       timestamp: Date.now(),
-      data: { link },
+      data: { link, ids },
     }),
   );
 });
 
-// Tapping one opens its page, in the app's window if one is open.
+// Tapping one opens its page, in the app's window if one is open. The address says which were tapped, so that the app
+// marks them read (components/app-start.tsx).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.link || '/notifications', self.location.origin).href;
+  const to = new URL(event.notification.data?.link || '/notifications', self.location.origin);
+  if (event.notification.data?.ids?.length) to.searchParams.set('notified', event.notification.data.ids.join(','));
+  const url = to.href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const open = windows.find((w) => new URL(w.url).origin === self.location.origin);

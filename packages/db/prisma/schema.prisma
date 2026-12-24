@@ -71,6 +71,7 @@ model University {
   courseFolders       CourseFolder[]
   documentPlaces      DocumentPlace[]
   studyNudges         StudyNudge[]
+  assessmentsDone     CourseAssessmentDone[]
   studyDays          StudyDay[]
 
   @@map("university")
@@ -133,6 +134,7 @@ model User {
   courseFolders       CourseFolder[]
   documentPlaces      DocumentPlace[]
   studyNudges         StudyNudge[]
+  assessmentsDone     CourseAssessmentDone[]
   studyDays          StudyDay[]
 
   @@map("users")
@@ -222,6 +224,10 @@ model PlannerSettings {
   /// What the student's enrolled official courses looked like when the plan was built.
   officialSeen   String?    @map("official_seen")
   lastReport     Json?      @map("last_report")
+  /// When something next has to be worked out for their reminders. Null: not known, as the plan changed.
+  nextReminderAt DateTime?  @map("next_reminder_at") @db.Timestamptz(3)
+  /// Their next routine exam or assignment reminder.
+  nextDeadlineAt DateTime?  @map("next_deadline_at") @db.Timestamptz(3)
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   university     University @relation(fields: [universityId], references: [id], onDelete: Restrict)
@@ -567,9 +573,25 @@ model CourseAssessment {
   updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   university    University @relation(fields: [universityId], references: [id], onDelete: Restrict)
   course        Course     @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+  doneBy        CourseAssessmentDone[]
 
   @@index([courseId])
   @@map("course_assessment")
+}
+
+/// An exam or assignment on an official course that a student has finished.
+model CourseAssessmentDone {
+  userId       String           @map("user_id") @db.Uuid
+  assessmentId String           @map("assessment_id") @db.Uuid
+  universityId String           @map("university_id") @db.Uuid
+  doneAt       DateTime         @default(now()) @map("done_at") @db.Timestamptz(3)
+  university   University       @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment   CourseAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, assessmentId])
+  @@index([assessmentId])
+  @@map("course_assessment_done")
 }
 
 /// A weekly class in the course's timetable.
@@ -634,7 +656,7 @@ model Notification {
   id           String     @id @default(uuid(7)) @db.Uuid
   universityId String     @map("university_id") @db.Uuid
   userId       String     @map("user_id") @db.Uuid
-  /// announcement, course_change, enrolled, deadline or at_risk.
+  /// study, exam, assignment or course (and ai_budget, for admins).
   kind         String
   title        String
   body         String?
@@ -645,8 +667,19 @@ model Notification {
   dedupeKey    String?    @map("dedupe_key")
   readAt       DateTime?  @map("read_at") @db.Timestamptz(3)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// True until the API's push sender has picked it up (see migration 20261214000000_push).
+  /// True until the API's push sender has sent it or decided not to (see migration 20261228000000_smart_notifications).
   pushDue      Boolean    @default(true) @map("push_due")
+  /// About something a day or so away: does not count towards the two routine pushes a day.
+  urgent       Boolean    @default(false)
+  /// Not pushed before this: quiet hours, or a short wait so that several course updates go as one.
+  pushAfter    DateTime?  @map("push_after") @db.Timestamptz(3)
+  /// No longer of use after this: not pushed, not listed, not counted as unread.
+  expiresAt    DateTime?  @map("expires_at") @db.Timestamptz(3)
+  pushedAt     DateTime?  @map("pushed_at") @db.Timestamptz(3)
+  /// The push it went in: several notifications can go as one.
+  pushId       String?    @map("push_id") @db.Uuid
+  /// Removed by the person, or no longer true. The row stays, so its reminder is never written again.
+  dismissedAt  DateTime?  @map("dismissed_at") @db.Timestamptz(3)
   university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -659,10 +692,19 @@ model NotificationPreference {
   id           String     @id @default(uuid(7)) @db.Uuid
   universityId String     @map("university_id") @db.Uuid
   userId       String     @map("user_id") @db.Uuid
-  /// Kinds the person has turned off. They are not shown; reminders of those kinds are not written.
+  /// Not used since 20261228000000_smart_notifications.
   muted        String[]   @default([])
-  /// When study reminders come, "HH:MM" in the person's time zone. Null: around the time they usually study.
+  /// Not used since 20261228000000_smart_notifications.
   studyTime    String?    @map("study_time")
+  /// Off: no reminders, no pushes and no unread count.
+  enabled      Boolean    @default(true)
+  /// How many minutes before a planned session the reminder comes. Null: no study reminders.
+  studyLead    Int?       @default(10) @map("study_lead")
+  exams        Boolean    @default(true)
+  assignments  Boolean    @default(true)
+  /// "HH:MM" in the person's time zone, when nothing is pushed. Both null: no quiet hours.
+  quietFrom    String?    @default("22:00") @map("quiet_from")
+  quietTo      String?    @default("08:00") @map("quiet_to")
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -945,6 +987,14 @@ model StudyNudge {
 
   @@id([userId, universityId, day, slot])
   @@map("study_nudge")
+}
+
+/// The one wake-up call the API has booked, where no server runs all the time. Reached only through the app_wake_ functions.
+model ReminderClock {
+  one    Boolean   @id @default(true)
+  wakeAt DateTime? @map("wake_at") @db.Timestamptz(3)
+
+  @@map("reminder_clock")
 }
 
 /// A day someone marked a topic studied or went through flashcards. Days with a finished session or a quiz are found from those.

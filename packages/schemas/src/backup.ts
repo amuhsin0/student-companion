@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COURSE_COLORS, ENROLLMENT_ROLES, SESSION_KINDS } from './courses.js';
+import { DEFAULT_NOTIFICATION_PREFS, STUDY_LEADS } from './notifications.js';
 import { ASSESSMENT_TYPES } from './planner.js';
 
 // A backup file's contents (data.json inside it). The file comes back from a person's device, so everything in it is checked
@@ -90,8 +91,19 @@ export const Backup = z.object({
       id, threadId: id, role: z.enum(['user', 'assistant']), content: text(200_000, 0), mode: z.enum(['explain', 'simple', 'steps', 'hints']), citations: z.array(z.record(z.string(), z.unknown())).max(100), createdAt: when,
     }),
   ),
-  /** Kinds of notification they turned off. */
+  /** What they chose about notifications. */
+  notifications: z
+    .object({
+      enabled: z.boolean(), studyLead: z.literal([...STUDY_LEADS]).nullable().catch(DEFAULT_NOTIFICATION_PREFS.studyLead), exams: z.boolean(), assignments: z.boolean(),
+      quietFrom: hhmm.nullable(), quietTo: hhmm.nullable(),
+    })
+    .nullable()
+    .default(null)
+    .catch(null),
+  /** Kinds of notification they turned off, in backups from before there were four kinds. */
   muted: z.array(text(40)).max(50).default([]),
+  /** Exams and assignments on official courses (courseAssessments, or a university's own) that they had finished. */
+  assessmentsDone: z.array(id).max(5000).default([]),
   // What is in the backup file beside this JSON: the bytes of files/<id>, documents/<id> and covers/<courseId>.
   /** Their own folders on courses, and which folder each file and course material was in. */
   folders: rows(z.object({ id, courseId: id, name: text(80), position: z.number().int().min(0).max(1_000_000), color: z.enum(COURSE_COLORS).nullable().catch(null) }), 2000),

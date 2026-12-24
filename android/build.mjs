@@ -92,6 +92,27 @@ if (!signed && !javaHome) {
 
 console.log(`Making the Android project for ${origin} …`);
 run('npx bubblewrap update --skipVersionUpgrade');
+addAlarms(join(work, 'app', 'src', 'main'));
+
+/**
+ * Adds the alarm clock (native/) to the project Bubblewrap has just made: its classes, what they need in the Android manifest,
+ * and the line in the launcher that lets the website know this app can ring. Bubblewrap makes these files anew each time.
+ */
+function addAlarms(main) {
+  const change = (file, from, to) => {
+    const text = readFileSync(file, 'utf8');
+    if (text.split(from).length !== 2) throw new Error(`Bubblewrap's ${file} has changed: the alarm could not be added at "${from}". Update addAlarms in build.mjs.`);
+    writeFileSync(file, text.replace(from, () => to));
+  };
+  const code = join(main, 'java', ...twa.packageId.split('.'));
+  for (const name of readdirSync(join(here, 'native')).filter((n) => n.endsWith('.java'))) {
+    writeFileSync(join(code, name), readFileSync(join(here, 'native', name), 'utf8').replaceAll('com.aistudentcompanion.app', twa.packageId));
+  }
+  change(join(code, 'LauncherActivity.java'), 'return uri;', 'return Alarms.tellPage(this, uri);');
+  const manifest = join(main, 'AndroidManifest.xml');
+  change(manifest, '<application\n', `${readFileSync(join(here, 'native', 'permissions.xml'), 'utf8').trim()}\n\n    <application\n`);
+  change(manifest, '</application>', `${readFileSync(join(here, 'native', 'components.xml'), 'utf8').trim()}\n    </application>`);
+}
 
 const out = join(here, 'out');
 mkdirSync(out, { recursive: true });

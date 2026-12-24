@@ -397,7 +397,8 @@ export function readsAfter(c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 
   const course = at('courseId');
   switch (c.kind) {
     case 'item+': case 'item': case 'item-': return [plan];
-    case 'own+': case 'own-': case 'ownTopic+': case 'due+': case 'due': case 'due-': case 'event+': case 'event-': return planner;
+    case 'own+': case 'own-': case 'ownTopic+': case 'due+': case 'due-': case 'event+': case 'event-': return planner;
+    case 'due': return [...planner, ...(course && c.was?.official ? [`/courses/${course}`] : [])];
     case 'tick': return [...(course ? [`/courses/${course}`] : []), plan, '/planner/courses'];
     case 'course': case 'topic+': case 'topic': case 'topic-': case 'exam+': case 'exam': case 'exam-': case 'class+': case 'class-':
       return ['/courses', `/courses/${ids[0]}`, ...planner];
@@ -499,6 +500,11 @@ function showDetail(d: CourseDetail, cs: Change[]): CourseDetail {
       if (status && d.studying) topics = ticked(topics, course, status);
       continue;
     }
+    // Finished, or not after all: on an official course this is the student's own mark on its exam or assignment.
+    if (c.kind === 'due') {
+      if (d.studying) assessments = patch(assessments, course, given<CourseAssessment>(c.body, 'done'));
+      continue;
+    }
     if (course !== d.id) continue;
     switch (c.kind) {
       case 'course': out = { ...out, ...courseChange<CourseDetail>(c.body) }; break;
@@ -520,7 +526,7 @@ function showDetail(d: CourseDetail, cs: Change[]): CourseDetail {
         assessments = assessments.map((a) => (a.topicIds.some((x) => gone.has(x)) ? { ...a, topicIds: a.topicIds.filter((x) => !gone.has(x)) } : a));
         break;
       }
-      case 'exam+': assessments = add(assessments, c.row); break;
+      case 'exam+': assessments = add(assessments, c.row && { ...c.row, ...(d.studying ? { done: false } : {}) }); break;
       case 'exam': assessments = patch(assessments, id, given<CourseAssessment>(c.body, 'title', 'type', 'date', 'time', 'weightPercent', 'topicIds')); break;
       case 'exam-': assessments = drop(assessments, id); break;
       case 'class+': sessions = add(sessions, c.row); break;

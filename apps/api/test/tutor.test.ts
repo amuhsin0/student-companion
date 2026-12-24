@@ -93,7 +93,7 @@ describe('Course documents', () => {
 
   it('tells the course’s students about new material', async () => {
     const ns = (await student('get', '/notifications')).body as { title: string }[];
-    expect(ns.map((n) => n.title)).toContain('New material in Communication Systems: Modulation notes');
+    expect(ns.map((n) => n.title)).toContain('New lecture material is available in Communication Systems');
   });
 
   it('shows documents to people on the course only', async () => {

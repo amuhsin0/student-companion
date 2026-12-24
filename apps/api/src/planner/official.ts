@@ -47,13 +47,14 @@ export async function enrolledCourses(tx: Tx, who: Who) {
   const topicIds = courses.flatMap((c) => c.topics.map((t) => t.id));
   const progress = topicIds.length ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: topicIds } } }) : [];
   const status = new Map(progress.map((p) => [p.topicId, p.status as Status]));
+  const finished = courses.some((c) => c.assessments.length) ? new Set((await tx.courseAssessmentDone.findMany({ select: { assessmentId: true } })).map((d) => d.assessmentId)) : new Set<string>();
   return courses.map((c) => {
     const { units, partsOf } = studyUnits(c.topics);
     return {
       ...c,
       topics: units.map((t) => ({ ...t, status: status.get(t.id) ?? ('new' as Status) })),
       // An exam that covers a lecture covers the topics in it.
-      assessments: c.assessments.map((a) => ({ ...a, topicIds: [...new Set(a.topicIds.flatMap((id) => partsOf.get(id) ?? [id]))] })),
+      assessments: c.assessments.map((a) => ({ ...a, done: finished.has(a.id), topicIds: [...new Set(a.topicIds.flatMap((id) => partsOf.get(id) ?? [id]))] })),
     };
   });
 }
@@ -96,6 +97,7 @@ export function officialInputs(courses: EnrolledCourse[], today: string, lang: L
           date: toYmd(a.date),
           ...(a.time ? { time: a.time } : {}),
           topicIds: a.topicIds,
+          ...(a.done ? { done: true } : {}),
           ...(a.weightPercent != null ? { weightPercent: a.weightPercent } : {}),
         })),
     ),
@@ -103,6 +105,15 @@ export function officialInputs(courses: EnrolledCourse[], today: string, lang: L
       c.sessions.map((s) => ({ id: s.id, title: sessionLabel(c, s, lang), kind: 'class' as const, weekday: s.weekday, start: s.start, end: s.end })),
     ),
   };
+}
+
+/** Marks an exam or assignment on an enrolled course as finished by this student, or not. Null when it is not on one of their courses. */
+export async function setOfficialDone(tx: Tx, who: Who, id: string, done: boolean) {
+  const a = await tx.courseAssessment.findFirst({ where: { id } });
+  if (!a || !(await tx.enrollment.findFirst({ where: { userId: who.userId, courseId: a.courseId, role: 'STUDENT' }, select: { id: true } }))) return null;
+  if (done) await tx.courseAssessmentDone.createMany({ data: [{ ...who, assessmentId: id }], skipDuplicates: true });
+  else await tx.courseAssessmentDone.deleteMany({ where: { assessmentId: id } });
+  return { id: a.id, courseId: a.courseId, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done, weightPercent: a.weightPercent, official: true };
 }
 
 /** Is this one of the student's courses, their own or an enrolled official one? */

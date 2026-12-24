@@ -12,7 +12,7 @@ import { PlannerService } from '../planner/planner.service.js';
 import { AlertsService } from '../alerts/alerts.service.js';
 import { EmailService } from '../email/email.service.js';
 import { FileStore } from '../files/file-store.js';
-import { PushService } from '../push/push.service.js';
+import { BackgroundService } from '../notifications/background.service.js';
 
 /** A piece of a nightly copy of the database. name is when it was made (UTC), as 2026-12-24-2300. */
 const BackupPart = z
@@ -51,7 +51,7 @@ class CronSecret implements CanActivate {
 export class CronController {
   constructor(
     private readonly planner: PlannerService,
-    private readonly push: PushService,
+    private readonly background: BackgroundService,
     private readonly email: EmailService,
     private readonly files: FileStore,
     private readonly alerts: AlertsService,
@@ -64,9 +64,9 @@ export class CronController {
     // First, so that alerts still go out when one of the jobs after it is what keeps failing.
     const alerted = await this.alerts.tick();
     const planner = await this.planner.sweep();
-    const pushed = await this.push.tick();
+    const { reminded, pushed } = await this.background.tick();
     const emailed = await this.email.tick();
-    return { ...planner, pushed, emailed, alerted, ...(await this.files.tick()) };
+    return { ...planner, reminded: planner.reminded + reminded, pushed, emailed, alerted, ...(await this.files.tick()) };
   }
 
   /** One piece of a copy, in the order made. Pieces are as big as file parts, which fit through the website to here. */

@@ -2,7 +2,7 @@
 
 import {
   AlertTriangle, ArrowUp, BarChart3, CalendarDays, Check, Clock, Flame, GraduationCap, Layers, ListChecks,
-  MessageCircle, Moon, Sparkles, Sun, Sunrise, Target, Trophy, type LucideIcon,
+  MessageCircle, Moon, Play, Sparkles, Sun, Sunrise, Target, Timer, Trophy, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,6 +14,7 @@ import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, Star, c
 import { celebrate } from '@/lib/celebrate';
 import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
+import { onFocusSaved, openFocus } from '@/lib/focus';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
 import { currentUniversity, getMe } from '@/lib/me';
 import {
@@ -89,6 +90,9 @@ function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className 
             <Link href={TUTOR_ON ? '/tutor' : '/courses'} className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
               {TUTOR_ON ? <><Sparkles size={16} aria-hidden /> {t.nav.items.tutor.label}</> : <><GraduationCap size={16} aria-hidden /> {t.nav.items.courses.label}</>}
             </Link>
+            <button type="button" onClick={() => openFocus()} className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+              <Timer size={16} aria-hidden /> {t.focus.title}
+            </button>
           </div>
           {next && (
             <p className="mt-3 inline-flex max-w-full items-center gap-2 text-sm text-white/85">
@@ -151,6 +155,8 @@ function Today({ uni, first }: { uni: string; first: string }) {
   useEffect(() => { void load(); }, [load]);
   // Changes made offline have reached the server: what it made of them is read.
   useSynced(() => { void load(); loadProgress(uni, true).catch(() => {}); });
+  // A focus timer that has just been saved is a session done.
+  useEffect(() => onFocusSaved(() => void load()), [load]);
 
   const toggle = async (it: PlanItem, button: HTMLElement) => {
     setBusy(true);
@@ -243,7 +249,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
         {rows.length === 0 ? (
           <EmptyState compact title={d0.freeDay} body={courses.length ? d0.freeDayCourses : d0.freeDayNoCourses} />
         ) : (
-          <ol className="flex flex-col gap-2">
+          <ol className="@container flex flex-col gap-2">
             {rows.map((r, i) => {
               const isNext = r === next;
               const past = toMin(r.end) <= plan.nowMinutes;
@@ -283,6 +289,10 @@ function Today({ uni, first }: { uni: string; first: string }) {
                   </div>
                   {finished ? (
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-success"><Check size={13} aria-hidden />{d0.done}</span>
+                  ) : isNext && r.item ? (
+                    <button type="button" aria-label={fill(t.focus.startAria, { title: r.title })} onClick={() => openFocus({ target: { itemId: r.item!.id, title: r.title, courseId: r.item!.courseId }, minutes: r.item!.minutes })} className="btn-primary shrink-0 px-2.5 py-1.5 text-xs">
+                      <Play size={14} fill="currentColor" aria-hidden /> <span className="hidden @sm:inline">{t.focus.start}</span>
+                    </button>
                   ) : isNext ? (
                     <span className="tone-navy inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-2xs font-bold text-white">
                       <span className="pulse-dot size-1.5 rounded-full bg-white" aria-hidden />

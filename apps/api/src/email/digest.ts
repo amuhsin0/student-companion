@@ -2,6 +2,7 @@
 // app or course staff wrote are put in as they are (escaped), each marked dir="auto" so English inside Arabic or Kurdish
 // lines up the right way.
 import { count, isLang, type Lang } from '@sc/planner';
+import { dirOf } from '../common/lang.js';
 
 export interface DigestItem {
   title: string;
@@ -118,8 +119,8 @@ export function digestMail(d: DigestInput, links: DigestLinks) {
     .map(
       (i) => `
         <tr><td style="padding:12px 0;border-top:1px solid #e5e7eb;text-align:${align}">
-          <a href="${escape(itemUrl(links.web, i.link))}" dir="auto" style="color:#111827;font-weight:600;font-size:15px;text-decoration:none">${escape(i.title)}</a>
-          ${i.body ? `<div dir="auto" style="color:#4b5563;font-size:14px;margin-top:4px;line-height:1.5">${escape(i.body)}</div>` : ''}
+          <a href="${escape(itemUrl(links.web, i.link))}" dir="${dirOf(i.title)}" style="color:#111827;font-weight:600;font-size:15px;text-decoration:none">${escape(i.title)}</a>
+          ${i.body ? `<div dir="${dirOf(i.body)}" style="color:#4b5563;font-size:14px;margin-top:4px;line-height:1.5">${escape(i.body)}</div>` : ''}
         </td></tr>`,
     )
     .join('');

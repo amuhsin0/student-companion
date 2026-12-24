@@ -133,3 +133,6 @@ export function formatNumber(lang: Lang, n: number, opts?: Intl.NumberFormatOpti
 export function latinDigits(text: string): string {
   return text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) % 16));
 }
+
+/** Which way a text reads: from the right if there is Arabic or Kurdish in it, also when it starts with an English course name. */
+export const dirOf = (text: string): 'rtl' | 'ltr' => (/[\u0591-\u07ff\ufb1d-\ufdfd\ufe70-\ufefc]/.test(text) ? 'rtl' : 'ltr');

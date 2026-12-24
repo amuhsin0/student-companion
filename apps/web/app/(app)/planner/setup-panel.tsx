@@ -3,7 +3,8 @@
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { PanelHead } from '@/components/ui';
+import { DoneBox, PanelHead } from '@/components/ui';
+import { celebrate } from '@/lib/celebrate';
 import { type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
 
 type Tab = 'courses' | 'deadlines' | 'timetable' | 'hours';
@@ -192,9 +193,16 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
       </form>
       <ul className="space-y-2">
         {upcoming.map((a) => (
-          <li key={a.id} className="flex items-start justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
-            <div>
-              <p className="font-medium text-ink"><bdi>{a.title}</bdi></p>
+          <li key={a.id} className="flex items-start gap-3 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
+            <span className="mt-0.5">
+              <DoneBox
+                size="sm" done={a.done} disabled={busy}
+                label={fill(a.done ? t.dashboard.markNotDone : t.dashboard.markDone, { title: a.title })}
+                onToggle={(el) => { if (!a.done) celebrate(el, { count: 12, power: 0.6 }); void act(() => client.setAssessmentDone(a.id, !a.done)); }}
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={a.done ? 'text-muted line-through' : 'font-medium text-ink'}><bdi>{a.title}</bdi></p>
               <p className="text-xs text-muted">
                 {parts([
                   a.weightPercent != null ? `${t.planner.types[a.type] ?? a.type} (${a.weightPercent}%)` : t.planner.types[a.type] ?? a.type,

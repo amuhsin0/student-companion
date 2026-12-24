@@ -78,7 +78,8 @@ export class BackupService {
         mistakes: await tx.mistake.findMany(mine),
         tutorThreads: await tx.tutorThread.findMany(mine),
         tutorMessages: await tx.tutorMessage.findMany(mine),
-        muted: (await tx.notificationPreference.findFirst(mine))?.muted ?? [],
+        notifications: await tx.notificationPreference.findFirst(mine),
+        assessmentsDone: (await tx.courseAssessmentDone.findMany(mine)).map((d) => d.assessmentId),
         folders: await tx.courseFolder.findMany(mine),
         documentPlaces: await tx.documentPlace.findMany(mine),
         files: files.map((f) => ({ ...f, thumb: f.thumb ? Buffer.from(f.thumb).toString('base64') : null })),
@@ -198,6 +199,9 @@ export class BackupService {
     const progress = new Map(under('topicId', topicAt, b.topicProgress).filter((p) => !known.has(p.topicId)).map((p) => [p.topicId, p.status]));
     await tx.courseTopicProgress.createMany({ data: [...progress].map(([topicId, status]) => ({ ...w, topicId, status })) });
 
+    const done = [...new Set(b.assessmentsDone.flatMap((id) => testAt.get(id) ?? []))];
+    await tx.courseAssessmentDone.createMany({ data: done.map((assessmentId) => ({ ...w, assessmentId })), skipDuplicates: true });
+
     // ---- My Planner. Its settings come back only where nobody has changed them since.
     const s = await settingsFor(tx, w);
     const untouched = s.startTime === '16:00' && s.endTime === '23:00' && s.dailyMinutes === 180 && s.sessionMinutes === 50 && s.breakMinutes === 10 && !s.daysOff.length && !s.freeEvenings.length;
@@ -239,7 +243,12 @@ export class BackupService {
     await add('tutorThread', threads.fresh.map((x) => ({ ...x, ...w, ...courseOf(x) })));
     await add('tutorMessage', (await place('tutorMessage', under('threadId', threads.to, b.tutorMessages))).fresh.map((x) => ({ ...x, ...w })));
 
-    if (b.muted.length && !(await tx.notificationPreference.findFirst())) await tx.notificationPreference.create({ data: { ...w, muted: b.muted } });
+    if (!(await tx.notificationPreference.findFirst({ select: { id: true } }))) {
+      const n = b.notifications;
+      const off = (kind: string) => b.muted.includes(kind);
+      if (n) await tx.notificationPreference.create({ data: { ...w, ...n, ...(n.quietFrom && n.quietTo && n.quietFrom !== n.quietTo ? {} : { quietFrom: null, quietTo: null }) } });
+      else if (off('study') || off('deadline')) await tx.notificationPreference.create({ data: { ...w, studyLead: off('study') ? null : 10, exams: !off('deadline'), assignments: !off('deadline') } });
+    }
 
     // ---- Folders, on the courses that are here now.
     const folders = await place('courseFolder', under('courseId', courseAt, b.folders));

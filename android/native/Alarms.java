@@ -1,0 +1,289 @@
+package com.aistudentcompanion.app;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.util.Base64;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Calendar;
+
+/**
+ * The alarms set in ZANORA, and the end of its focus timer: kept on this phone and handed to Android's alarm clock, so they
+ * ring with the phone locked, the app closed or no internet. The list is made in the app (the website, lib/alarm.ts), which
+ * sends all of it after every change; here it is only kept, rung and set again after a restart.
+ */
+final class Alarms {
+    static final String RING = "com.aistudentcompanion.app.RING";
+    static final String TEXTS = "texts";
+    static final int SNOOZE_MINUTES = 5;
+
+    private static final String STATE = "state";
+    private static final String KEY = "key";
+    private static final int MOST = 20;
+    private static final long MINUTE = 60_000L;
+    /** One that was due while the phone was off or restarting still rings if it is no later than this. */
+    private static final long LATE = 10 * MINUTE;
+
+    private Alarms() {}
+
+    /** Kept where it can be read before the phone is first unlocked after a restart: an alarm must ring then too. */
+    private static SharedPreferences prefs(Context c) {
+        return c.createDeviceProtectedStorageContext().getSharedPreferences("zanora-alarms", Context.MODE_PRIVATE);
+    }
+
+    private static JSONObject load(Context c) {
+        try {
+            return new JSONObject(prefs(c).getString(STATE, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    private static void save(Context c, JSONObject state) {
+        // commit, not apply: the process may end as soon as the receiver returns.
+        prefs(c).edit().putString(STATE, state.toString()).commit();
+    }
+
+    /** A secret of this installation, given to the app's own page when it opens, so that no other site can set alarms. */
+    private static synchronized String key(Context c) {
+        String key = prefs(c).getString(KEY, null);
+        if (key == null) {
+            byte[] random = new byte[16];
+            new SecureRandom().nextBytes(random);
+            key = Base64.encodeToString(random, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+            prefs(c).edit().putString(KEY, key).commit();
+        }
+        return key;
+    }
+
+    static boolean isKey(Context c, String given) {
+        return given != null && MessageDigest.isEqual(
+                key(c).getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The address the app opens, with a note for its own page after the "#", which browsers do not send to any server. */
+    static Uri tellPage(Context c, Uri uri) {
+        // Android forgets the alarms of an app that was force-stopped; opening it brings them back.
+        setAgain(c, false);
+        if (uri == null || uri.getFragment() != null || !c.getString(R.string.hostName).equals(uri.getHost())) return uri;
+        return uri.buildUpon().encodedFragment("zanora=" + forPage(c)).build();
+    }
+
+    /** What the page is told: that alarms can be set here, with which key, what is set now, and whether they can be shown. */
+    private static String forPage(Context c) {
+        JSONObject out = new JSONObject();
+        try {
+            JSONObject state = load(c);
+            JSONArray alarms = new JSONArray();
+            JSONArray kept = list(state);
+            for (int i = 0; i < kept.length(); i++) {
+                JSONObject a = kept.getJSONObject(i);
+                alarms.put(new JSONObject().put("id", a.getString("id")).put("t", a.getString("t"))
+                        .put("days", a.getJSONArray("days")).put("label", a.getString("label")));
+            }
+            out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms);
+        } catch (JSONException e) {
+            return "";
+        }
+        return Base64.encodeToString(out.toString().getBytes(StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+    }
+
+    private static JSONArray list(JSONObject state) {
+        JSONArray a = state.optJSONArray("alarms");
+        return a == null ? new JSONArray() : a;
+    }
+
+    /** Takes the place of everything that was set, except an alarm that is snoozing. Anything odd in it is left out. */
+    static void replace(Context c, JSONObject in) throws JSONException {
+        long now = System.currentTimeMillis();
+        JSONArray alarms = new JSONArray();
+        JSONArray given = list(in);
+        for (int i = 0; i < given.length() && alarms.length() < MOST; i++) {
+            JSONObject a = given.optJSONObject(i);
+            if (a == null || !a.optString("t").matches("([01]\\d|2[0-3]):[0-5]\\d")) continue;
+            JSONArray days = new JSONArray();
+            JSONArray wanted = a.optJSONArray("days");
+            for (int d = 0; wanted != null && d < wanted.length(); d++) {
+                int day = wanted.optInt(d, -1);
+                if (day >= 0 && day <= 6) days.put(day);
+            }
+            String time = a.getString("t");
+            alarms.put(new JSONObject().put("id", cut(a.optString("id"), 60)).put("t", time).put("days", days)
+                    .put("label", cut(a.optString("label"), 160)).put("at", nextAt(time, days, now)));
+        }
+        JSONObject state = load(c);
+        state.put("alarms", alarms).put("rev", in.optLong("rev")).put("rtl", in.optBoolean("rtl"));
+        JSONObject texts = new JSONObject();
+        JSONObject words = in.optJSONObject(TEXTS);
+        for (String k : new String[] {"alarm", "stop", "snooze", "missed"}) texts.put(k, cut(words == null ? "" : words.optString(k), 120));
+        state.put(TEXTS, texts);
+        JSONObject timer = in.optJSONObject("timer");
+        long end = timer == null ? 0 : timer.optLong("at");
+        if (end > now && end < now + 24 * 60 * MINUTE) {
+            state.put("timer", new JSONObject().put("at", end).put("title", cut(timer.optString("title"), 120)).put("body", cut(timer.optString("body"), 200)));
+        } else {
+            state.remove("timer");
+        }
+        save(c, state);
+        schedule(c, state);
+    }
+
+    private static String cut(String s, int most) {
+        return s.length() > most ? s.substring(0, most) : s;
+    }
+
+    /** The next time the clock here shows this time, on one of these days (0 is Sunday), or on any day when there are none. */
+    private static long nextAt(String time, JSONArray days, long after) {
+        Calendar at = Calendar.getInstance();
+        at.setTimeInMillis(after);
+        at.set(Calendar.HOUR_OF_DAY, Integer.parseInt(time.substring(0, 2)));
+        at.set(Calendar.MINUTE, Integer.parseInt(time.substring(3)));
+        at.set(Calendar.SECOND, 0);
+        at.set(Calendar.MILLISECOND, 0);
+        for (int i = 0; i < 8; i++) {
+            if (at.getTimeInMillis() > after && (days.length() == 0 || has(days, at.get(Calendar.DAY_OF_WEEK) - 1))) break;
+            at.add(Calendar.DAY_OF_YEAR, 1);
+        }
+        return at.getTimeInMillis();
+    }
+
+    private static boolean has(JSONArray days, int day) {
+        for (int i = 0; i < days.length(); i++) if (days.optInt(i, -1) == day) return true;
+        return false;
+    }
+
+    /** Sets everything again: Android forgets alarms when the phone restarts, and when the app is updated or force-stopped. */
+    static void setAgain(Context c, boolean clockChanged) {
+        JSONObject state = load(c);
+        if (clockChanged) {
+            // 07:00 stays 07:00 where the phone is now.
+            try {
+                JSONArray alarms = list(state);
+                for (int i = 0; i < alarms.length(); i++) {
+                    JSONObject a = alarms.getJSONObject(i);
+                    a.put("at", nextAt(a.getString("t"), a.getJSONArray("days"), System.currentTimeMillis()));
+                }
+                save(c, state);
+            } catch (JSONException e) {
+                // Left as they were.
+            }
+        }
+        schedule(c, state);
+    }
+
+    /** Asks Android for the first one; when it rings, the next is asked for. */
+    private static void schedule(Context c, JSONObject state) {
+        long first = Long.MAX_VALUE;
+        JSONArray alarms = list(state);
+        for (int i = 0; i < alarms.length(); i++) {
+            JSONObject a = alarms.optJSONObject(i);
+            if (a != null) first = Math.min(first, a.optLong("at", Long.MAX_VALUE));
+        }
+        for (String k : new String[] {"timer", "snooze"}) {
+            JSONObject x = state.optJSONObject(k);
+            if (x != null) first = Math.min(first, x.optLong("at", Long.MAX_VALUE));
+        }
+        AlarmManager manager = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent ring = PendingIntent.getBroadcast(c, 0, new Intent(c, AlarmReceiver.class).setAction(RING),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (first == Long.MAX_VALUE) {
+            manager.cancel(ring);
+            return;
+        }
+        PendingIntent open = PendingIntent.getActivity(c, 1, new Intent(c, LauncherActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        try {
+            manager.setAlarmClock(new AlarmManager.AlarmClockInfo(first, open), ring);
+        } catch (SecurityException e) {
+            // Android 12: the person took away "Alarms & reminders". It still comes, though perhaps some minutes late.
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, first, ring);
+        }
+    }
+
+    /** Rings what is due, and sets the next. */
+    static void ringDue(Context c) {
+        long now = System.currentTimeMillis();
+        JSONObject state = load(c);
+        String label = null;
+        JSONObject timer = null;
+        try {
+            JSONArray keep = new JSONArray();
+            JSONArray alarms = list(state);
+            for (int i = 0; i < alarms.length(); i++) {
+                JSONObject a = alarms.getJSONObject(i);
+                long at = a.getLong("at");
+                if (at > now) {
+                    keep.put(a);
+                    continue;
+                }
+                if (now - at <= LATE) label = both(label, a.getString("label"));
+                // One without days rings once.
+                if (a.getJSONArray("days").length() > 0) keep.put(a.put("at", nextAt(a.getString("t"), a.getJSONArray("days"), now)));
+            }
+            state.put("alarms", keep);
+            JSONObject snooze = state.optJSONObject("snooze");
+            if (snooze != null && snooze.getLong("at") <= now) {
+                if (now - snooze.getLong("at") <= LATE) label = both(label, snooze.getString("label"));
+                state.remove("snooze");
+            }
+            JSONObject t = state.optJSONObject("timer");
+            if (t != null && t.getLong("at") <= now) {
+                if (now - t.getLong("at") <= LATE) timer = t;
+                state.remove("timer");
+            }
+        } catch (JSONException e) {
+            state.remove("alarms");
+        }
+        save(c, state);
+        schedule(c, state);
+        // An alarm wins over the end of the timer: it rings until it is stopped.
+        if (label != null) RingService.start(c, label);
+        else if (timer != null) RingService.startTimer(c, timer.optString("title"), timer.optString("body"));
+    }
+
+    private static String both(String a, String b) {
+        return a == null || a.isEmpty() ? b : b.isEmpty() || a.equals(b) ? a : a + " · " + b;
+    }
+
+    static void snooze(Context c, String label) {
+        JSONObject state = load(c);
+        try {
+            state.put("snooze", new JSONObject().put("label", label).put("at", System.currentTimeMillis() + SNOOZE_MINUTES * MINUTE));
+        } catch (JSONException e) {
+            return;
+        }
+        save(c, state);
+        schedule(c, state);
+    }
+
+    /** Words in the person's language, as the app sent them. */
+    static String text(Context c, String key, String otherwise) {
+        JSONObject texts = load(c).optJSONObject(TEXTS);
+        String s = texts == null ? "" : texts.optString(key);
+        return s.isEmpty() ? otherwise : s;
+    }
+
+    static boolean rightToLeft(Context c) {
+        return load(c).optBoolean("rtl");
+    }
+
+    static boolean anythingSet(Context c) {
+        JSONObject state = load(c);
+        return list(state).length() > 0 || state.has("timer");
+    }
+
+    static boolean mayNotify(Context c) {
+        return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+    }
+}

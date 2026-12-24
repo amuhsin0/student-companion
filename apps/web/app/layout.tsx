@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import { ArabicMarks } from '@/components/arabic-marks';
 import { ErrorWatch } from '@/components/error-watch';
 import { I18nProvider } from '@/components/i18n-provider';
+import { AppNote } from '@/components/app-note';
 import { ServiceWorker } from '@/components/service-worker';
 import { LANG_INFO } from '@/lib/i18n/config';
 import { MESSAGES } from '@/lib/i18n/messages';
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <I18nProvider lang={lang} messages={MESSAGES[lang]}>
           {children}
           <ArabicMarks />
+          <AppNote />
           <ServiceWorker />
           <ErrorWatch />
         </I18nProvider>

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
+import type { Lang } from '@sc/planner';
 import { COVER_MAX_BYTES } from '@sc/schemas';
 import type {
   AnnouncementInput,
@@ -17,7 +18,7 @@ import { AuditService } from '../common/audit.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { sniff } from '../files/sniff.js';
-import { notifyEnrolled, notifyStudents } from '../notifications/notify.js';
+import { isClose, notifyStudents } from '../notifications/notify.js';
 import { dayText, notices } from '../notifications/phrases.js';
 
 const notFound = () => new NotFoundException('Course not found');
@@ -76,6 +77,7 @@ export class CoursesService {
       });
       const progress = studying ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: full.topics.map((t) => t.id) } } }) : [];
       const status = new Map(progress.map((p) => [p.topicId, p.status]));
+      const finished = new Set(studying ? (await tx.courseAssessmentDone.findMany({ where: { assessmentId: { in: full.assessments.map((a) => a.id) } }, select: { assessmentId: true } })).map((d) => d.assessmentId) : []);
       const staff = role !== 'student';
       // Everyone sees who teaches; only staff see the students.
       const roster = await tx.enrollment.findMany({
@@ -93,7 +95,7 @@ export class CoursesService {
         topics: full.topics.map((t) => ({
           id: t.id, title: t.title, position: t.position, kind: t.kind, parentId: t.parentId, ...(studying ? { status: status.get(t.id) ?? 'new' } : {}),
         })),
-        assessments: full.assessments.map(assessmentDto),
+        assessments: full.assessments.map((a) => ({ ...assessmentDto(a), ...(studying ? { done: finished.has(a.id) } : {}) })),
         sessions: full.sessions.map(sessionDto),
         lecturers: roster.filter((r) => r.role === 'LECTURER').map((r) => r.user),
         ...(staff ? { students: roster.filter((r) => r.role === 'STUDENT').map((r) => ({ ...r.user, enrolledAt: r.createdAt })) } : {}),
@@ -213,7 +215,7 @@ export class CoursesService {
         data: { universityId: ctx().universityId!, courseId, title: body.title, type: body.type, date: fromYmd(body.date), time: body.time ?? null, weightPercent: body.weightPercent ?? null, topicIds: body.topicIds },
       });
       const c = await this.titleOf(tx, courseId);
-      await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({ kind: 'course_change', title: notices(lang).newAssessment(a.type, c, a.title), body: dayText(lang, a.date, a.time) }));
+      if (!past(a.date)) await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({ title: notices(lang).newAssessment(a.type, c, a.title), body: dayText(lang, a.date, a.time) }), { urgent: isClose(a.date) });
       return assessmentDto(a);
     });
   }
@@ -234,11 +236,8 @@ export class CoursesService {
       });
       if (a.date.getTime() !== before.date.getTime() || (a.time ?? null) !== (before.time ?? null)) {
         const c = await this.titleOf(tx, courseId);
-        await notifyStudents(tx, ctx().universityId!, courseId, (lang) => ({
-          kind: 'course_change',
-          title: notices(lang).moved(c, a.title),
-          body: notices(lang).movedBody(dayText(lang, a.date, a.time), dayText(lang, before.date, before.time)),
-        }));
+        const text = (lang: Lang) => ({ title: notices(lang).moved(c, a.title), body: notices(lang).movedBody(dayText(lang, a.date, a.time), dayText(lang, before.date, before.time)) });
+        if (!past(a.date) || !past(before.date)) await notifyStudents(tx, ctx().universityId!, courseId, text, { urgent: isClose(a.date) || isClose(before.date) });
       }
       return assessmentDto(a);
     });
@@ -283,11 +282,6 @@ export class CoursesService {
       const add = emails.filter((e) => byEmail.has(e) && !existing.has(byEmail.get(e)!));
       if (add.length) {
         await tx.enrollment.createMany({ data: add.map((e) => ({ universityId: ctx().universityId!, courseId, userId: byEmail.get(e)!, role: body.role })) });
-        await notifyEnrolled(tx, ctx().universityId!, courseId, add.map((e) => byEmail.get(e)!), (lang) => ({
-          kind: 'enrolled',
-          title: notices(lang).enrolled(course.title),
-          body: body.role === 'LECTURER' ? notices(lang).enrolledLecturer : notices(lang).enrolledStudent,
-        }));
         await this.audit.record(tx, { action: 'course.enroll', targetType: 'course', targetId: courseId, after: { role: body.role, emails: add } });
       }
       return {
@@ -317,7 +311,7 @@ export class CoursesService {
   announce(courseId: string, body: AnnouncementInput) {
     return this.db.tx(async (tx) => {
       const { course } = await this.editable(tx, courseId);
-      const sent = await notifyStudents(tx, ctx().universityId!, courseId, { kind: 'announcement', title: `${course.title}: ${body.title}`, body: body.body });
+      const sent = await notifyStudents(tx, ctx().universityId!, courseId, { title: `${course.title}: ${body.title}`, body: body.body });
       await this.audit.record(tx, { action: 'course.announce', targetType: 'course', targetId: courseId, after: { title: body.title, sent } });
       return { sent };
     });
@@ -399,6 +393,8 @@ const summary = (c: CourseRow) => ({
   id: c.id, code: c.code, title: c.title, term: c.term, description: c.description, difficulty: c.difficulty, archived: c.archived, departmentId: c.departmentId, tutorMode: c.tutorMode,
   color: c.color, coverAt: c.coverAt,
 });
+/** Nobody needs to hear about a date that has gone by. A day's grace, as it may still be today where a student is. */
+const past = (d: Date) => d.getTime() < Date.now() - 2 * 86_400_000;
 const assessmentDto = (a: { id: string; title: string; type: string; date: Date; time: string | null; weightPercent: number | null; topicIds: string[] }) => ({
   id: a.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, weightPercent: a.weightPercent, topicIds: a.topicIds,
 });

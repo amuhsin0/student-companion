@@ -21,7 +21,7 @@ export function installedApp() {
 }
 
 /**
- * Asks once to turn on study reminders on this device, where they can be turned on and are not yet. In the installed app
+ * Asks once to turn on notifications on this device, where they can be turned on and are not yet. In the installed app
  * they are then the app's own notifications. "Not now" hides it for two weeks.
  */
 export function ReminderPrompt({ className = '' }: { className?: string }) {
@@ -70,7 +70,7 @@ export function ReminderPrompt({ className = '' }: { className?: string }) {
                   setDone(true);
                   setTimeout(() => setShow(false), 4000);
                 } else if (s === 'blocked') {
-                  setError(t.settings.pushStates.blocked);
+                  setError(t.notifications.prefs.device.blocked);
                 } else {
                   later();
                 }
