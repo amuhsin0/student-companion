@@ -71,6 +71,7 @@ model University {
   courseFolders       CourseFolder[]
   documentPlaces      DocumentPlace[]
   studyNudges         StudyNudge[]
+  studyDays          StudyDay[]
 
   @@map("university")
 }
@@ -132,6 +133,7 @@ model User {
   courseFolders       CourseFolder[]
   documentPlaces      DocumentPlace[]
   studyNudges         StudyNudge[]
+  studyDays          StudyDay[]
 
   @@map("users")
 }
@@ -943,6 +945,18 @@ model StudyNudge {
 
   @@id([userId, universityId, day, slot])
   @@map("study_nudge")
+}
+
+/// A day someone marked a topic studied or went through flashcards. Days with a finished session or a quiz are found from those.
+model StudyDay {
+  userId       String     @map("user_id") @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  day          DateTime   @db.Date
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, universityId, day])
+  @@map("study_day")
 }
 
 /// An object in file storage (an S3 bucket). The API's role reaches it only through the app_object_ functions.

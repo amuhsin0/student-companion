@@ -35,6 +35,11 @@ export function localNow(timezone: string, now: Date): { today: Ymd; nowMinutes:
   return { today: `${parts.year}-${parts.month}-${parts.day}`, nowMinutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+/** Remembers that the student studied today, for things that leave no day behind: marking a topic, or going through flashcards. */
+export async function studiedOn(tx: Tx, who: Who, today: Ymd) {
+  await tx.studyDay.createMany({ data: [{ userId: who.userId, universityId: who.universityId, day: fromYmd(today) }], skipDuplicates: true });
+}
+
 export interface ReportEntry {
   id: string;
   title: string;
@@ -106,7 +111,7 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
   // Official courses the student is enrolled on, beside the ones they typed in.
   const seen = await officialStamp(tx, who);
   const enrolled = await enrolledCourses(tx, who);
-  const official = officialInputs(enrolled, today);
+  const official = officialInputs(enrolled, today, lang);
 
   const input: PlanInput = {
     today,
@@ -176,7 +181,7 @@ export async function replan(tx: Tx, who: Who, now: Date): Promise<PlanReport> {
   const newLanguage = ((s.lastReport as PlanReport | null)?.lang ?? 'en') !== lang;
   if (newLanguage || seen !== (s.officialSeen ?? '')) {
     // The enrolled courses' past exams too: a done session may have been for one.
-    const assessments = new Map([...officialInputs(enrolled, '').assessments, ...input.assessments].map((a) => [a.id, a]));
+    const assessments = new Map([...officialInputs(enrolled, '', lang).assessments, ...input.assessments].map((a) => [a.id, a]));
     const topics = new Map(input.topics.map((t) => [t.id, t]));
     const lookup = { assessment: (id: string) => assessments.get(id), topic: (id: string) => topics.get(id) };
     for (const it of input.items) {

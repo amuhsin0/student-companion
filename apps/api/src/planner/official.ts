@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Tx } from '@sc/db';
-import type { PlanInput } from '@sc/planner';
+import type { Lang, PlanInput } from '@sc/planner';
 
 // The official courses a student is enrolled on, as My Planner and the Study Library see them.
 // They sit beside the courses the student typed in: read-only, except for the student's own
@@ -17,8 +17,16 @@ const toYmd = (d: Date) => d.toISOString().slice(0, 10);
 export const courseLabel = (c: { title: string }) => c.title;
 /** An exam or deadline by name, with its course: "Electronic Circuits Final exam". */
 export const assessmentLabel = (c: { title: string }, a: { title: string }) => `${courseLabel(c)} ${a.title}`;
-/** A class in the timetable: "Electronic Circuits lecture · Room 2.14". */
-export const sessionLabel = (c: { title: string }, s: { kind: string; location: string | null }) => `${courseLabel(c)} ${s.kind}${s.location ? ` · ${s.location}` : ''}`;
+/** The kinds of class, in the words the website uses for them. */
+const CLASS_KINDS: Record<Lang, Record<string, string>> = {
+  en: { lecture: 'lecture', lab: 'lab', tutorial: 'tutorial', seminar: 'seminar' },
+  ar: { lecture: 'محاضرة', lab: 'مختبر', tutorial: 'درس تطبيقي', seminar: 'حلقة نقاش' },
+  ckb: { lecture: 'وانە', lab: 'تاقیگە', tutorial: 'وانەی ڕاهێنان', seminar: 'سیمینار' },
+  kmr: { lecture: 'وانە', lab: 'تاقیگەه', tutorial: 'وانەیا ڕاهێنانێ', seminar: 'سیمینار' },
+};
+/** A class in the timetable: "Electronic Circuits lecture · Room 2.14". Other languages put a dot before the kind, as it does not follow a name there. */
+export const sessionLabel = (c: { title: string }, s: { kind: string; location: string | null }, lang: Lang) =>
+  `${courseLabel(c)}${lang === 'en' ? ' ' : ' · '}${CLASS_KINDS[lang][s.kind] ?? s.kind}${s.location ? ` · ${s.location}` : ''}`;
 
 /** The student's enrolled, live courses with their topics, assessments, timetable and progress. */
 export async function enrolledCourses(tx: Tx, who: Who) {
@@ -73,7 +81,7 @@ export function studyUnits<T extends TopicLike>(topics: T[]): { units: T[]; part
 export type EnrolledCourse = Awaited<ReturnType<typeof enrolledCourses>>[number];
 
 /** The engine's view of the enrolled courses. */
-export function officialInputs(courses: EnrolledCourse[], today: string): Pick<PlanInput, 'courses' | 'topics' | 'assessments' | 'fixed'> {
+export function officialInputs(courses: EnrolledCourse[], today: string, lang: Lang): Pick<PlanInput, 'courses' | 'topics' | 'assessments' | 'fixed'> {
   return {
     courses: courses.map((c) => ({ id: c.id, title: courseLabel(c), difficulty: c.difficulty })),
     topics: courses.flatMap((c) => c.topics.map((t) => ({ id: t.id, courseId: c.id, title: t.title, status: t.status }))),
@@ -92,7 +100,7 @@ export function officialInputs(courses: EnrolledCourse[], today: string): Pick<P
         })),
     ),
     fixed: courses.flatMap((c) =>
-      c.sessions.map((s) => ({ id: s.id, title: sessionLabel(c, s), kind: 'class' as const, weekday: s.weekday, start: s.start, end: s.end })),
+      c.sessions.map((s) => ({ id: s.id, title: sessionLabel(c, s, lang), kind: 'class' as const, weekday: s.weekday, start: s.start, end: s.end })),
     ),
   };
 }

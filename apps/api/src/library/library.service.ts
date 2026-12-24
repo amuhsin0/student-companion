@@ -17,7 +17,7 @@ import type {
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { ownsCourse, setTopicStatus, topicCourse } from '../planner/official.js';
-import { fromYmd, localNow, replan, settingsFor, toYmd, type Who } from '../planner/planner.store.js';
+import { fromYmd, localNow, replan, settingsFor, studiedOn, toYmd, type Who } from '../planner/planner.store.js';
 import { parseCards, review } from './srs.js';
 
 const who = (): Who => ({ userId: ctx().userId!, universityId: ctx().universityId! });
@@ -150,6 +150,7 @@ export class LibraryService {
     return this.sync(async (tx, today) => {
       const card = await this.find(tx.flashcard.findFirst({ where: { id } }), 'Card');
       const next = review(card, body.grade, today);
+      await studiedOn(tx, who(), today);
       const c = await tx.flashcard.update({
         where: { id },
         data: { ease: next.ease, intervalDays: next.intervalDays, reps: next.reps, lapses: next.lapses, dueDate: fromYmd(next.dueDate), lastReviewedAt: this.clock() },

@@ -44,13 +44,14 @@ export class ProgressService {
       const monday = addDays(today, -((fromYmd(today).getUTCDay() + 6) % 7));
       const from = addDays(monday, -7 * (weeks - 1));
 
-      const [items, doneDays, attempts, mistakes, cards, own, official] = await Promise.all([
+      const [items, doneDays, studyDays, attempts, mistakes, cards, own, official] = await Promise.all([
         tx.plannerItem.findMany({ where: { done: true, date: { gte: fromYmd(from), lte: fromYmd(today) } }, select: { date: true, minutes: true, courseId: true } }),
         tx.plannerItem.findMany({
           where: { done: true, date: { gte: fromYmd(addDays(today, -STREAK_LOOKBACK)), lte: fromYmd(today) } },
           select: { date: true },
           distinct: ['date'],
         }),
+        tx.studyDay.findMany({ where: { day: { gte: fromYmd(addDays(today, -STREAK_LOOKBACK)), lte: fromYmd(today) } }, select: { day: true } }),
         tx.quizAttempt.findMany({
           select: { id: true, score: true, total: true, createdAt: true, quiz: { select: { id: true, title: true, courseId: true, topicId: true } } },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -79,8 +80,7 @@ export class ProgressService {
       const days: { date: Ymd; minutes: number; quizzes: number }[] = [];
       for (let d = from; d <= today; d = addDays(d, 1)) days.push({ date: d, minutes: minutesOn.get(d) ?? 0, quizzes: quizzesOn.get(d) ?? 0 });
 
-      const studyDays = 7 - new Set(s.daysOff).size;
-      const weeklyTarget = s.dailyMinutes * studyDays;
+      const weeklyTarget = s.dailyMinutes * (7 - new Set(s.daysOff).size);
       const weekly = Array.from({ length: weeks }, (_, i) => {
         const start = addDays(from, 7 * i);
         const end = addDays(start, 6);
@@ -94,8 +94,8 @@ export class ProgressService {
         };
       });
 
-      // ---- Streak: a day counts when a session was finished or a quiz was taken ------------
-      const active = new Set<Ymd>([...doneDays.map((d) => toYmd(d.date)), ...quizzes.map((q) => q.day)]);
+      // ---- Streak: a day counts with a session finished, a quiz taken, a topic marked studied or flashcards reviewed ----
+      const active = new Set<Ymd>([...doneDays.map((d) => toYmd(d.date)), ...studyDays.map((d) => toYmd(d.day)), ...quizzes.map((q) => q.day)]);
       let streak = 0;
       for (let d = active.has(today) ? today : addDays(today, -1); active.has(d) && streak <= STREAK_LOOKBACK; d = addDays(d, -1)) streak++;
 

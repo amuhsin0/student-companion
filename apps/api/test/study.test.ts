@@ -5,9 +5,11 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { DbService } from '../src/common/db.service.js';
 import { createApp } from '../src/create-app.js';
+import { LibraryService } from '../src/library/library.service.js';
 import { decide, GIVE_UP_AFTER, usualTime, type Facts } from '../src/notifications/nudge.js';
 import { studyUnits } from '../src/planner/official.js';
 import { PlannerService } from '../src/planner/planner.service.js';
+import { ProgressService } from '../src/progress/progress.service.js';
 import { PHOTO, testConfig, THUMB } from './helpers.js';
 
 // Lectures with topics inside and "I studied it" marks, folders on a course, and study reminders.
@@ -34,7 +36,7 @@ async function person(email: string) {
     }
     return call('post', `/files/${b.body.id}/complete`);
   };
-  return { call, add, space, id: me.id as string };
+  return { call, add, space, id: me.user.id as string };
 }
 type Person = Awaited<ReturnType<typeof person>>;
 
@@ -245,10 +247,11 @@ describe('study reminders: written by the background tick', () => {
     expect((await me.call('patch', '/planner/settings', { timezone: 'Asia/Baghdad' })).status).toBe(200);
     expect((await me.call('put', '/notifications/preferences', { muted: [], studyTime: '18:00' })).body.studyTime).toBe('18:00');
 
-    expect((await planner().sweep(at('2027-01-04T14:00:00Z'))).nudged).toBe(0); // 17:00 there.
+    // A sweep's own count takes in other files' people too, so what counts here is what reached this person.
+    await planner().sweep(at('2027-01-04T14:00:00Z')); // 17:00 there.
     expect(await studyNotes()).toEqual([]);
     expect((await planner().sweep(at('2027-01-04T15:30:00Z'))).nudged).toBeGreaterThanOrEqual(1);
-    expect((await planner().sweep(at('2027-01-04T15:45:00Z'))).nudged).toBe(0);
+    await planner().sweep(at('2027-01-04T15:45:00Z')); // Not a second one.
     const notes = await studyNotes();
     expect(notes).toHaveLength(1);
     expect(notes[0]!.title.length).toBeGreaterThan(0);
@@ -257,13 +260,63 @@ describe('study reminders: written by the background tick', () => {
   it('does not write it again when the notification is deleted', async () => {
     const all = (await me.call('get', '/notifications')).body as { id: string; kind: string }[];
     for (const n of all.filter((x) => x.kind === 'study')) await me.call('delete', `/notifications/${n.id}`);
-    expect((await planner().sweep(at('2027-01-04T16:00:00Z'))).nudged).toBe(0);
+    await planner().sweep(at('2027-01-04T16:00:00Z'));
+    expect(await studyNotes()).toEqual([]);
   });
 
   it('stays quiet when muted', async () => {
     await me.call('put', '/notifications/preferences', { muted: ['study'], studyTime: '18:00' });
-    expect((await planner().sweep(at('2027-01-05T15:30:00Z'))).nudged).toBe(0);
+    await planner().sweep(at('2027-01-05T15:30:00Z'));
+    expect(await studyNotes()).toEqual([]);
     await me.call('put', '/notifications/preferences', { muted: [] });
+  });
+
+  it('counts a day with only a ticked topic or reviewed flashcards towards the streak, in My Progress and in the reminders', async () => {
+    const planner1 = planner();
+    const progress = app.get(ProgressService);
+    const clocks = [planner1.clock, progress.clock] as const;
+    const on = (iso: string) => (planner1.clock = progress.clock = () => at(iso));
+    const streak = async () => (await other.call('get', '/progress')).body.totals.streak as number;
+    const cheers = async () => ((await other.call('get', '/notifications')).body as { kind: string; title: string }[]).filter((n) => n.kind === 'study' && /3/.test(n.title)).length;
+    try {
+      const c = (await other.call('post', '/courses', { title: 'Physics', term: '2026 Fall' })).body.id;
+      const ids: string[] = [];
+      for (const title of ['Waves', 'Light', 'Heat']) ids.push((await other.call('post', `/courses/${c}/topics`, { title })).body.id);
+      await other.call('patch', '/planner/settings', { timezone: 'Asia/Baghdad' });
+      on('2027-02-01T12:00:00Z');
+      expect(await streak()).toBe(0);
+      for (const [i, id] of ids.entries()) {
+        on(`2027-02-0${i + 1}T12:00:00Z`);
+        expect((await other.call('patch', `/planner/topics/${id}`, { status: 'studied' })).status).toBe(200);
+        expect(await streak()).toBe(i + 1);
+      }
+      // The cheer for three days says what My Progress shows.
+      await planner1.sweep(at('2027-02-03T13:00:00Z'));
+      expect(await cheers()).toBe(1);
+      // Ticking the first topic again later does not take its day away, and clearing a tick is not studying.
+      on('2027-02-04T12:00:00Z');
+      await other.call('patch', `/planner/topics/${ids[0]}`, { status: 'new' });
+      expect((await su.query('SELECT count(*)::int AS n FROM study_day WHERE user_id = $1', [other.id])).rows[0].n).toBe(3);
+      const card = (await other.call('post', '/library/cards', { front: 'c', back: 'speed of light' })).body.id;
+      const lib = app.get(LibraryService);
+      const libClock = lib.clock;
+      lib.clock = () => at('2027-02-04T12:00:00Z');
+      expect((await other.call('post', `/library/cards/${card}/review`, { grade: 'good' })).status).toBeLessThan(300);
+      lib.clock = libClock;
+      expect(await streak()).toBe(4);
+    } finally {
+      [planner1.clock, progress.clock] = clocks;
+    }
+  });
+
+  it('names classes in the timetable in the person\u2019s language', async () => {
+    const c = (await other.call('get', '/courses')).body[0].id;
+    await other.call('post', `/courses/${c}/sessions`, { kind: 'lecture', weekday: 1, start: '09:00', end: '10:00', location: 'Hall 2' });
+    const title = async () => ((await other.call('get', '/planner/fixed-events')).body as { title: string }[])[0]!.title;
+    expect(await title()).toBe('Physics lecture · Hall 2');
+    await other.call('patch', '/me', { locale: 'ckb' });
+    expect(await title()).toBe('Physics · وانە · Hall 2');
+    await other.call('patch', '/me', { locale: 'en' });
   });
 
   it('pushes study reminders under one tag, so a newer one replaces the older', async () => {

@@ -169,6 +169,9 @@ INSERT INTO document_place (user_id, document_id, university_id, folder_id) VALU
 INSERT INTO study_nudge (user_id, university_id, day, slot) VALUES
   ('${SEED.adminA}', '${SEED.uniA}', '2099-01-01', 'day'),
   ('${SEED.adminB}', '${SEED.uniB}', '2099-01-01', 'day');
+INSERT INTO study_day (user_id, university_id, day) VALUES
+  ('${SEED.adminA}', '${SEED.uniA}', '2099-01-01'),
+  ('${SEED.adminB}', '${SEED.uniB}', '2099-01-01');
 INSERT INTO tutor_thread (id, university_id, user_id, title, updated_at) VALUES
   ('${SEED.threadA}', '${SEED.uniA}', '${SEED.adminA}', 'Seed thread A', now()),
   ('${SEED.threadB}', '${SEED.uniB}', '${SEED.adminB}', 'Seed thread B', now());

@@ -223,7 +223,7 @@ What the student has done over the last 4, 8, 12 or 26 weeks. The API code is in
 
 Where the numbers come from:
 - Time studied is finished planner sessions. Missed sessions are moved to a later day rather than kept, so there is no record of planned-but-missed time to compare against; the weekly target stands in for it.
-- A day counts towards the streak when a session was ticked done or a quiz was taken. If today has neither yet, the streak counts back from yesterday.
+- A day counts towards the streak when a session was ticked done, a quiz was taken, a topic was marked studied or flashcards were reviewed. If today has none of these yet, the streak counts back from yesterday.
 - Weeks start on Monday, and days are in the student's time zone from their planner settings.
 
 ## Notifications

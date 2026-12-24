@@ -28,7 +28,7 @@ export interface Facts {
   now: number;
   /** When the daily nudge is due, in minutes since midnight. */
   studyAt: number;
-  /** Studied today: a session ticked done, a quiz taken or a topic marked. */
+  /** Studied today: a session ticked done, a quiz taken, a topic marked or flashcards reviewed. */
   activeToday: boolean;
   /** Days in a row studied, ending yesterday. */
   streak: number;
@@ -76,23 +76,23 @@ export async function nudge(tx: Tx, who: Who, timezone: string, now: Date): Prom
   const dayOf = (d: Date) => localNow(timezone, d).today;
   const since = new Date(now.getTime() - 40 * 86_400_000);
 
-  const [doneDays, quizzes, marked, doneTimes, sentRows] = await Promise.all([
+  const [doneDays, studyDays, quizzes, marked, doneTimes, sentRows] = await Promise.all([
     tx.plannerItem.findMany({ where: { done: true, date: { gte: fromYmd(addDays(today, -400)), lte: fromYmd(today) } }, select: { date: true }, distinct: ['date'] }),
+    tx.studyDay.findMany({ where: { day: { gte: fromYmd(addDays(today, -400)), lte: fromYmd(today) } }, select: { day: true } }),
     tx.quizAttempt.findMany({ where: { createdAt: { gte: new Date(now.getTime() - 400 * 86_400_000) } }, select: { createdAt: true } }),
     tx.courseTopicProgress.findMany({ where: { updatedAt: { gte: since }, status: { not: 'new' } }, select: { updatedAt: true } }),
     tx.plannerItem.findMany({ where: { done: true, updatedAt: { gte: since } }, select: { updatedAt: true } }),
     tx.studyNudge.findMany({ where: { day: { gte: fromYmd(addDays(today, -60)) } }, select: { day: true, slot: true } }),
   ]);
 
-  // The streak counts as My Progress does: a day with a session ticked done or a quiz taken.
-  const active = new Set<Ymd>([...doneDays.map((d) => toYmd(d.date)), ...quizzes.map((q) => dayOf(q.createdAt))]);
+  // The streak counts as My Progress does: a day with a session ticked done, a quiz taken, a topic marked studied or flashcards reviewed.
+  const active = new Set<Ymd>([...doneDays.map((d) => toYmd(d.date)), ...studyDays.map((d) => toYmd(d.day)), ...quizzes.map((q) => dayOf(q.createdAt))]);
   let streak = 0;
   for (let d = addDays(today, -1); active.has(d) && streak < 400; d = addDays(d, -1)) streak++;
-  const markedDays = new Set(marked.map((m) => dayOf(m.updatedAt)));
-  const activeToday = active.has(today) || markedDays.has(today);
+  const activeToday = active.has(today);
 
   let lastActive: Ymd | null = null;
-  for (const d of [...active, ...markedDays]) if (d < today && (!lastActive || d > lastActive)) lastActive = d;
+  for (const d of active) if (d < today && (!lastActive || d > lastActive)) lastActive = d;
   const sentToday = new Set(sentRows.filter((r) => toYmd(r.day) === today).map((r) => r.slot as Slot));
   const ignored = sentRows.filter((r) => r.slot === 'day' && toYmd(r.day) < today && (!lastActive || toYmd(r.day) > lastActive)).length;
 

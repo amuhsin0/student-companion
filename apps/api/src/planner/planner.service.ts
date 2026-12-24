@@ -15,11 +15,12 @@ import type {
   StudyTopicPatch,
 } from '@sc/schemas';
 import { DbService } from '../common/db.service.js';
+import { langOf } from '../common/lang.js';
 import { ctx } from '../common/request-context.js';
 import { courseLabel, enrolledCourses, ownsCourse, sessionLabel, setTopicStatus } from './official.js';
 import { nudge } from '../notifications/nudge.js';
 import { remind } from '../notifications/notify.js';
-import { fromYmd, itemDto, localNow, needsReplan, replan, settingsFor, toYmd, type PlanReport, type Who } from './planner.store.js';
+import { fromYmd, itemDto, localNow, needsReplan, replan, settingsFor, studiedOn, toYmd, type PlanReport, type Who } from './planner.store.js';
 
 const who = (): Who => ({ userId: ctx().userId!, universityId: ctx().universityId! });
 const notFound = (what: string) => new NotFoundException(`${what} not found`);
@@ -164,6 +165,7 @@ export class PlannerService {
 
   updateTopic(id: string, body: StudyTopicPatch) {
     return this.mutate(async (tx) => {
+      if (body.status && body.status !== 'new') await studiedOn(tx, who(), localNow((await settingsFor(tx, who())).timezone, this.clock()).today);
       if (!(await tx.studyTopic.findFirst({ where: { id }, select: { id: true } }))) {
         // An official topic: the student can only set their own status on it.
         if (body.title !== undefined) throw new BadRequestException('Official topics are named by the course');
@@ -239,14 +241,17 @@ export class PlannerService {
   // ---- Timetable and calendar -----------------------------------------------------------
 
   fixedEvents() {
-    return this.db.tx(async (tx) => [
-      ...(await tx.fixedEvent.findMany({ orderBy: [{ weekday: 'asc' }, { date: 'asc' }, { start: 'asc' }] })).map(fixedDto),
-      ...(await enrolledCourses(tx, who())).flatMap((c) =>
-        c.sessions.map((s) => ({
-          id: s.id, title: sessionLabel(c, s), kind: 'class', weekday: s.weekday, date: null, start: s.start, end: s.end, travelMinutes: 0, official: true,
-        })),
-      ),
-    ]);
+    return this.db.tx(async (tx) => {
+      const lang = await langOf(tx, who().userId);
+      return [
+        ...(await tx.fixedEvent.findMany({ orderBy: [{ weekday: 'asc' }, { date: 'asc' }, { start: 'asc' }] })).map(fixedDto),
+        ...(await enrolledCourses(tx, who())).flatMap((c) =>
+          c.sessions.map((s) => ({
+            id: s.id, title: sessionLabel(c, s, lang), kind: 'class', weekday: s.weekday, date: null, start: s.start, end: s.end, travelMinutes: 0, official: true,
+          })),
+        ),
+      ];
+    });
   }
 
   addFixedEvent(body: FixedEventInput) {
