@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Languages } from 'lucide-react';
+import { Check, Languages } from '@/components/icons';
 import { useState } from 'react';
 import { LANG_INFO, LANGS, type Lang } from '@/lib/i18n/config';
 import { chooseLang } from '@/lib/i18n/choose';
@@ -21,7 +21,7 @@ export function LanguageMenu({ onDark = false, iconOnly = false, className = '' 
           onDark ? 'border-white/25 bg-white/10 text-white hover:bg-white/20' : 'border-line bg-bg-subtle text-muted hover:text-ink'
         } ${busy ? 'opacity-60' : ''} ${className}`}
       >
-        <Languages size={16} aria-hidden />
+        <Languages size={19} aria-hidden />
         <select
           aria-label={t.language.label}
           value={lang}
@@ -47,7 +47,7 @@ export function LanguageMenu({ onDark = false, iconOnly = false, className = '' 
         onDark ? 'border-white/25 bg-white/10 text-white hover:bg-white/20' : 'border-line bg-bg-subtle text-muted hover:text-ink'
       } ${busy ? 'opacity-60' : ''} ${className}`}
     >
-      <Languages size={14} aria-hidden className="shrink-0" />
+      <Languages size={17} aria-hidden className="shrink-0" />
       <span className="sr-only">{t.language.label}</span>
       <select
         value={lang}
@@ -97,7 +97,7 @@ export function LanguageCards() {
               <span lang={LANG_INFO[l].html} dir={LANG_INFO[l].dir} className="block font-semibold text-ink">{LANG_INFO[l].name}</span>
               <span className="block text-xs text-muted">{t.language.names[l]}</span>
             </span>
-            {on && <Check size={18} aria-hidden className="shrink-0 text-blue" />}
+            {on && <Check size={21} aria-hidden className="shrink-0 text-blue" />}
           </button>
         );
       })}

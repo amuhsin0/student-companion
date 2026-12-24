@@ -2,8 +2,8 @@
 
 import {
   ArrowLeft, ArrowRight, BookOpen, Bot, CalendarClock, CalendarDays, Check, Clock, GraduationCap, ListChecks, Megaphone,
-  Mic, PencilLine, Plus, Trash2, Users, X, type LucideIcon,
-} from 'lucide-react';
+  Mic, PencilLine, Plus, Trash2, Users, X, type IconType,
+} from '@/components/icons';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
@@ -128,7 +128,7 @@ function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: 
   const { list: courses, setList: setCourses, failed, retry } = useList<CourseSummary>(() => client.list(archived), [client, archived, tick]);
 
   const intro = personal ? co.introPersonal : admin ? co.introAdmin : co.introStudent;
-  const newCourse = <button onClick={() => setCreating(true)} className="btn-primary"><Plus size={15} aria-hidden />{co.newCourse}</button>;
+  const newCourse = <button onClick={() => setCreating(true)} className="btn-primary"><Plus size={18} aria-hidden />{co.newCourse}</button>;
 
   return (
     <>
@@ -180,20 +180,22 @@ function CourseCard({ uni, c, personal, delay, onOpen }: { uni: string; c: Cours
   const photo = useCover(uni, c);
   return (
     <button onClick={onOpen} className="card msg-in group flex flex-col overflow-hidden text-start" style={{ animationDelay: `${delay}ms` }}>
-      <Cover color={colorOf(c)} photo={photo} className={`w-full px-5 pt-4 ${photo ? 'h-32' : 'h-24'}`}>
+      <Cover color={colorOf(c)} photo={photo} className={`w-full px-5 pt-4 ${photo ? 'h-32' : 'h-28'}`}>
+        {/* Without a photo, the course's first letter on a little pane of glass tells it apart at a glance. */}
+        {!photo && <span aria-hidden className="block-icon absolute bottom-3.5 start-5 grid size-13 place-items-center rounded-2xl text-2xl font-extrabold">{[...c.title.trim()][0]?.toUpperCase()}</span>}
         <div className="relative flex items-start justify-between gap-2">
           <span><CodeBadge code={c.code} /></span>
           {!personal && <span className="rounded-full bg-black/25 px-2 py-0.5 text-2xs font-semibold">{t.courses.roles[c.myRole]}</span>}
         </div>
       </Cover>
       <div className="flex w-full flex-1 flex-col p-5 pt-4">
-        <p className="text-lg font-semibold leading-snug text-ink"><bdi>{c.title}</bdi></p>
+        <p className="text-lg font-extrabold leading-snug tracking-tight text-ink"><bdi>{c.title}</bdi></p>
         <p className="mt-0.5 text-sm text-muted">{parts([c.term, c.department])}</p>
         {c.description && <p dir="auto" className="mt-2 line-clamp-2 text-sm text-muted">{c.description}</p>}
         <div className="mt-auto flex items-center gap-4 pt-4 text-xs text-muted">
-          <span className="inline-flex items-center gap-1"><ListChecks size={13} aria-hidden />{plural(t.setup.topics, c.topics)}</span>
-          {c.myRole !== 'student' && !personal && <span className="inline-flex items-center gap-1"><Users size={13} aria-hidden />{plural(t.courses.students, c.students)}</span>}
-          <ArrowRight size={15} aria-hidden className="arrow-nudge ms-auto text-blue opacity-60 transition-opacity group-hover:opacity-100 rtl:-scale-x-100" />
+          <span className="inline-flex items-center gap-1"><ListChecks size={16} aria-hidden />{plural(t.setup.topics, c.topics)}</span>
+          {c.myRole !== 'student' && !personal && <span className="inline-flex items-center gap-1"><Users size={16} aria-hidden />{plural(t.courses.students, c.students)}</span>}
+          <ArrowRight size={18} aria-hidden className="arrow-nudge ms-auto text-blue opacity-60 transition-opacity group-hover:opacity-100 rtl:-scale-x-100" />
         </div>
       </div>
     </button>
@@ -214,7 +216,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
     client.get(id).then((d) => { setC(d); setMissing(false); }).catch(() => setMissing(true));
   }, [client, id, tick]);
 
-  const back = <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={15} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;
+  const back = <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={18} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;
   if (missing) return <>{back}<EmptyState title={co.unavailableTitle} body={co.unavailableBody} /></>;
   if (!c) return <>{back}<div role="status" className="space-y-4"><span className="sr-only">{co.loadingCourse}</span><Skeleton className="h-44 rounded-3xl" /><LoadingBlock rows={3} /></div></>;
   const topicName = (tid: string) => c.topics.find((x) => x.id === tid)?.title;
@@ -255,7 +257,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 max-w-2xl">
             <CodeBadge code={c.code} />
-            <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl"><bdi>{c.title}</bdi></h1>
+            <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl"><bdi>{c.title}</bdi></h1>
             <p className="mt-1 text-sm text-white">{parts([c.term, c.department?.name, fill(co.difficultyOf, { n: c.difficulty })])}</p>
             {c.lecturers.length > 0 && <p className="mt-1 text-sm text-white">{fill(co.taughtBy, { names: list(c.lecturers.map((l) => l.displayName ?? l.email)) })}</p>}
             {student && units.length > 0 && (
@@ -269,10 +271,10 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {student && <Link href="/planner" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#172554] shadow-md transition-transform hover:-translate-y-0.5"><CalendarDays size={15} aria-hidden />{co.openPlanner}</Link>}
+            {student && <Link href="/planner" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#172554] shadow-md transition-transform hover:-translate-y-0.5"><CalendarDays size={18} aria-hidden />{co.openPlanner}</Link>}
             {c.canEdit && (
               <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 glass-btn rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-black/20">
-                <PencilLine size={15} aria-hidden />{co.editCourse}
+                <PencilLine size={18} aria-hidden />{co.editCourse}
               </button>
             )}
             {c.myRole === 'admin' && (
@@ -289,7 +291,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
 
       <StatRow>
         <StatTile icon={ListChecks} tone="emerald" label={co.topicsTitle} value={units.length} hint={units.length ? masteredText : co.noTopics} />
-        <StatTile icon={CalendarClock} tone="amber" label={co.examsTitle} value={upcoming.length} hint={next ? (nextIn === 0 ? t.calendar.today : nextIn === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, nextIn)) : co.nothingScheduled} warn={!!next && nextIn <= 2} />
+        <StatTile icon={CalendarClock} tone="sun" label={co.examsTitle} value={upcoming.length} hint={next ? (nextIn === 0 ? t.calendar.today : nextIn === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, nextIn)) : co.nothingScheduled} warn={!!next && nextIn <= 2} />
         <StatTile icon={Clock} tone="indigo" label={co.timetable} value={c.sessions.length} hint={c.sessions.length ? list([...new Set(c.sessions.map((x) => x.weekday))].sort().map((w) => names.daysShort[w])) : co.noClasses} />
         {student
           ? <StatTile icon={Check} tone="navy" label={co.legend.mastered} value={mastered} hint={studiedText} />
@@ -301,11 +303,11 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           <Topics c={c} client={client} run={run} busy={busy} />
         </Section>
 
-        <Section icon={CalendarClock} tone="amber" title={co.examsTitle} hint={student ? co.examsHintStudent : co.examsHintStaff}>
+        <Section icon={CalendarClock} tone="sun" title={co.examsTitle} hint={student ? co.examsHintStudent : co.examsHintStaff}>
           <ul className="space-y-2 p-4">
             {c.assessments.map((a) => {
               const d = daysUntil(a.date);
-              const tone: Tone = d < 0 || a.done ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'amber' : 'blue';
+              const tone: Tone = d < 0 || a.done ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'sun' : 'blue';
               const at = new Date(a.date + 'T00:00:00');
               return (
                 <li key={a.id} className="list-row">
@@ -316,19 +318,21 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
                       onToggle={(el) => { if (!a.done) celebrate(el, { count: 12, power: 0.6 }); void run(() => plannerApi(uni).setAssessmentDone(a.id, !a.done)); }}
                     />
                   )}
-                  <span aria-hidden className={`tone-${tone} grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1 text-center text-white shadow-sm`}>
+                  <span aria-hidden className={`tone-${tone} on-tone grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1.5 text-center shadow-sm`}>
                     <span className="text-base font-bold leading-none">{at.getDate()}</span>
                     <span className="text-3xs font-semibold uppercase leading-tight">{t.calendar.monthsShort[at.getMonth()]}</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-sm ${a.done ? 'text-muted line-through' : 'font-semibold text-ink'}`}><bdi>{a.title}</bdi></p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className={`text-sm ${a.done ? 'text-muted line-through' : 'font-bold text-ink'}`}><bdi>{a.title}</bdi></p>
+                      {!a.done && d >= 0 && d <= 7 && <span className={`chip shrink-0 ${d <= 2 ? 'bg-error/10 text-error' : 'bg-gold-soft text-gold-ink'}`}>{d === 0 ? t.calendar.today : d === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, d)}</span>}
+                    </div>
                     <p className="text-xs text-muted">
                       {parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? fill(co.ofGrade, { n: a.weightPercent }) : '', day(a.date), a.time ?? ''])}
                     </p>
                     {a.topicIds.length > 0 && <p className="mt-0.5 text-xs text-muted">{fill(co.covers, { topics: list(a.topicIds.map(topicName).filter((x): x is string => !!x)) })}</p>}
                   </div>
-                  {!a.done && d >= 0 && d <= 7 && <span className={`chip shrink-0 ${d <= 2 ? 'bg-error/10 text-error' : 'bg-gold-soft text-gold-ink'}`}>{d === 0 ? t.calendar.today : d === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, d)}</span>}
-                  {c.canEdit && <button aria-label={fill(t.setup.deleteAria, { title: a.title })} onClick={() => confirm(fill(co.deleteExamConfirm, { title: a.title })) && run(() => client.removeAssessment(c.id, a.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>}
+                  {c.canEdit && <button aria-label={fill(t.setup.deleteAria, { title: a.title })} onClick={() => confirm(fill(co.deleteExamConfirm, { title: a.title })) && run(() => client.removeAssessment(c.id, a.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={17} /></button>}
                 </li>
               );
             })}
@@ -358,9 +362,9 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
                   onClick={() => void startRecording({ uni, courseId: c.id, title: `${c.title.slice(0, 100)} · ${kindName(s.kind)} · ${date(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`, place: parts([c.title, kindName(s.kind)]) })}
                   className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
                 >
-                  <Mic size={15} aria-hidden />
+                  <Mic size={18} aria-hidden />
                 </button>
-                {c.canEdit && <button aria-label={fill(co.deleteSessionAria, { kind: kindName(s.kind), day: names.days[s.weekday] })} onClick={() => confirm(fill(co.deleteSessionConfirm, { kind: kindName(s.kind), day: names.days[s.weekday], time: s.start })) && run(() => client.removeSession(c.id, s.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>}
+                {c.canEdit && <button aria-label={fill(co.deleteSessionAria, { kind: kindName(s.kind), day: names.days[s.weekday] })} onClick={() => confirm(fill(co.deleteSessionConfirm, { kind: kindName(s.kind), day: names.days[s.weekday], time: s.start })) && run(() => client.removeSession(c.id, s.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={17} /></button>}
               </li>
             ))}
             {!c.sessions.length && <li className="px-1 text-sm text-muted">{co.noClasses}</li>}
@@ -376,7 +380,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${p.role === 'lecturer' ? 'tone-amber' : 'tone-navy'}`}>{(p.displayName ?? p.email).slice(0, 1).toUpperCase()}</span>
                   <span className="min-w-0 flex-1 truncate text-ink"><bdi>{p.displayName ?? p.email}</bdi><span className="text-muted">{t.common.dot}<bdi>{p.email}</bdi></span></span>
                   <span className={`chip ${p.role === 'lecturer' ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{co.roleNames[p.role]}</span>
-                  {c.canEnroll && <button aria-label={fill(co.unenrolAria, { email: p.email })} onClick={() => confirm(fill(co.unenrolConfirm, { email: p.email })) && run(() => client.unenroll(c.id, p.id))} className="rounded-lg p-1 text-muted transition-colors hover:bg-error/10 hover:text-error"><X size={14} /></button>}
+                  {c.canEnroll && <button aria-label={fill(co.unenrolAria, { email: p.email })} onClick={() => confirm(fill(co.unenrolConfirm, { email: p.email })) && run(() => client.unenroll(c.id, p.id))} className="rounded-lg p-1 text-muted transition-colors hover:bg-error/10 hover:text-error"><X size={17} /></button>}
                 </li>
               ))}
             </ul>
@@ -412,17 +416,17 @@ function Announce({ c, client, run, busy }: { c: CourseDetail; client: CoursesAp
       <input aria-label={co.announceTitleAria} placeholder={co.announceTitlePlaceholder} value={title} maxLength={160} onChange={(e) => { setTitle(e.target.value); setSent(null); }} className="input w-full" />
       <textarea aria-label={co.announceBodyAria} placeholder={co.announceBodyPlaceholder} value={body} maxLength={4000} rows={3} onChange={(e) => { setBody(e.target.value); setSent(null); }} className="input w-full" />
       <div className="flex items-center gap-3">
-        <button disabled={busy || !title.trim() || !body.trim()} className="btn-primary"><Megaphone size={15} aria-hidden />{co.send}</button>
-        {sent !== null && <p className="fade-in inline-flex items-center gap-1.5 text-xs font-medium text-success" role="status"><Check size={14} aria-hidden />{plural(co.sentTo, sent)}</p>}
+        <button disabled={busy || !title.trim() || !body.trim()} className="btn-primary"><Megaphone size={18} aria-hidden />{co.send}</button>
+        {sent !== null && <p className="fade-in inline-flex items-center gap-1.5 text-xs font-medium text-success" role="status"><Check size={17} aria-hidden />{plural(co.sentTo, sent)}</p>}
       </div>
     </form>
   );
 }
 
-function Section({ icon, title, hint, children }: { icon: LucideIcon; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
+function Section({ icon, tone, title, hint, children }: { icon: IconType; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={icon} title={title} hint={hint} className="px-5 pt-5" />
+      <PanelHead icon={icon} tone={tone} title={title} hint={hint} className="px-5 pt-5" />
       <div className="mt-1">{children}</div>
     </section>
   );
@@ -437,7 +441,7 @@ function Description({ c, client, run, busy }: { c: CourseDetail; client: Course
     return (
       <div className="mb-6 max-w-3xl">
         {c.description ? <p dir="auto" className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{c.description}</p> : <p className="text-sm text-muted">{co.noDescription}</p>}
-        <button onClick={() => { setText(c.description); setEditing(true); }} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline"><PencilLine size={12} aria-hidden />{co.editDescription}</button>
+        <button onClick={() => { setText(c.description); setEditing(true); }} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline"><PencilLine size={15} aria-hidden />{co.editDescription}</button>
       </div>
     );
   }
@@ -462,7 +466,7 @@ function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: Cour
     return (
       <button type="button" key={tp.id} aria-pressed={on} onClick={() => setF({ ...f, topicIds: on ? f.topicIds.filter((x) => x !== tp.id) : [...f.topicIds, tp.id] })}
         className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-all active:scale-95 ${on ? 'border-blue bg-blue-pale text-blue' : 'border-line text-muted hover:border-blue/40 hover:text-ink'}`}>
-        {lecture && <BookOpen size={12} aria-hidden />}
+        {lecture && <BookOpen size={15} aria-hidden />}
         <bdi>{tp.title}</bdi>
       </button>
     );
@@ -501,7 +505,7 @@ function AddAssessment({ c, client, run, busy }: { c: CourseDetail; client: Cour
           })}
         </div>
       )}
-      <button disabled={busy || !f.title.trim() || !f.date} className="btn-primary"><Plus size={15} aria-hidden />{t.common.add}</button>
+      <button disabled={busy || !f.title.trim() || !f.date} className="btn-primary"><Plus size={18} aria-hidden />{t.common.add}</button>
     </form>
   );
 }
@@ -521,7 +525,7 @@ function AddSession({ onAdd, busy }: { onAdd: (s: { kind: string; weekday: numbe
       <input aria-label={t.planner.start} type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} className="input" />
       <input aria-label={co.end} type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} className="input" />
       <input aria-label={co.room} placeholder={co.room} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} className="input" />
-      <button disabled={busy || f.start >= f.end} className="btn-primary"><Plus size={15} aria-hidden />{t.common.add}</button>
+      <button disabled={busy || f.start >= f.end} className="btn-primary"><Plus size={18} aria-hidden />{t.common.add}</button>
     </form>
   );
 }
@@ -575,7 +579,7 @@ function TutorSetting({ c, client, run, busy }: { c: { id: string; tutorMode: 'o
   }
   return (
     <fieldset className="border-t border-line px-4 py-3">
-      <legend className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Bot size={15} className="text-ai" aria-hidden />{co.tutorLegend}</legend>
+      <legend className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Bot size={18} className="text-ai" aria-hidden />{co.tutorLegend}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {TUTOR_SETTINGS.map((m) => (
           <label key={m} title={co.tutorModes[m].about} className={`cursor-pointer rounded-xl border px-3 py-1.5 text-sm font-medium transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${c.tutorMode === m ? 'tone-violet border-transparent text-white shadow-sm' : 'border-line text-ink hover:bg-bg-subtle'}`}>

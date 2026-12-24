@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Folder as FolderIcon, FolderInput, FolderPlus, PencilLine, Trash2, X } from 'lucide-react';
+import { Check, Folder as FolderIcon, FolderInput, FolderPlus, PencilLine, Trash2, X } from '@/components/icons';
 import { useState } from 'react';
 import { COURSE_COLORS, folderColor, type CourseColor, type Folder } from '@/lib/courses';
 import { useI18n } from './i18n-provider';
@@ -29,7 +29,7 @@ export function FolderRow({ f, label, onOpen }: { f: Folder; label: string; onOp
   const { t, plural } = useI18n();
   return (
     <button type="button" onClick={onOpen} aria-label={label} title={f.name} className="flex w-full min-w-0 items-center gap-3 py-2.5 pe-12 ps-3 text-start outline-none transition-colors hover:bg-bg-subtle focus-visible:bg-bg-subtle">
-      <span aria-hidden className={`tone-${folderColor(f)} grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm`}><FolderIcon size={19} fill="currentColor" fillOpacity={0.28} /></span>
+      <span aria-hidden className={`tone-${folderColor(f)} grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm`}><FolderIcon size={22} fillOpacity={0.28} /></span>
       <span className="min-w-0 flex-1">
         <bdi className="block truncate text-sm font-semibold text-ink">{f.name}</bdi>
         <span className="block text-xs tabular-nums text-muted">{plural(t.study.filesN, f.count)}</span>
@@ -44,7 +44,7 @@ export function NewFolderButton({ row = false, disabled, onClick }: { row?: bool
   if (row) {
     return (
       <button type="button" disabled={disabled} onClick={onClick} className="flex w-full items-center gap-3 px-3 py-2.5 text-start text-sm font-semibold text-muted outline-none transition-colors hover:bg-bg-subtle hover:text-blue focus-visible:bg-bg-subtle focus-visible:text-blue">
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-dashed border-line"><FolderPlus size={18} /></span>
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-dashed border-line"><FolderPlus size={21} /></span>
         {t.study.newFolder}
       </button>
     );
@@ -52,7 +52,7 @@ export function NewFolderButton({ row = false, disabled, onClick }: { row?: bool
   return (
     <button type="button" disabled={disabled} onClick={onClick} className="group block w-full pt-3 text-start outline-none">
       <span className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[18px] border-2 border-dashed border-line px-2 text-center text-muted transition-colors group-hover:border-blue/50 group-hover:text-blue group-focus-visible:border-blue group-focus-visible:text-blue sm:aspect-[6/5]">
-        <FolderPlus size={22} aria-hidden />
+        <FolderPlus size={25} aria-hidden />
         <span className="text-xs font-semibold leading-tight">{t.study.newFolder}</span>
       </span>
     </button>
@@ -96,8 +96,8 @@ export function FolderNameForm({ renaming, busy, onSave, onClose }: { renaming?:
         onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
         className="input min-w-0 flex-1"
       />
-      <button disabled={busy || !text.trim()} className="btn-primary"><Check size={15} aria-hidden />{t.common.save}</button>
-      <button type="button" onClick={onClose} aria-label={t.common.cancel} className="btn-ghost px-2.5"><X size={15} aria-hidden /></button>
+      <button disabled={busy || !text.trim()} className="btn-primary"><Check size={18} aria-hidden />{t.common.save}</button>
+      <button type="button" onClick={onClose} aria-label={t.common.cancel} className="btn-ghost px-2.5"><X size={18} aria-hidden /></button>
     </form>
   );
 }
@@ -123,7 +123,7 @@ function Colors({ value, onPick }: { value: CourseColor; onPick: (c: CourseColor
               onClick={() => { close(); if (!on) onPick(c); }}
               className={`tone-${c} grid size-6 place-items-center rounded-full text-white outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-surface-solid ${on ? 'ring-2 ring-ink/60 ring-offset-2 ring-offset-surface-solid' : ''}`}
             >
-              {on && <Check size={12} strokeWidth={3} aria-hidden />}
+              {on && <Check size={15} aria-hidden />}
             </button>
           );
         })}
@@ -146,7 +146,7 @@ export function MoveToFolder({ folders, value, title, onMove, light = false }: {
   const label = fill(t.study.moveToFolder, { title });
   return (
     <span title={label} className={`relative grid size-9 shrink-0 place-items-center rounded-xl transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${light ? 'bg-white/10 text-white hover:bg-white/25' : value ? 'text-blue hover:bg-bg-subtle' : 'text-muted hover:bg-bg-subtle hover:text-ink'}`}>
-      <FolderInput size={17} aria-hidden />
+      <FolderInput size={20} aria-hidden />
       <select aria-label={label} value={value ?? ''} onChange={(e) => onMove(e.target.value || null)} className="absolute inset-0 size-full cursor-pointer opacity-0">
         <option value="">{t.study.noFolder}</option>
         {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}

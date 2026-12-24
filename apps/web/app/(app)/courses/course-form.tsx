@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, PencilLine, Plus, X } from 'lucide-react';
+import { Check, PencilLine, Plus, X } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { CodeBadge, ColorPicker, Cover, CoverPhotoButton, useCover } from '@/components/course-cover';
@@ -132,7 +132,7 @@ export function CourseForm({ uni, course, start, personal, client, busy, onSave,
           {all && personal && !departments.length && (
             <div>
               <p className="text-sm font-medium text-ink">{co.department}</p>
-              <Link href="/settings" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue hover:underline"><Plus size={14} aria-hidden />{co.addDepartments}</Link>
+              <Link href="/settings" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue hover:underline"><Plus size={17} aria-hidden />{co.addDepartments}</Link>
             </div>
           )}
           <Field id={`${id}-hard`} label={t.setup.difficulty}>
@@ -144,9 +144,9 @@ export function CourseForm({ uni, course, start, personal, client, busy, onSave,
 
         <div className="flex flex-wrap gap-2">
           <button disabled={busy || !f.title.trim() || (all && !f.term.trim())} className="btn-primary">
-            <Check size={15} aria-hidden />{busy ? t.common.saving : course ? t.common.save : co.create}
+            <Check size={18} aria-hidden />{busy ? t.common.saving : course ? t.common.save : co.create}
           </button>
-          <button type="button" onClick={onCancel} className="btn-ghost px-4 py-2 text-sm"><X size={15} aria-hidden />{t.common.cancel}</button>
+          <button type="button" onClick={onCancel} className="btn-ghost px-4 py-2 text-sm"><X size={18} aria-hidden />{t.common.cancel}</button>
         </div>
       </div>
     </form>

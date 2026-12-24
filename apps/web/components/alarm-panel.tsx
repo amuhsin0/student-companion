@@ -1,6 +1,6 @@
 'use client';
 
-import { AlarmClock, BellOff, Plus, Smartphone, Trash2 } from 'lucide-react';
+import { AlarmClock, BellOff, Plus, Smartphone, Trash2 } from '@/components/icons';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   MAX_ALARMS, describeToPhone, followAlarms, onRing, putAlarm, removeAlarm, snoozeRinging, stopRinging, switchAlarm, useAlarms, type Alarm, type PhoneTimer,
@@ -102,10 +102,10 @@ export function AlarmPanel() {
         </div>
       )}
       {alarms.length < MAX_ALARMS && (
-        <button type="button" onClick={() => setEditing('new')} className="btn-primary mt-4 w-full py-3"><Plus size={17} aria-hidden /> {ta.add}</button>
+        <button type="button" onClick={() => setEditing('new')} className="btn-primary mt-4 w-full py-3"><Plus size={20} aria-hidden /> {ta.add}</button>
       )}
       <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted">
-        {phone?.blocked ? <BellOff size={14} className="mt-0.5 shrink-0" aria-hidden /> : <Smartphone size={14} className="mt-0.5 shrink-0" aria-hidden />}
+        {phone?.blocked ? <BellOff size={17} className="mt-0.5 shrink-0" aria-hidden /> : <Smartphone size={17} className="mt-0.5 shrink-0" aria-hidden />}
         <span>{phone ? (phone.blocked ? ta.blocked : ta.inPhone) : ta.onlyOpen}</span>
       </p>
     </div>
@@ -124,7 +124,7 @@ function Row({ a, onEdit }: { a: Alarm; onEdit: () => void }) {
         <span id={id} dir="ltr" className={`block text-2xl font-bold tabular-nums tracking-tight rtl:text-right ${a.on ? 'text-ink' : 'text-muted'}`}>{clock}</span>
         <span className="line-clamp-2 block text-xs text-muted">{parts([a.label, days])}</span>
       </button>
-      <button type="button" aria-label={fill(ta.deleteAria, { time: clock })} onClick={() => removeAlarm(a.id)} className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-bg-subtle hover:text-error"><Trash2 size={16} aria-hidden /></button>
+      <button type="button" aria-label={fill(ta.deleteAria, { time: clock })} onClick={() => removeAlarm(a.id)} className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-bg-subtle hover:text-error"><Trash2 size={19} aria-hidden /></button>
       <Switch on={a.on} labelledBy={id} onToggle={() => switchAlarm(a.id, !a.on)} />
     </li>
   );

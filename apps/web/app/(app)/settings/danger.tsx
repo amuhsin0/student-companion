@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyRound, Trash2 } from 'lucide-react';
+import { KeyRound, Trash2 } from '@/components/icons';
 import { IconTile, PanelHead } from '@/components/ui';
 import { useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
@@ -81,7 +81,7 @@ export function ResetTwoStep() {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   return (
     <section className="overflow-hidden card">
-      <PanelHead icon={KeyRound} title={ts.resetTitle} hint={ts.resetHint} className="px-5 pt-5" />
+      <PanelHead icon={KeyRound} tone="rose" title={ts.resetTitle} hint={ts.resetHint} className="px-5 pt-5" />
       <form
         className="space-y-3 px-5 pb-5 pt-4"
         onSubmit={async (e) => {

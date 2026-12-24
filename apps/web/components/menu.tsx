@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, MoreVertical, type LucideIcon } from 'lucide-react';
+import { Check, MoreVertical, type IconType } from '@/components/icons';
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -23,7 +23,7 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
   label: string;
   children: ReactNode;
   className?: string;
-  icon?: LucideIcon;
+  icon?: IconType;
   /** A word to show on the button beside its icon, such as "Add". Without one, the button is a round icon. */
   text?: string;
   /** "onImage": a dark round button that shows up on any photo. */
@@ -148,7 +148,7 @@ export function Menu({ label, children, className = '', icon: Icon = MoreVertica
         onClick={() => (open ? close() : setOpen(true))}
         className={`${looks} outline-none focus-visible:ring-2 focus-visible:ring-blue/50 ${className}`}
       >
-        <Icon size={text ? 16 : 17} aria-hidden />
+        <Icon size={text ? 19 : 20} aria-hidden />
         {text}
       </button>
       {open && createPortal(
@@ -173,7 +173,7 @@ const itemLooks = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-
 
 /** One action in a menu. Closes the menu, then does it; with `keep`, the menu stays open (to show more choices in it). */
 export function MenuItem({ icon: Icon, iconClassName = '', children, onSelect, danger = false, keep = false, end, disabled }: {
-  icon: LucideIcon;
+  icon: IconType;
   /** Such as `rtl:-scale-x-100`, for an arrow that points the other way in right-to-left writing. */
   iconClassName?: string;
   children: ReactNode;
@@ -193,7 +193,7 @@ export function MenuItem({ icon: Icon, iconClassName = '', children, onSelect, d
       onClick={() => { if (!keep) close(); onSelect(); }}
       className={`${itemLooks} ${danger ? 'text-error hover:bg-error/10 focus-visible:bg-error/10' : 'text-ink hover:bg-bg-subtle focus-visible:bg-bg-subtle'}`}
     >
-      <Icon size={16} aria-hidden className={`shrink-0 ${iconClassName}`} />
+      <Icon size={19} aria-hidden className={`shrink-0 ${iconClassName}`} />
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {end}
     </button>
@@ -213,7 +213,7 @@ export function MenuChoice({ checked, children, lead, onSelect }: { checked: boo
     >
       {lead}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {checked && <Check size={16} aria-hidden className="shrink-0 text-blue" />}
+      {checked && <Check size={19} aria-hidden className="shrink-0 text-blue" />}
     </button>
   );
 }

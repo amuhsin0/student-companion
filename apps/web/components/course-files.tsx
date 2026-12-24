@@ -3,8 +3,8 @@
 import {
   ArrowLeft, Bot, Check, CheckCheck, ChevronRight, CircleAlert, CloudCheck, CloudDownload, CloudUpload, Download, FileText, FileUp, Files,
   FolderInput, FolderOpen, FolderOutput, FolderPlus, HardDrive, ImageIcon, ImagePlus, LayoutGrid, List, Mic, Music, Pause, PencilLine, Play,
-  Plus, RotateCw, SquareCheckBig, Trash2, X, type LucideIcon,
-} from 'lucide-react';
+  Plus, RotateCw, SquareCheckBig, Trash2, X, type IconType,
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
@@ -528,7 +528,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     : up.state === 'sending' ? fill(tn.uploadingBadge, { n: Math.round(up.share * 100) }) : tn.waitingBadge);
   const uploadNote = (up: Upload): ReactNode => (up.state === 'refused'
     ? <span className="text-error">{uploadText(up)}</span>
-    : <span className="font-medium text-blue"><CloudUpload size={12} aria-hidden className="me-1 inline-block align-[-2px]" />{uploadText(up)}</span>);
+    : <span className="font-medium text-blue"><CloudUpload size={15} aria-hidden className="me-1 inline-block align-[-2px]" />{uploadText(up)}</span>);
   const meta = (item: Item, long: boolean): ReactNode => {
     const up = uploadOf(item);
     if (up) return uploadNote(up);
@@ -588,15 +588,15 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
         // An open folder: its name large (whole, however long), then the way back to all the files.
         <div className="px-5 pt-5">
           <div className="flex items-start gap-3">
-            <span aria-hidden className={`tone-${folderColor(current)} grid size-10 shrink-0 place-items-center rounded-2xl text-white shadow-sm`}><FolderOpen size={19} /></span>
+            <span aria-hidden className={`tone-${folderColor(current)} grid size-10 shrink-0 place-items-center rounded-2xl text-white shadow-sm`}><FolderOpen size={22} /></span>
             <h2 className="min-w-0 flex-1 break-words pt-2 text-lg font-bold leading-snug text-ink"><bdi>{current.name}</bdi></h2>
             {folderMenu(current, 'mt-1 shrink-0')}
           </div>
           <nav aria-label={ts.filesTitle} className="mt-1.5 flex min-w-0 items-center gap-1 text-sm">
             <button type="button" onClick={() => go(null)} className="-ms-2 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-blue transition-colors hover:bg-bg-subtle">
-              <Files size={15} aria-hidden />{ts.filesTitle}
+              <Files size={18} aria-hidden />{ts.filesTitle}
             </button>
-            <ChevronRight size={14} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
+            <ChevronRight size={17} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
             <bdi aria-current="page" className="min-w-0 truncate font-medium text-muted">{current.name}</bdi>
             <span aria-hidden className="shrink-0 text-muted">·</span>
             <span className="shrink-0 tabular-nums text-muted">{plural(ts.filesN, current.count)}</span>
@@ -604,20 +604,20 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
           <p className="mt-0.5 text-xs text-muted">{ts.inFolder}</p>
         </div>
       ) : (
-        <PanelHead icon={Files} title={ts.filesTitle} hint={hint} className="px-5 pt-5" />
+        <PanelHead icon={Files} tone="sun" title={ts.filesTitle} hint={hint} className="px-5 pt-5" />
       )}
 
       {picking ? (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
-          <button type="button" onClick={stopPicking} disabled={!!bulk} className="btn-ghost px-3 py-2 text-sm font-semibold"><X size={16} aria-hidden />{t.common.done}</button>
+          <button type="button" onClick={stopPicking} disabled={!!bulk} className="btn-ghost px-3 py-2 text-sm font-semibold"><X size={19} aria-hidden />{t.common.done}</button>
           <button type="button" onClick={pickAll} disabled={!!bulk || !here?.length} className="btn-ghost ms-auto px-3 py-2 text-sm font-semibold">
-            <CheckCheck size={16} aria-hidden />{allPicked ? ts.pickNone : ts.pickAll}
+            <CheckCheck size={19} aria-hidden />{allPicked ? ts.pickNone : ts.pickAll}
           </button>
           <p className="w-full text-xs text-muted">{ts.pickHint}</p>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
-          <button type="button" disabled={recording} onClick={record} className="btn-primary"><Mic size={16} aria-hidden />{tf.record}</button>
+          <button type="button" disabled={recording} onClick={record} className="btn-primary"><Mic size={19} aria-hidden />{tf.record}</button>
           <Menu label={ts.addMenu} text={t.common.add} icon={Plus}>
             <MenuItem icon={ImagePlus} onSelect={() => photoInput.current?.click()}>{tf.addPhotos}</MenuItem>
             <MenuItem icon={Music} onSelect={() => soundInput.current?.click()}>{tf.addSound}</MenuItem>
@@ -633,7 +633,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
             {!!here?.length && (
               <button type="button" onClick={() => startPicking()} aria-label={ts.selectFiles} title={ts.selectFiles}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-muted outline-none transition-colors hover:bg-bg-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-blue/50">
-                <SquareCheckBig size={17} aria-hidden /><span aria-hidden className="hidden sm:inline">{ts.select}</span>
+                <SquareCheckBig size={20} aria-hidden /><span aria-hidden className="hidden sm:inline">{ts.select}</span>
               </button>
             )}
             <ViewSwitch value={view} onChange={setView} />
@@ -723,7 +723,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
 
       {storage && storage.used > 0 && (
         <div className="flex items-center gap-2 border-t border-line px-5 py-3 text-xs text-muted">
-          <HardDrive size={14} aria-hidden className="shrink-0" />
+          <HardDrive size={17} aria-hidden className="shrink-0" />
           <span className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-line" aria-hidden><span className={`block h-full rounded-full ${storage.used / storage.limit > 0.85 ? 'bg-error-fill' : 'bg-blue-fill'}`} style={{ width: `${Math.min(100, Math.max(2, (storage.used / storage.limit) * 100))}%` }} /></span>
           {fill(tf.storage, { used: fileSize(storage.used), limit: fileSize(storage.limit) })}
         </div>
@@ -771,7 +771,7 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (v: View) => v
       onClick={() => onChange(v)}
       className={`grid size-8 place-items-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/50 ${value === v ? 'bg-surface-solid text-ink shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink'}`}
     >
-      <Icon size={16} aria-hidden />
+      <Icon size={19} aria-hidden />
     </button>
   );
   return (
@@ -805,7 +805,7 @@ function Tick({ on, onImage, className = '' }: { on: boolean; onImage: boolean; 
   const off = onImage ? 'bg-black/25 text-transparent ring-2 ring-white/90' : 'bg-surface-solid text-transparent ring-2 ring-line';
   return (
     <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full transition-colors ${on ? 'bg-blue-fill text-white ring-2 ring-white' : off} ${className}`}>
-      <Check size={14} strokeWidth={3} />
+      <Check size={17} />
     </span>
   );
 }
@@ -861,7 +861,7 @@ function Preview({ item, play }: { item: Item; play: Play }) {
     const length = item.file.durationSec;
     return (
       <span className="tone-navy absolute inset-0">
-        <Mic size={14} aria-hidden className="absolute start-2.5 top-2.5 text-white/75" />
+        <Mic size={17} aria-hidden className="absolute start-2.5 top-2.5 text-white/75" />
         <span className="absolute inset-0 grid place-items-center">
           <span className="grid size-11 place-items-center rounded-full bg-white text-[#172554] shadow-md transition-transform group-active:scale-95">
             <PlayIcon play={play} />
@@ -883,7 +883,7 @@ function Preview({ item, play }: { item: Item; play: Play }) {
         <span className="h-1 w-4/5 rounded-full bg-line" />
       </span>
       <span aria-hidden className={`absolute bottom-2 start-2 rounded-md px-1.5 py-0.5 text-3xs font-bold tracking-wide text-white ${pdf ? 'bg-error-fill' : 'bg-blue-fill'}`}>{endingOf(d)}</span>
-      {d.status === 'failed' && <CircleAlert size={16} aria-hidden className="absolute bottom-2 end-2 text-error" />}
+      {d.status === 'failed' && <CircleAlert size={19} aria-hidden className="absolute bottom-2 end-2 text-error" />}
     </span>
   );
 }
@@ -891,14 +891,14 @@ function Preview({ item, play }: { item: Item; play: Play }) {
 /** The corner of a file still on this device: waiting to upload, how far it is, or refused by the server. */
 function UploadChip({ up }: { up: Upload }) {
   const base = 'absolute bottom-1.5 end-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-surface-solid px-1 shadow-sm ring-1 ring-line';
-  if (up.state === 'refused') return <span aria-hidden className={`${base} text-error`}><CircleAlert size={14} /></span>;
+  if (up.state === 'refused') return <span aria-hidden className={`${base} text-error`}><CircleAlert size={17} /></span>;
   if (up.state === 'sending') return <span aria-hidden className={`${base} text-3xs font-bold tabular-nums text-blue`}>{Math.round(up.share * 100)}%</span>;
-  return <span aria-hidden className={`${base} text-blue`}><CloudUpload size={14} /></span>;
+  return <span aria-hidden className={`${base} text-blue`}><CloudUpload size={17} /></span>;
 }
 
 function PlayIcon({ play, size = 18 }: { play: Play; size?: number }) {
   if (play.loading !== null) return <span role="status" className="text-3xs font-bold tabular-nums">{Math.round(play.loading * 100)}%</span>;
-  return play.on ? <Pause size={size} fill="currentColor" aria-hidden /> : <Play size={size} fill="currentColor" aria-hidden className="translate-x-px" />;
+  return play.on ? <Pause size={size} aria-hidden /> : <Play size={size} aria-hidden className="translate-x-px" />;
 }
 
 /** One file in the list: a small picture of it, its name, and what it is. */
@@ -933,7 +933,7 @@ function FileRow({ item, label, meta, play, saving, up, faded, kept, renaming, o
             {meta}
             {kept && !up && (
               <span title={t.offline.kept} className="ms-1.5 inline-block align-[-3px] text-success">
-                <CloudCheck size={14} aria-hidden /><span className="sr-only">{t.offline.kept}</span>
+                <CloudCheck size={17} aria-hidden /><span className="sr-only">{t.offline.kept}</span>
               </span>
             )}
           </span>
@@ -950,18 +950,18 @@ function Thumb({ item, play }: { item: Item; play: Play }) {
   if (item.kind === 'photo') {
     return (
       <span aria-hidden className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-bg-subtle text-muted ring-1 ring-line">
-        {item.file.thumb ? <img src={item.file.thumb} alt="" loading="lazy" className="size-full object-cover" /> : <ImageIcon size={18} />}
+        {item.file.thumb ? <img src={item.file.thumb} alt="" loading="lazy" className="size-full object-cover" /> : <ImageIcon size={21} />}
       </span>
     );
   }
   if (item.kind === 'audio') {
-    return <span aria-hidden className="tone-navy grid size-11 shrink-0 place-items-center rounded-full text-white shadow-sm"><PlayIcon play={play} size={17} /></span>;
+    return <span aria-hidden className="tone-navy grid size-11 shrink-0 place-items-center rounded-full text-white shadow-sm"><PlayIcon play={play} size={20} /></span>;
   }
   if (item.kind !== 'doc') return null;
   const pdf = isPdf(item.doc);
   return (
     <span aria-hidden className={`flex size-11 shrink-0 flex-col items-center justify-center rounded-xl ${item.doc.status === 'failed' ? 'bg-error/10 text-error' : pdf ? 'bg-error/10 text-error' : 'bg-blue-pale text-blue'}`}>
-      <FileText size={17} />
+      <FileText size={20} />
       <span className="mt-0.5 text-3xs font-bold leading-none">{endingOf(item.doc)}</span>
     </span>
   );
@@ -1029,7 +1029,7 @@ function ItemActions({ item, folders, canEdit, act }: {
       <div ref={box} role="none">
         <MenuItem icon={ArrowLeft} iconClassName="rtl:-scale-x-100" keep onSelect={() => setMoving(false)}>{t.common.back}</MenuItem>
         <MenuSeparator />
-        <MenuChoice checked={item.folderId === null} lead={<FolderOutput size={16} aria-hidden className="shrink-0 text-muted" />} onSelect={() => act.move(null)}>{ts.noFolder}</MenuChoice>
+        <MenuChoice checked={item.folderId === null} lead={<FolderOutput size={19} aria-hidden className="shrink-0 text-muted" />} onSelect={() => act.move(null)}>{ts.noFolder}</MenuChoice>
         {folders.map((f) => (
           <MenuChoice key={f.id} checked={item.folderId === f.id} lead={<span aria-hidden className={`tone-${folderColor(f)} size-4 shrink-0 rounded-[5px]`} />} onSelect={() => act.move(f.id)}>
             <bdi>{f.name}</bdi>
@@ -1048,7 +1048,7 @@ function ItemActions({ item, folders, canEdit, act }: {
       )}
       {mayChange && <MenuItem icon={PencilLine} onSelect={act.rename}>{ts.rename}</MenuItem>}
       {folders.length > 0 && (
-        <MenuItem icon={FolderInput} keep onSelect={() => setMoving(true)} end={<ChevronRight size={15} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />}>
+        <MenuItem icon={FolderInput} keep onSelect={() => setMoving(true)} end={<ChevronRight size={18} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />}>
           {ts.moveItem}
         </MenuItem>
       )}
@@ -1068,10 +1068,10 @@ function ItemActions({ item, folders, canEdit, act }: {
 /** A button in the bar under the chosen files: its icon, with its word under it. */
 const BAR_ACTION = 'flex min-w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-center text-2xs font-semibold leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/50 disabled:opacity-40';
 
-function BarButton({ icon: Icon, label, title, onClick, disabled, danger = false }: { icon: LucideIcon; label: string; title?: string; onClick: () => void; disabled: boolean; danger?: boolean }) {
+function BarButton({ icon: Icon, label, title, onClick, disabled, danger = false }: { icon: IconType; label: string; title?: string; onClick: () => void; disabled: boolean; danger?: boolean }) {
   return (
     <button type="button" disabled={disabled} onClick={onClick} title={title} aria-label={title ? label : undefined} className={`${BAR_ACTION} ${danger ? 'text-error hover:bg-error/10' : 'text-ink hover:bg-bg-subtle'}`}>
-      <Icon size={16} aria-hidden />{label}
+      <Icon size={19} aria-hidden />{label}
     </button>
   );
 }
@@ -1097,7 +1097,7 @@ function PickBar({ n, bulk, folders, deletable, keepable, onMove, onDelete, onKe
       <div className="flex w-full items-start justify-around gap-1 border-t border-line pt-1 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
         {folders.length > 0 && (
           <Menu label={ts.moveMany} icon={FolderInput} text={ts.move} disabled={!idle} look={`${BAR_ACTION} text-ink hover:bg-bg-subtle`}>
-            <MenuChoice checked={false} lead={<FolderOutput size={16} aria-hidden className="shrink-0 text-muted" />} onSelect={() => onMove(null)}>{ts.noFolder}</MenuChoice>
+            <MenuChoice checked={false} lead={<FolderOutput size={19} aria-hidden className="shrink-0 text-muted" />} onSelect={() => onMove(null)}>{ts.noFolder}</MenuChoice>
             {folders.map((f) => (
               <MenuChoice key={f.id} checked={false} lead={<span aria-hidden className={`tone-${folderColor(f)} size-4 shrink-0 rounded-[5px]`} />} onSelect={() => onMove(f.id)}>
                 <bdi>{f.name}</bdi>
@@ -1220,7 +1220,7 @@ function NowPlaying({ f, player }: { f: StudyFile; player: Player }) {
     <div role="region" aria-label={t.study.nowPlaying} className="glass-float fade-in sticky bottom-24 z-10 mx-3 mb-3 rounded-2xl p-2.5 sm:mx-4 md:bottom-4">
       <div className="flex items-center gap-2.5">
         <button type="button" onClick={() => void player.toggle(f)} aria-label={fill(player.on ? tf.pauseAria : tf.playAria, { title: f.title })} className="tone-navy grid size-10 shrink-0 place-items-center rounded-full text-white shadow-md transition-transform active:scale-95">
-          {player.on ? <Pause size={17} fill="currentColor" aria-hidden /> : <Play size={17} fill="currentColor" aria-hidden className="translate-x-px" />}
+          {player.on ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden className="translate-x-px" />}
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink"><bdi>{f.title}</bdi></p>

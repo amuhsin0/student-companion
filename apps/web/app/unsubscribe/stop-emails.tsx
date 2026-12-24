@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, MailX, TriangleAlert } from 'lucide-react';
+import { CircleCheck, MailX, TriangleAlert } from '@/components/icons';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';

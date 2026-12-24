@@ -11,7 +11,6 @@
   "dependencies": {
     "heic-to": "^1.6.7",
     "katex": "^0.19.1",
-    "lucide-react": "^1.89.0",
     "next": "^16.5.3",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

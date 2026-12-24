@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     orientation: 'portrait',
     // The colours at the top of the sky (--bg and --sky-top in globals.css), so opening the app runs straight into it.
-    background_color: '#eef1fb',
-    theme_color: '#d5ddfb',
+    background_color: '#e6ecfd',
+    theme_color: '#cfdbff',
     categories: ['education', 'productivity'],
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

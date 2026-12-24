@@ -1,9 +1,10 @@
 'use client';
 
 import { useI18n } from './i18n-provider';
+import { Logo } from './logo';
 import { Star, cssVars } from './ui';
 
-/** The moment between opening the app and seeing your day: the emblem on a pane of glass in the sky, with stars circling it. */
+/** The moment between opening the app and seeing your day: the logo in the sky, with stars circling it. */
 export function Splash({ label }: { label?: string }) {
   const { t } = useI18n();
   return (
@@ -17,11 +18,11 @@ export function Splash({ label }: { label?: string }) {
           <span aria-hidden className="splash-orbit absolute inset-8 rounded-full border border-blue/15" style={cssVars({ '--t': '5s', '--turn': '-360deg' })}>
             <Star className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 text-blue" />
           </span>
-          <span className="glass-float welcome-bob relative rounded-[1.9rem] p-2.5">
-            <img src="/emblem.png" alt="" width={72} height={72} className="size-18 rounded-3xl" />
+          <span className="glass-float welcome-bob relative rounded-[2.1rem] p-2.5">
+            <Logo className="size-24" />
           </span>
         </div>
-        <p className="mt-3 text-xl font-extrabold tracking-[0.28em] text-ink" dir="ltr">ZANORA</p>
+        <p className="mt-4 text-2xl font-extrabold tracking-[0.18em] text-ink" dir="ltr">ZANORA</p>
         <div aria-hidden className="mt-4 h-1 w-36 overflow-hidden rounded-full bg-bg-subtle">
           <div className="splash-bar h-full w-1/3 rounded-full bg-gradient-to-r from-blue-fill via-fill-2 to-gold" />
         </div>

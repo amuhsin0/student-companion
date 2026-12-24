@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -21,7 +21,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         <h1 className="text-2xl font-bold text-ink">{t.errorPage.title}</h1>
         <p className="mt-2 text-sm text-muted">{t.errorPage.body}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={reset} className="btn-primary px-5 py-2.5"><RefreshCw size={16} aria-hidden /> {t.common.tryAgain}</button>
+          <button type="button" onClick={reset} className="btn-primary px-5 py-2.5"><RefreshCw size={19} aria-hidden /> {t.common.tryAgain}</button>
           <Link href="/dashboard" className="btn-ghost px-5 py-2.5 text-sm font-medium">{t.common.goToDashboard}</Link>
         </div>
       </div>

@@ -4,7 +4,7 @@
 // text file as text. Only the pages near the screen are drawn, so a long book does not fill a phone's memory, and the
 // page last read is remembered on this device. Pinch with two fingers (or Ctrl + mouse wheel) to zoom; a double tap
 // zooms in there and back.
-import { Download, LoaderCircle, Minus, Plus, X } from 'lucide-react';
+import { Download, LoaderCircle, Minus, Plus, X } from '@/components/icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type TouchEvent } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { saveToDevice } from '@/lib/files';
@@ -152,7 +152,7 @@ export function Reader({ id, title, filename, pdf, load, onClose }: {
           <div className="grid flex-1 place-items-center p-6">
             <div className="max-w-sm text-center">
               <p role="alert" className="text-sm text-white/90">{error}</p>
-              {blob && <button type="button" onClick={save} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#16171b]"><Download size={16} aria-hidden />{t.files.saveToDevice}</button>}
+              {blob && <button type="button" onClick={save} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#16171b]"><Download size={19} aria-hidden />{t.files.saveToDevice}</button>}
             </div>
           </div>
         ) : doc ? (
@@ -178,7 +178,7 @@ function Tool({ icon: Icon, label, onClick, disabled }: { icon: typeof X; label:
   return (
     <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}
       className="grid size-9 shrink-0 place-items-center rounded-xl text-white/90 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-35">
-      <Icon size={18} aria-hidden />
+      <Icon size={21} aria-hidden />
     </button>
   );
 }

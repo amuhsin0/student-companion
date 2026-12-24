@@ -1,6 +1,6 @@
 'use client';
 
-import { AlarmClock, Check, Coffee, Minus, Pause, Play, Plus, Square, Timer, X } from 'lucide-react';
+import { AlarmClock, Check, Coffee, Minus, Pause, Play, Plus, Square, Timer, X } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAlarms } from '@/lib/alarm';
 import { celebrate } from '@/lib/celebrate';
@@ -85,7 +85,7 @@ export function FocusTimer() {
                 onChange={showTab}
                 options={[{ id: 'timer', label: t.alarm.timerTab, icon: Timer }, { id: 'alarm', label: t.alarm.title, icon: AlarmClock }]}
               />
-              <button type="button" aria-label={t.common.close} onClick={closeFocusPanel} className="rounded-lg p-1.5 text-muted hover:bg-bg-subtle hover:text-ink"><X size={18} aria-hidden /></button>
+              <button type="button" aria-label={t.common.close} onClick={closeFocusPanel} className="rounded-lg p-1.5 text-muted hover:bg-bg-subtle hover:text-ink"><X size={21} aria-hidden /></button>
             </div>
             {tab === 'alarm' ? <AlarmPanel /> : going ? <Clock s={s} /> : over ? <Over s={s} /> : <Setup draft={draft} />}
           </div>
@@ -142,7 +142,7 @@ export function MinutesPicker({ value, onChange, min = MIN_MINUTES, max = MAX_MI
   };
   const step = `grid shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition-colors hover:border-blue/40 hover:text-ink ${large ? 'size-12' : 'size-9'}`;
   const chips = (
-    <div role="group" aria-label={tf.usual} className={`flex flex-wrap gap-1.5 ${large ? 'justify-center' : ''}`}>
+    <div role="group" aria-label={tf.usual} className={large ? 'mx-auto grid max-w-80 grid-cols-5 gap-1.5' : 'flex flex-wrap gap-1.5'}>
       {FOCUS_PRESETS.map((n) => (
         <button
           key={n}
@@ -150,7 +150,7 @@ export function MinutesPicker({ value, onChange, min = MIN_MINUTES, max = MAX_MI
           aria-pressed={value === n}
           aria-label={fill(t.common.min, { n })}
           onClick={() => pick(n)}
-          className={`rounded-xl font-semibold tabular-nums transition-colors ${large ? 'min-w-13 px-3 py-2 text-base' : 'px-3 py-1.5 text-xs'} ${value === n ? 'tone-navy text-white' : 'bg-bg-subtle text-muted ring-1 ring-line hover:text-ink'}`}
+          className={`rounded-xl font-semibold tabular-nums transition-colors ${large ? 'px-1 py-2.5 text-base' : 'px-3 py-1.5 text-xs'} ${value === n ? 'tone-navy text-white' : 'bg-bg-subtle text-muted ring-1 ring-line hover:text-ink'}`}
         >
           {large ? n : fill(t.common.min, { n })}
         </button>
@@ -160,7 +160,7 @@ export function MinutesPicker({ value, onChange, min = MIN_MINUTES, max = MAX_MI
   return (
     <div className={large ? 'space-y-4' : 'flex flex-wrap items-center gap-2'}>
       <div className={`flex items-center gap-2 ${large ? 'justify-center' : ''}`}>
-        <button type="button" aria-label={tf.less} onClick={() => pick((value || min) - 5)} className={step}><Minus size={large ? 20 : 15} aria-hidden /></button>
+        <button type="button" aria-label={tf.less} onClick={() => pick((value || min) - 5)} className={step}><Minus size={large ? 23 : 18} aria-hidden /></button>
         <input
           dir="ltr"
           inputMode="numeric"
@@ -172,7 +172,7 @@ export function MinutesPicker({ value, onChange, min = MIN_MINUTES, max = MAX_MI
           onFocus={(e) => e.target.select()}
           className={large ? 'w-28 rounded-2xl bg-transparent text-center text-6xl font-extrabold tabular-nums tracking-tight text-ink focus:outline-none focus-visible:ring-4 focus-visible:ring-blue/20' : 'input w-16 text-center font-semibold tabular-nums'}
         />
-        <button type="button" aria-label={tf.more} onClick={() => pick((value || 0) + 5)} className={step}><Plus size={large ? 20 : 15} aria-hidden /></button>
+        <button type="button" aria-label={tf.more} onClick={() => pick((value || 0) + 5)} className={step}><Plus size={large ? 23 : 18} aria-hidden /></button>
       </div>
       {large && <p className="!mt-1 text-center text-xs font-semibold text-muted" aria-live="polite">{value ? tf.minutes : fill(tf.range, { min, max })}</p>}
       {chips}
@@ -257,7 +257,7 @@ function Setup({ draft }: { draft: FocusDraft }) {
         <input dir={name ? 'auto' : undefined} aria-label={tf.name} placeholder={tf.namePlaceholder} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} className="input mt-2 w-full" />
       )}
       <button disabled={!minutes || uni === undefined} className="btn-primary mt-5 w-full py-3 text-base">
-        <Play size={18} fill="currentColor" aria-hidden /> {minutes ? fill(tf.startFor, { time: fill(t.common.min, { n: minutes }) }) : tf.start}
+        <Play size={21} aria-hidden /> {minutes ? fill(tf.startFor, { time: fill(t.common.min, { n: minutes }) }) : tf.start}
       </button>
     </form>
   );
@@ -273,12 +273,12 @@ function Controls({ s }: { s: Going }) {
   return (
     <div className="flex gap-2">
       {s.phase === 'running' ? (
-        <button type="button" onClick={pauseFocus} className="btn-primary flex-1"><Pause size={15} aria-hidden />{tf.pause}</button>
+        <button type="button" onClick={pauseFocus} className="btn-primary flex-1"><Pause size={18} aria-hidden />{tf.pause}</button>
       ) : (
-        <button type="button" onClick={resumeFocus} className="btn-primary flex-1"><Play size={15} aria-hidden />{tf.resume}</button>
+        <button type="button" onClick={resumeFocus} className="btn-primary flex-1"><Play size={18} aria-hidden />{tf.resume}</button>
       )}
       <button type="button" aria-label={tf.addFiveAria} onClick={() => addMinutes(5)} className={GHOST}>{tf.addFive}</button>
-      <button type="button" onClick={finishFocus} className={GHOST}><Square size={13} fill="currentColor" aria-hidden />{tf.finish}</button>
+      <button type="button" onClick={finishFocus} className={GHOST}><Square size={16} aria-hidden />{tf.finish}</button>
     </div>
   );
 }
@@ -318,11 +318,11 @@ function Pill({ s }: { s: Going }) {
   return (
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => openFocus()} aria-label={tf.show} title={nameOf(s, tf.breakName)} className="flex items-center gap-2.5 rounded-full pe-2">
-        <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-white ${running ? 'tone-navy' : 'bg-muted'}`}>{s.kind === 'break' ? <Coffee size={17} /> : <Timer size={17} />}</span>
+        <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-white ${running ? 'tone-navy' : 'bg-muted'}`}>{s.kind === 'break' ? <Coffee size={20} /> : <Timer size={20} />}</span>
         <span role="timer" dir="ltr" className={`text-lg font-bold tabular-nums ${running ? 'text-ink' : 'text-muted'}`}>{clock(Math.ceil(leftOf(s) / 1000))}</span>
       </button>
       <button type="button" aria-label={running ? tf.pause : tf.resume} onClick={running ? pauseFocus : resumeFocus} className="grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-bg-subtle">
-        {running ? <Pause size={17} aria-hidden /> : <Play size={17} fill="currentColor" aria-hidden />}
+        {running ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
       </button>
     </div>
   );
@@ -344,11 +344,11 @@ function Over({ s }: { s: Extract<FocusState, { phase: 'ended' | 'saved' }> }) {
   if (s.phase === 'saved') {
     return (
       <div role="status">
-        <p className="flex items-center gap-2 font-bold text-ink"><span aria-hidden className="grid size-7 place-items-center rounded-full bg-success-fill text-white"><Check size={15} /></span>{tf.saved}</p>
+        <p className="flex items-center gap-2 font-bold text-ink"><span aria-hidden className="grid size-7 place-items-center rounded-full bg-success-fill text-white"><Check size={18} /></span>{tf.saved}</p>
         <p className="mb-2 mt-3 text-sm text-muted">{tf.takeBreak}</p>
         <div className="flex flex-wrap gap-2">
           {BREAK_PRESETS.map((n) => (
-            <button key={n} type="button" onClick={() => startFocus(s.target, n, 'break')} className={GHOST}><Coffee size={14} aria-hidden />{fill(t.common.min, { n })}</button>
+            <button key={n} type="button" onClick={() => startFocus(s.target, n, 'break')} className={GHOST}><Coffee size={17} aria-hidden />{fill(t.common.min, { n })}</button>
           ))}
           <button type="button" onClick={leave} className="btn-ghost ms-auto">{t.common.notNow}</button>
         </div>
@@ -361,7 +361,7 @@ function Over({ s }: { s: Extract<FocusState, { phase: 'ended' | 'saved' }> }) {
         <p className="font-bold text-ink">{tf.breakOver}</p>
         <p className="mt-0.5 text-sm text-muted">{tf.breakOverBody}</p>
         <div className="mt-3 flex gap-2">
-          <button type="button" onClick={() => { closeFocus(); openFocus(); }} className="btn-primary flex-1"><Play size={15} aria-hidden />{tf.again}</button>
+          <button type="button" onClick={() => { closeFocus(); openFocus(); }} className="btn-primary flex-1"><Play size={18} aria-hidden />{tf.again}</button>
           <button type="button" onClick={leave} className="btn-ghost">{t.common.notNow}</button>
         </div>
       </div>
@@ -397,7 +397,7 @@ function Over({ s }: { s: Extract<FocusState, { phase: 'ended' | 'saved' }> }) {
             }}
             className="btn-primary flex-1"
           >
-            <Check size={15} aria-hidden />{busy ? t.common.saving : session ? tf.markDone : fill(tf.saveTime, { time })}
+            <Check size={18} aria-hidden />{busy ? t.common.saving : session ? tf.markDone : fill(tf.saveTime, { time })}
           </button>
         )}
         <button type="button" disabled={busy} onClick={leave} className={keep ? 'btn-ghost' : 'btn-primary flex-1'}>{session ? tf.notYet : keep ? tf.dontSave : t.common.close}</button>

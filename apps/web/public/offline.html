@@ -3,24 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#172554" />
+    <meta name="theme-color" content="#2f55e6" />
     <title>You're offline · ZANORA</title>
     <style>
-      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font-family: system-ui, sans-serif;
-        background: linear-gradient(135deg, #172554, #1e40af 45%, #2563eb); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
-      .card { max-width: 320px; padding: 32px 26px; border-radius: 28px; background: linear-gradient(150deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.05));
-        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 30px 60px -24px rgb(0 0 0 / 0.6); backdrop-filter: blur(18px); }
-      .icon { font-size: 48px; animation: bob 3s ease-in-out infinite; }
-      h1 { font-size: 24px; margin: 16px 0 8px; }
-      p { color: rgb(255 255 255 / 0.8); line-height: 1.5; margin: 0 0 24px; }
-      button { border: 0; border-radius: 12px; padding: 12px 22px; font-size: 15px; font-weight: 600; background: #fff; color: #1e3a8a; cursor: pointer; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 500 17px/1.55 system-ui, sans-serif;
+        background: linear-gradient(140deg, #2a5ae8, #4a3fe0 50%, #6d2fd6); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
+      .card { max-width: 330px; padding: 34px 26px 28px; border-radius: 28px; background: rgb(10 14 60 / 0.38);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 30px 60px -24px rgb(0 0 0 / 0.6); }
+      .logo { animation: bob 3s ease-in-out infinite; }
+      h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 18px 0 8px; }
+      p { margin: 0 0 24px; }
+      button { border: 0; border-radius: 16px; padding: 14px 26px; font: 700 17px system-ui, sans-serif; background: #ffc92e; color: #1b1a2e; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
       @keyframes bob { 50% { transform: translateY(-8px); } }
-      @media (prefers-reduced-motion: reduce) { .icon { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .logo { animation: none; } }
     </style>
   </head>
   <body>
     <div class="card">
-      <div class="icon" aria-hidden="true">📚</div>
+      <svg class="logo" width="84" height="84" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b7bff"/><stop offset="1" stop-color="#1130b0"/></linearGradient></defs><rect width="100" height="100" rx="27" fill="url(#l)"/><rect x=".75" y=".75" width="98.5" height="98.5" rx="26.25" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><g transform="translate(12.5 11.5) scale(.0655)"><path d="M580 44Q598 36 616 44L1050 258Q1072 275 1050 290L846 386C840 330 740 272 575 272C410 272 320 320 305 372L144 295Q122 280 144 264Z" fill="#fff"/><path d="M250 524C285 440 310 395 340 365C380 330 470 312 575 312C720 312 827 365 827 440C827 480 805 510 780 538L512 818H790Q860 818 924 810L882 886C740 890 640 940 562 1022C480 940 370 892 229 888C232 850 250 825 275 800C300 775 330 755 360 727L617 476H430C350 476 300 493 250 524Z" fill="#fff"/><path d="M48 1060L130 935Q145 912 175 912C340 912 500 970 562 1088C625 970 770 912 950 912Q978 912 990 930L1078 1060C900 1010 690 1030 562 1135C440 1030 240 1015 48 1060Z" fill="#8fd3ff"/><path d="M850 158C905 158 951 200 951 262V376A53 53 0 0 1 951 464L996 535Q999 572 923 573Q847 572 850 535L895 464A53 53 0 0 1 895 376V262C895 215 890 180 850 158ZM905 575Q925 680 1030 700Q925 720 905 825Q885 720 780 700Q885 680 905 575Z" fill="#ffc92e"/></g></svg>
       <h1>You're offline</h1>
       <p>ZANORA needs the internet to load your plan and courses. Check your connection, then try again.</p>
       <button onclick="location.reload()">Try again</button>

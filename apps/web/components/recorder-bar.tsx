@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, Mic, MicOff, Pause, Play, RotateCcw, Square, Trash2, X } from 'lucide-react';
+import { Download, Mic, MicOff, Pause, Play, RotateCcw, Square, Trash2, X } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { clock, saveToDevice } from '@/lib/files';
 import { getMe } from '@/lib/me';
@@ -37,9 +37,9 @@ export function RecorderBar() {
     <section aria-label={tr.label} className="glass-float fade-in fixed inset-x-3 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-40 rounded-[24px] p-4 md:inset-x-auto md:bottom-6 md:end-6 md:w-[25rem]">
       {s.phase === 'refused' ? (
         <div className="flex items-start gap-3">
-          <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-xl ${s.reason === 'full' ? 'bg-blue-pale text-blue' : 'bg-error/10 text-error'}`}>{s.reason === 'full' ? <Mic size={18} /> : <MicOff size={18} />}</span>
+          <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-xl ${s.reason === 'full' ? 'bg-blue-pale text-blue' : 'bg-error/10 text-error'}`}>{s.reason === 'full' ? <Mic size={21} /> : <MicOff size={21} />}</span>
           <p role="alert" className="min-w-0 flex-1 text-sm text-ink">{tr.refused[s.reason]}</p>
-          <button type="button" aria-label={t.common.close} onClick={dismissRefusal} className="rounded-lg p-1.5 text-muted hover:bg-bg-subtle hover:text-ink"><X size={16} aria-hidden /></button>
+          <button type="button" aria-label={t.common.close} onClick={dismissRefusal} className="rounded-lg p-1.5 text-muted hover:bg-bg-subtle hover:text-ink"><X size={19} aria-hidden /></button>
         </div>
       ) : s.phase === 'saving' ? (
         <div role="status">
@@ -53,9 +53,9 @@ export function RecorderBar() {
           <p dir="auto" className="truncate text-xs text-muted">{s.target.title}{t.common.dot}{time}</p>
           <p role="alert" className="mt-1 text-xs text-muted">{s.recovered ? tr.recoveredBody : fill(tr.notSavedBody, { reason: err(s.error) })}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={async () => { setBusy(true); await retryRecording(); setBusy(false); }} className="btn-primary"><RotateCcw size={15} aria-hidden />{s.recovered ? tr.saveIt : t.common.tryAgain}</button>
-            <button type="button" onClick={() => { const k = keptRecording(); if (k) void saveToDevice(k.blob, `${k.title}${k.blob.type.includes('mp4') ? '.m4a' : k.blob.type.includes('ogg') ? '.ogg' : '.webm'}`); }} className={ghost}><Download size={15} aria-hidden />{t.files.saveToDevice}</button>
-            <button type="button" aria-label={tr.discard} title={tr.discard} onClick={() => confirm(tr.discardConfirm) && void discardRecording()} className={`${ghost} hover:text-error`}><Trash2 size={15} aria-hidden /></button>
+            <button type="button" disabled={busy} onClick={async () => { setBusy(true); await retryRecording(); setBusy(false); }} className="btn-primary"><RotateCcw size={18} aria-hidden />{s.recovered ? tr.saveIt : t.common.tryAgain}</button>
+            <button type="button" onClick={() => { const k = keptRecording(); if (k) void saveToDevice(k.blob, `${k.title}${k.blob.type.includes('mp4') ? '.m4a' : k.blob.type.includes('ogg') ? '.ogg' : '.webm'}`); }} className={ghost}><Download size={18} aria-hidden />{t.files.saveToDevice}</button>
+            <button type="button" aria-label={tr.discard} title={tr.discard} onClick={() => confirm(tr.discardConfirm) && void discardRecording()} className={`${ghost} hover:text-error`}><Trash2 size={18} aria-hidden /></button>
           </div>
         </>
       ) : (
@@ -63,7 +63,7 @@ export function RecorderBar() {
           <div className="flex items-center gap-3">
             <span aria-hidden className={`relative grid size-10 shrink-0 place-items-center rounded-full text-white ${running ? 'bg-error-fill' : 'bg-muted'}`}>
               {running && <span className="absolute inset-0 rounded-full bg-error-fill opacity-40 motion-safe:animate-ping" />}
-              <Mic size={18} className="relative" />
+              <Mic size={21} className="relative" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-ink" role="status">{s.phase === 'starting' ? tr.starting : running ? tr.recording : tr.paused}</p>
@@ -74,9 +74,9 @@ export function RecorderBar() {
           {s.phase === 'recording' && (
             <>
               <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => void stopRecording()} className="btn-primary flex-1"><Square size={14} fill="currentColor" aria-hidden />{tr.stop}</button>
-                <button type="button" onClick={running ? pauseRecording : resumeRecording} className={ghost}>{running ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}{running ? tr.pause : tr.resume}</button>
-                <button type="button" aria-label={tr.discard} title={tr.discard} onClick={() => confirm(tr.discardConfirm) && void discardRecording()} className={`${ghost} hover:text-error`}><Trash2 size={15} aria-hidden /></button>
+                <button type="button" onClick={() => void stopRecording()} className="btn-primary flex-1"><Square size={17} aria-hidden />{tr.stop}</button>
+                <button type="button" onClick={running ? pauseRecording : resumeRecording} className={ghost}>{running ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />}{running ? tr.pause : tr.resume}</button>
+                <button type="button" aria-label={tr.discard} title={tr.discard} onClick={() => confirm(tr.discardConfirm) && void discardRecording()} className={`${ghost} hover:text-error`}><Trash2 size={18} aria-hidden /></button>
               </div>
               <p className="mt-2 text-xs text-muted">{tr.keepOpen}</p>
             </>

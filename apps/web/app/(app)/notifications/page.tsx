@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, BellOff, CheckCheck, Mail, MailOpen, X } from 'lucide-react';
+import { Bell, BellOff, CheckCheck, Mail, MailOpen, X } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -10,7 +10,8 @@ import { celebrate } from '@/lib/celebrate';
 import { dirOf } from '@/lib/i18n/format';
 import { useSynced } from '@/lib/changes';
 import { currentUniversity } from '@/lib/me';
-import { announceUnreadChange, NOTIFICATION_LOOK, notificationsApi, type AppNotification } from '@/lib/notifications';
+import { NOTIFICATION_LOOK } from '@/components/notification-look';
+import { announceUnreadChange, notificationsApi, type AppNotification } from '@/lib/notifications';
 
 const PAGE = 30;
 type Group = 'today' | 'yesterday' | 'earlier';
@@ -127,7 +128,7 @@ function Inbox({ uni }: { uni: string }) {
   return (
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-3">
       <section className="min-w-0 overflow-hidden card lg:col-span-2">
-        <PanelHead icon={Bell} title={t.nav.items.notifications.label} aside={unread ? plural(tn.unreadCount, unread) : undefined} className="px-5 pt-5" />
+        <PanelHead icon={Bell} tone="rose" title={t.nav.items.notifications.label} aside={unread ? plural(tn.unreadCount, unread) : undefined} className="px-5 pt-5" />
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-3">
           <Segmented
             size="sm"
@@ -137,12 +138,12 @@ function Inbox({ uni }: { uni: string }) {
             options={[{ id: 'all', label: tn.all }, { id: 'unread', label: tn.unread, count: unreadOnly ? undefined : unread, alert: true }]}
           />
           <button type="button" onClick={(e) => readAll(e.currentTarget)} disabled={!unread} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-blue transition-colors hover:bg-blue-pale disabled:bg-transparent disabled:text-muted">
-            <CheckCheck size={14} aria-hidden />{tn.markAllRead}
+            <CheckCheck size={17} aria-hidden />{tn.markAllRead}
           </button>
         </div>
         {off && (
           <p className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-line bg-bg-subtle px-3 py-2 text-xs text-muted">
-            <BellOff size={14} aria-hidden className="shrink-0" />{tn.offNote}
+            <BellOff size={17} aria-hidden className="shrink-0" />{tn.offNote}
           </p>
         )}
         {error && <div className="px-5 pt-3"><ErrorNote text={error} onRetry={() => void load()} /></div>}
@@ -175,10 +176,10 @@ function Inbox({ uni }: { uni: string }) {
                       </button>
                       <div className="-me-1 flex shrink-0 items-center">
                         <button type="button" onClick={() => setRead(n, !n.read)} title={n.read ? tn.markUnread : tn.markRead} aria-label={fill(n.read ? tn.markUnreadAria : tn.markReadAria, { title: n.title })} className="rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-ink">
-                          {n.read ? <Mail size={15} aria-hidden /> : <MailOpen size={15} aria-hidden />}
+                          {n.read ? <Mail size={18} aria-hidden /> : <MailOpen size={18} aria-hidden />}
                         </button>
                         <button type="button" title={t.common.remove} aria-label={fill(tn.deleteAria, { title: n.title })} onClick={() => remove(n)} className="rounded-lg p-2 text-muted transition-colors hover:bg-error/10 hover:text-error">
-                          <X size={15} aria-hidden />
+                          <X size={18} aria-hidden />
                         </button>
                       </div>
                     </li>

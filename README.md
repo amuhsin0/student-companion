@@ -307,7 +307,7 @@ The app opens and reads without the internet, and what is changed or added offli
 The Android app is a **Trusted Web Activity**: a small app that opens the website full screen through Chrome, with its own icon, splash screen and place in the app list. Everything new on the website reaches the app at once, without an app update. A plain app web view is not used because Google blocks its sign-in there. The website is also installable straight from Chrome (Install app), from `apps/web/app/manifest.ts`.
 
 Pieces:
-- **On the website:** the manifest (`/manifest.webmanifest`), icons drawn in code (`apps/web/lib/app-icon.tsx`: `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, the favicon and the Apple icon), the theme colour (the top of the sky, see The look), the service worker (`public/sw.js`, see Offline above), and `/.well-known/assetlinks.json`.
+- **On the website:** the manifest (`/manifest.webmanifest`), the icons (`/icon-192.png`, `/icon-512.png` and `/icon-maskable-512.png` in `public/`, the favicon and the Apple icon in `app/`: all the logo in `components/logo.tsx`, as pictures), the theme colour (the top of the sky, see The look), the service worker (`public/sw.js`, see Offline above), and `/.well-known/assetlinks.json`.
 - **In `android/`:** `twa-manifest.json` (package `com.aistudentcompanion.app`, name, colours, version) and `build.mjs`, which fills in the website's address, generates the Android project into `android/build/` with Google's [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap), adds the alarm and the notifications to it and builds it. `native/` holds both: small Java classes, the look of the notifications (`res/`), their permissions and their manifest entries. `build/`, `out/` and keys are not committed.
 
 ### Build it (after the website is online)
@@ -334,9 +334,15 @@ Bubblewrap's own helpers (unzip, tar and image libraries) have known security wa
 
 ## The look
 
+Clear glass over a sky, with blocks of strong colour, for students: easy to read first, then fun.
+
 Behind every screen is a sky (`apps/web/components/sky.tsx`): folds of light in the colour theme, drawn on a very small WebGL canvas that the browser stretches. Each screen has its own shade, another tab carries the sky along sideways, scrolling moves it, a touch makes it swell, and the horizon is warm in the morning and towards the evening. After 25 seconds without a touch it comes to rest, and with less motion asked for it stands still. Without WebGL, plain gradients show.
 
-Glass is for things that lie on the sky or float over the screen (`globals.css`): `.card` (blurs only on computers, to stay fast on phones), `.glass-panel` (bars that stay in place), `.glass-float` (menus and dialogs) and `.glass-btn` (buttons on a coloured panel). Write only `backdrop-filter` there: the build adds the `-webkit-` one, and loses the standard one when both are written. The phone's status bar takes `--sky-top`; the Android app's opening colours in `twa-manifest.json` match it.
+Glass is for things that lie on the sky or float over the screen (`globals.css`). It is mostly solid (four fifths or more), so that the sky glows through it but never disturbs the words on it: `.card` (blurs only on computers, to stay fast on phones), `.glass-panel` (bars that stay in place), `.glass-float` (menus and dialogs) and `.glass-btn` (buttons on a coloured panel). Write only `backdrop-filter` there: the build adds the `-webkit-` one, and loses the standard one when both are written. The phone's status bar takes `--sky-top`; the Android app's opening colours in `twa-manifest.json` match it.
+
+Colour blocks (`.color-block`, used by `StatTile`) carry the numbers: a `tone-*` gradient, the icon on a small pane of glass, and the same icon large and faint in the corner. White words can be read on every tone except `tone-sun`, the logo's yellow, which has dark words: put `on-tone` on the element and it picks the right one. Yellow is also the one main button on a coloured panel (`.btn-sun`).
+
+Icons are filled, from `components/icons.tsx` (Phosphor Icons, MIT licence, in `components/icons.LICENSE.txt`), 16 px or more. The logo is `components/logo.tsx`: use it, not a picture, so it stays sharp. No text is smaller than 12 px at the normal text size.
 
 Movement has to stay cheap on phones. Move only `transform` and `opacity` in animations that never end (a growing `box-shadow` makes the browser paint everything round it again in every frame), do not tie animations to scrolling (`animation-timeline`), and let the endless ones hold still while the page is scrolled: `components/scroll-state.tsx` says on `<html>` when that is, and the list is in `globals.css`.
 

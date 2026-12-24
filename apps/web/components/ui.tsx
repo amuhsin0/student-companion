@@ -1,24 +1,25 @@
 'use client';
 
-import { ArrowRight, type LucideIcon } from 'lucide-react';
+import { ArrowRight, type IconType } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from './i18n-provider';
+import { Logo } from './logo';
 
 /** Sets CSS custom properties (delays, durations) that the animations in globals.css read. */
 export const cssVars = (vars: Record<string, string | number>) => vars as CSSProperties;
 
-export type Tone = 'navy' | 'blue' | 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose' | 'slate';
+export type Tone = 'navy' | 'blue' | 'indigo' | 'violet' | 'emerald' | 'amber' | 'sun' | 'rose' | 'slate';
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A gradient tile holding an icon: the colour says which part of the app this is. */
-export function IconTile({ icon: Icon, tone = 'blue', size = 'md', className = '' }: { icon: LucideIcon; tone?: Tone; size?: 'sm' | 'md' | 'lg'; className?: string }) {
-  const box = size === 'sm' ? 'size-8 rounded-lg' : size === 'lg' ? 'size-14 rounded-2xl' : 'size-11 rounded-xl';
-  const px = size === 'sm' ? 15 : size === 'lg' ? 26 : 20;
+export function IconTile({ icon: Icon, tone = 'blue', size = 'md', className = '' }: { icon: IconType; tone?: Tone; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  const box = size === 'sm' ? 'size-10 rounded-xl' : size === 'lg' ? 'size-15 rounded-[20px]' : 'size-12 rounded-2xl';
+  const px = size === 'sm' ? 23 : size === 'lg' ? 35 : 28;
   return (
-    <span aria-hidden className={`tone-${tone} tone-shadow grid shrink-0 place-items-center text-white ${box} ${className}`}>
-      <Icon size={px} strokeWidth={2.2} />
+    <span aria-hidden className={`tone-${tone} on-tone tone-shadow grid shrink-0 place-items-center ${box} ${className}`}>
+      <Icon size={px} />
     </span>
   );
 }
@@ -29,17 +30,17 @@ export function IconTile({ icon: Icon, tone = 'blue', size = 'md', className = '
  * stays for screen readers).
  */
 export function PageHeader({ icon, title, subtitle, tone = 'blue', children }: {
-  icon: LucideIcon; title: ReactNode; subtitle?: ReactNode; tone?: Tone; children?: ReactNode;
+  icon: IconType; title: ReactNode; subtitle?: ReactNode; tone?: Tone; children?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 md:mb-5">
+    <header className="mb-6 flex flex-wrap items-start gap-x-3.5 gap-y-3.5 md:mb-5 md:items-center">
       <IconTile icon={icon} tone={tone} size="lg" className="page-icon md:hidden" />
       {/* Keeps room for the words: buttons that do not fit beside them go to the next line. */}
-      <div className="min-w-[min(100%-5rem,18rem)] flex-1">
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[calc(1.75rem*var(--ts))] md:sr-only">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-ink/80 md:mt-0 md:max-w-3xl md:text-md md:leading-relaxed">{subtitle}</p>}
+      <div className="min-w-[min(100%-5rem,18rem)] flex-1 self-center">
+        <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-ink sm:text-3xl md:sr-only">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm leading-snug text-muted md:mt-0 md:max-w-3xl md:text-md md:leading-relaxed">{subtitle}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">{children}</div>}
     </header>
   );
 }
@@ -81,15 +82,15 @@ export function CountUp({ value, duration = 900, format = (n: number) => String(
 }
 
 /** A ring that fills to a share (0 to 1), with anything in its middle. A `head` rides on the end of it. */
-export function ProgressRing({ value, size = 112, stroke = 10, label, children, head, track = 'rgb(255 255 255 / 0.16)', from = '#fde68a', to = '#f59e0b' }: {
-  value: number; size?: number; stroke?: number; label: string; children?: ReactNode; head?: ReactNode; track?: string; from?: string; to?: string;
+export function ProgressRing({ className = '', value, size = 112, stroke = 10, label, children, head, track = 'rgb(8 8 60 / 0.3)', from = '#fde68a', to = '#f59e0b' }: {
+  className?: string; value: number; size?: number; stroke?: number; label: string; children?: ReactNode; head?: ReactNode; track?: string; from?: string; to?: string;
 }) {
   const id = useId().replace(/:/g, '');
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const k = Math.max(0, Math.min(1, value || 0));
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={label}>
+    <div className={`relative shrink-0 ${className}`} style={{ width: size, height: size }} role="img" aria-label={label}>
       <svg viewBox={`0 0 ${size} ${size}`} className="-rotate-90" width={size} height={size} aria-hidden>
         <defs>
           <linearGradient id={`ring-${id}`} x1="0" y1="0" x2="1" y2="1">
@@ -113,36 +114,36 @@ export function ProgressRing({ value, size = 112, stroke = 10, label, children, 
   );
 }
 
-/** A number card at the top of a screen: coloured icon, label, value, a small trend line if given, and where it leads. */
+/** A number at the top of a screen, on a block of its own colour: the icon, label, value, a small trend line if given, and where it leads. */
 export function StatTile({ icon: Icon, tone, label, value, format, display, hint, href, warn, spark, className = '', onClick, pressed }: {
-  icon: LucideIcon; tone: Tone; label: string; value?: number; format?: (n: number) => string; display?: string; hint?: ReactNode;
+  icon: IconType; tone: Tone; label: string; value?: number; format?: (n: number) => string; display?: string; hint?: ReactNode;
   href?: string; warn?: boolean; spark?: number[]; className?: string; onClick?: () => void; pressed?: boolean;
 }) {
-  const color = `tone-${warn ? 'amber' : tone}`;
+  const color = `tone-${warn ? 'sun' : tone}`;
   const body = (
     <>
-      {/* The icon's colour glows through the glass, and the icon itself stands large and faint in the far corner. */}
-      <span aria-hidden className={`${color} tile-glow pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]`}>
-        <Icon size={76} strokeWidth={1.4} className="tile-mark absolute -end-4 -top-3" />
+      {/* The icon stands large and faint in the far corner too. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+        <Icon size={104} className="block-mark absolute -end-5 -top-5" />
       </span>
-      <span aria-hidden className={`${color} tone-shadow tile-icon grid size-10 place-items-center rounded-xl text-white`}>
-        <Icon size={19} />
+      <span aria-hidden className="block-icon grid size-12 place-items-center rounded-2xl">
+        <Icon size={28} />
       </span>
-      <span className="mt-1 line-clamp-2 text-xs font-semibold text-muted">{label}</span>
+      <span className="mt-1.5 line-clamp-2 text-sm font-bold leading-tight">{label}</span>
       <span className="flex items-end justify-between gap-2">
         <span className="min-w-0">
-          <span className="block text-2xl font-extrabold tracking-tight text-ink">{value !== undefined ? <CountUp value={value} format={format} /> : display}</span>
-          {hint && <span className={`line-clamp-2 block text-xs font-semibold ${warn ? 'text-warning' : 'text-muted'}`}>{hint}</span>}
+          <span className="block text-3xl font-extrabold leading-tight tracking-tight">{value !== undefined ? <CountUp value={value} format={format} /> : display}</span>
+          {hint && <span className="line-clamp-2 block text-xs font-semibold leading-snug">{hint}</span>}
         </span>
         {spark && spark.some((v) => v > 0) && <Sparkline values={spark} className="hidden h-9 w-20 shrink-0 sm:block" />}
       </span>
     </>
   );
-  const cls = `card group isolate flex min-h-[8.5rem] min-w-0 flex-col gap-1.5 p-4 sm:p-5 ${className}`;
-  if (href) return <Link href={href} className={`sheen ${cls}`}>{body}</Link>;
+  const cls = `${color} color-block group flex min-h-[9.5rem] min-w-0 flex-col gap-1 p-4 sm:p-5 ${className}`;
+  if (href) return <Link href={href} className={`sheen app-lift ${cls}`}>{body}</Link>;
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} aria-pressed={pressed} className={`sheen text-start ${cls} ${pressed ? '!border-blue/50 shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.14)]' : ''}`}>{body}</button>
+      <button type="button" onClick={onClick} aria-pressed={pressed} className={`sheen app-lift text-start ${cls} ${pressed ? 'outline-3 outline-offset-3 outline-ink/70' : ''}`}>{body}</button>
     );
   }
   return <div className={cls}>{body}</div>;
@@ -150,45 +151,45 @@ export function StatTile({ icon: Icon, tone, label, value, format, display, hint
 
 /** A row of number cards: two across on phones, four on computers. */
 export function StatRow({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4 [&>*]:min-w-0 ${className}`}>{children}</div>;
+  return <div className={`mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 [&>*]:min-w-0 ${className}`}>{children}</div>;
 }
 
-/** The head of a glass panel: the theme-coloured icon, a bold title, a line under it, and a link or note on the far side. */
-export function PanelHead({ icon: Icon, title, hint, aside, href, as: H = 'h2', className = '' }: {
-  icon: LucideIcon; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; as?: 'h2' | 'h3'; className?: string;
+/** The head of a glass panel: its icon on a tile of colour (the theme's own, unless a tone is given), a bold title, a line under it, and a link or note on the far side. */
+export function PanelHead({ icon: Icon, tone = 'navy', title, hint, aside, href, as: H = 'h2', className = '' }: {
+  icon: IconType; tone?: Tone; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; as?: 'h2' | 'h3'; className?: string;
 }) {
   return (
     <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${className}`}>
-      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-pale text-blue shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ring-1 ring-blue/15">
-        <Icon size={17} />
+      <span aria-hidden className={`tone-${tone} on-tone tone-shadow grid size-11 shrink-0 place-items-center rounded-[15px]`}>
+        <Icon size={26} />
       </span>
-      <div className="min-w-[8rem] flex-1">
-        <H className={`flex items-center text-md font-bold leading-snug text-ink ${hint ? 'min-h-7' : 'min-h-9'}`}><span>{title}</span></H>
+      <div className="min-w-[5.5rem] flex-1">
+        <H className={`flex items-center text-lg font-extrabold leading-snug tracking-tight text-ink ${hint ? '' : 'min-h-11'}`}><span>{title}</span></H>
         {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
       {aside && (href ? (
-        <Link href={href} className="group mt-1.5 inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-bg-subtle hover:text-ink">
-          {aside}<ArrowRight size={12} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
+        <Link href={href} className="group mt-1.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-pale px-3 py-1.5 text-xs font-bold text-blue hover:bg-blue-soft">
+          {aside}<ArrowRight size={15} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
         </Link>
-      ) : <span className="mt-2.5 shrink-0 text-xs font-semibold text-muted">{aside}</span>)}
+      ) : <span className="mt-3 shrink-0 text-xs font-bold text-muted">{aside}</span>)}
     </div>
   );
 }
 
 /** A glass panel with a head, the way the dashboard lays out its parts. Without padding the body sits edge to edge. */
-export function Panel({ icon, title, hint, aside, href, className = '', bodyClassName = 'mt-4', flush = false, children }: {
-  icon: LucideIcon; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; className?: string; bodyClassName?: string;
+export function Panel({ icon, tone, title, hint, aside, href, className = '', bodyClassName = 'mt-4', flush = false, children }: {
+  icon: IconType; tone?: Tone; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; className?: string; bodyClassName?: string;
   flush?: boolean; children: ReactNode;
 }) {
   return (
     <section className={`card flex min-w-0 flex-col ${flush ? 'overflow-hidden' : 'p-5'} ${className}`}>
-      <PanelHead icon={icon} title={title} hint={hint} aside={aside} href={href} className={flush ? 'px-5 pt-5' : ''} />
+      <PanelHead icon={icon} tone={tone} title={title} hint={hint} aside={aside} href={href} className={flush ? 'px-5 pt-5' : ''} />
       <div className={bodyClassName}>{children}</div>
     </section>
   );
 }
 
-/** A small line of recent values (the last days' study minutes, say), drawn in the theme's colour. Decoration: the numbers are in the text. */
+/** A small line of recent values (the last days' study minutes, say), drawn in the colour of the words round it. Decoration: the numbers are in the text. */
 export function Sparkline({ values, className = '' }: { values: number[]; className?: string }) {
   const w = 86;
   const h = 34;
@@ -197,7 +198,7 @@ export function Sparkline({ values, className = '' }: { values: number[]; classN
   const d = values.map((v, i) => `${i ? 'L' : 'M'}${(2 + i * step).toFixed(1)} ${(h - 3 - (v / top) * (h - 8)).toFixed(1)}`).join(' ');
   return (
     <svg viewBox={`0 0 ${w} ${h}`} aria-hidden className={className} preserveAspectRatio="none">
-      <path d={d} fill="none" stroke="var(--blue)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="spark-draw" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="spark-draw" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -249,29 +250,14 @@ export function Star({ className = '', style }: { className?: string; style?: CS
   );
 }
 
-/** A little drawing for empty screens: an open book under a graduation cap, with twinkling stars. */
+/** The picture on empty screens: the logo, floating, with twinkling stars. */
 export function EmptyArt({ className = '' }: { className?: string }) {
-  const id = 'ea-' + useId().replace(/:/g, '');
   return (
-    <div aria-hidden className={`relative mx-auto h-28 w-36 ${className}`}>
-      <div className="absolute inset-x-4 bottom-1 h-3 rounded-full bg-blue-fill/20 blur-md" />
-      <svg viewBox="0 0 144 112" className="app-float absolute inset-0 h-full w-full">
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" style={{ stopColor: 'var(--spark)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--fill-1)' }} />
-          </linearGradient>
-        </defs>
-        <path d="M18 70c18-8 36-8 54 4 18-12 36-12 54-4v24c-18-8-36-8-54 4-18-12-36-12-54-4z" fill={`url(#${id})`} />
-        <path d="M24 70c16-6 32-5 48 5v20c-16-9-32-10-48-4z" fill="#dbeafe" opacity=".9" />
-        <path d="M120 70c-16-6-32-5-48 5v20c16-9 32-10 48-4z" fill="#eff6ff" />
-        <path d="M72 20 112 36 72 52 32 36z" fill="#172554" />
-        <path d="M50 44v12c0 6 10 10 22 10s22-4 22-10V44L72 52z" fill="#1e3a8a" />
-        <path d="M106 39v18" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="106" cy="60" r="4" fill="#f59e0b" />
-      </svg>
-      <Star className="sparkle absolute right-2 top-1 size-4 text-gold" style={cssVars({ '--t': '2.6s' })} />
-      <Star className="sparkle absolute left-3 top-6 size-3 text-blue" style={cssVars({ '--t': '3.2s', '--d': '-1s' })} />
+    <div aria-hidden className={`relative mx-auto grid h-28 w-36 place-items-center ${className}`}>
+      <div className="absolute inset-x-8 bottom-0 h-3 rounded-full bg-blue-fill/30 blur-md" />
+      <Logo className="app-float size-22 drop-shadow-lg" />
+      <Star className="sparkle absolute right-1 top-1 size-6 text-gold" style={cssVars({ '--t': '2.6s' })} />
+      <Star className="sparkle absolute left-2 top-8 size-4 text-blue" style={cssVars({ '--t': '3.2s', '--d': '-1s' })} />
     </div>
   );
 }
@@ -281,8 +267,8 @@ export function EmptyState({ title, body, action, compact = false }: { title: st
   return (
     <div className={`flex flex-col items-center text-center ${compact ? 'px-5 py-8' : 'card px-6 py-12'}`}>
       <EmptyArt className={compact ? 'mb-3 scale-90' : 'mb-5'} />
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      <div className="mt-1 max-w-md text-sm text-muted">{body}</div>
+      <h2 className="text-lg font-extrabold tracking-tight text-ink">{title}</h2>
+      <div className="mt-1.5 max-w-md text-sm text-muted">{body}</div>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -304,7 +290,7 @@ export function ErrorNote({ text, onRetry }: { text: string; onRetry?: () => voi
  * Works as tabs for screen readers when `tabs` is set, otherwise as a radio group.
  */
 export function Segmented<T extends string>({ options, value, onChange, label, tabs = false, size = 'md' }: {
-  options: { id: T; label: ReactNode; icon?: LucideIcon; count?: number; alert?: boolean }[];
+  options: { id: T; label: ReactNode; icon?: IconType; count?: number; alert?: boolean }[];
   value: T; onChange: (v: T) => void; label: string; tabs?: boolean; size?: 'sm' | 'md';
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -339,9 +325,9 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
             role={tabs ? 'tab' : 'radio'}
             {...(tabs ? { 'aria-selected': on } : { 'aria-checked': on })}
             onClick={() => onChange(o.id)}
-            className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition-colors ${size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm'} ${on ? 'text-white' : 'text-muted hover:text-ink'}`}
+            className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl font-bold transition-colors ${size === 'sm' ? 'px-2.5 py-1.5 text-xs sm:px-3' : 'px-3 py-2 text-sm sm:px-4'} ${on ? 'text-white' : 'text-muted hover:text-ink'}`}
           >
-            {o.icon && <o.icon size={size === 'sm' ? 13 : 15} aria-hidden />}
+            {o.icon && <o.icon size={size === 'sm' ? 16 : 18} aria-hidden />}
             {o.label}
             {o.count !== undefined && o.count > 0 && (
               <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-2xs font-bold ${on ? 'bg-black/20 text-white' : o.alert ? 'bg-gold-soft text-gold-ink' : 'bg-bg-subtle text-muted'}`}>{o.count}</span>

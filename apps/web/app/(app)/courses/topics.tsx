@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Check, CheckCheck, ChevronDown, PencilLine, Plus, X } from 'lucide-react';
+import { BookOpen, Check, CheckCheck, ChevronDown, PencilLine, Plus, X } from '@/components/icons';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import type { CourseDetail, CoursesApi, CourseTopic, TopicStatus } from '@/lib/courses';
@@ -49,7 +49,7 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
           {lectures.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
         </select>
       )}
-      {edit && <button type="button" aria-label={fill(co.removeTopicAria, { title: x.title })} onClick={() => void remove(x)} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-error/10 hover:text-error"><X size={14} aria-hidden /></button>}
+      {edit && <button type="button" aria-label={fill(co.removeTopicAria, { title: x.title })} onClick={() => void remove(x)} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-error/10 hover:text-error"><X size={17} aria-hidden /></button>}
     </div>
   );
 
@@ -68,12 +68,12 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
                 <button type="button" aria-expanded={open} aria-label={fill(open ? ts.hideParts : ts.showParts, { title: x.title })} disabled={!parts.length && !c.canEdit}
                   onClick={() => setClosed((all) => { const next = new Set(all); if (next.has(x.id)) next.delete(x.id); else next.add(x.id); return next; })}
                   className="flex min-w-0 flex-1 items-center gap-2 py-2 text-start">
-                  <BookOpen size={15} aria-hidden className="shrink-0 text-blue" />
+                  <BookOpen size={18} aria-hidden className="shrink-0 text-blue" />
                   <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{x.title}</span>
                   {c.studying && parts.length > 0 && <span className="shrink-0 text-2xs font-medium tabular-nums text-muted">{fill(ts.partsDone, { done, n: parts.length })}</span>}
-                  {(parts.length > 0 || c.canEdit) && <ChevronDown size={16} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />}
+                  {(parts.length > 0 || c.canEdit) && <ChevronDown size={19} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />}
                 </button>
-                {edit && <button type="button" aria-label={fill(co.removeTopicAria, { title: x.title })} onClick={() => void remove(x)} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-error/10 hover:text-error"><X size={14} aria-hidden /></button>}
+                {edit && <button type="button" aria-label={fill(co.removeTopicAria, { title: x.title })} onClick={() => void remove(x)} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-error/10 hover:text-error"><X size={17} aria-hidden /></button>}
               </div>
               {open && (parts.length > 0 || c.canEdit) && (
                 <ul className="ms-6 space-y-0.5 border-s border-line pb-2 ps-3 pe-2">
@@ -91,7 +91,7 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
           <AddTopicOrLecture busy={busy} onAdd={(title, kind) => run(() => client.addTopic(c.id, title, kind))} />
           {c.topics.length > 1 && (
             <button type="button" onClick={() => setArranging(!arranging)} aria-pressed={arranging} className="mx-3 mb-3 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline">
-              <PencilLine size={12} aria-hidden />{arranging ? ts.arrangeDone : ts.arrange}
+              <PencilLine size={15} aria-hidden />{arranging ? ts.arrangeDone : ts.arrange}
             </button>
           )}
         </div>
@@ -108,7 +108,7 @@ function Tick({ x, onChange, busy }: { x: CourseTopic; onChange: (s: TopicStatus
   return (
     <button type="button" disabled={busy} onClick={() => onChange(NEXT[s])} aria-label={fill(t.study.tickAria, { title: x.title, status: t.study.statusNames[s] })}
       className={`grid size-7 shrink-0 place-items-center rounded-full ring-2 transition-all active:scale-90 disabled:opacity-70 ${look}`}>
-      {s === 'mastered' ? <CheckCheck size={15} strokeWidth={2.5} aria-hidden /> : <Check size={15} strokeWidth={3} aria-hidden />}
+      {s === 'mastered' ? <CheckCheck size={18} aria-hidden /> : <Check size={18} aria-hidden />}
     </button>
   );
 }
@@ -119,7 +119,7 @@ function AddInline({ label, onAdd, busy }: { label: string; onAdd: (title: strin
   return (
     <form className="flex items-center gap-2 pt-1" onSubmit={async (e) => { e.preventDefault(); if (await onAdd(title.trim())) setTitle(''); }}>
       <input dir="auto" aria-label={label} placeholder={label} value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} className="input min-w-0 flex-1 py-1.5 text-sm" />
-      <button disabled={busy || !title.trim()} aria-label={t.common.add} className="btn-ghost px-2.5 py-1.5"><Plus size={15} aria-hidden /></button>
+      <button disabled={busy || !title.trim()} aria-label={t.common.add} className="btn-ghost px-2.5 py-1.5"><Plus size={18} aria-hidden /></button>
     </form>
   );
 }
@@ -141,7 +141,7 @@ function AddTopicOrLecture({ onAdd, busy }: { onAdd: (title: string, kind: 'topi
       </div>
       <div className="flex gap-2">
         <input dir="auto" aria-label={kind === 'topic' ? t.courses.newTopic : ts.addLecture} placeholder={kind === 'topic' ? t.setup.addTopic : ts.lecturePlaceholder} value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} className="input min-w-0 flex-1" />
-        <button disabled={busy || !title.trim()} className="btn-primary"><Plus size={15} aria-hidden />{t.common.add}</button>
+        <button disabled={busy || !title.trim()} className="btn-primary"><Plus size={18} aria-hidden />{t.common.add}</button>
       </div>
     </form>
   );

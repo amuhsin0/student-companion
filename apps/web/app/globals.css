@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 /*
- * ZANORA design tokens: panes of glass over a living sky of the chosen colour theme (components/sky.tsx draws it).
+ * ZANORA design tokens: clear glass and blocks of colour over a calm, slowly moving sky (components/sky.tsx draws it).
  * Light first; dark under [data-theme="dark"], set by the theme switch in Settings (which follows the device by default).
  * The colour theme is [data-accent] (none means Sapphire): it sets the "fill" colours (filled shapes with white text on them,
  * dark enough for that in both modes), the accent text colour, and the sky's colours.
- * Three thicknesses of glass: --surface for the panels of a screen, --glass-bar for the bars that stay while it scrolls, and
- * --glass-float for what opens over other content (menus, dialogs, the timer). People who ask their device for less
- * transparency get solid surfaces everywhere.
+ * Glass must never cost clarity: every pane is mostly solid (--surface for the panels of a screen, --glass-bar for the bars
+ * that stay while it scrolls, --glass-float for what opens over other content), and the glass shows in its lit rim, its gloss
+ * and the colour that glows through. People who ask their device for less transparency get solid surfaces everywhere.
  */
 :root {
   /* Sapphire: blue into violet. */
@@ -25,23 +25,26 @@
   --blue-fill: var(--fill-1);
   --blue-soft: color-mix(in srgb, var(--fill-1) 16%, transparent);
   --blue-pale: color-mix(in srgb, var(--fill-1) 8%, transparent);
+  /* The yellow of the logo's tassel: the one main button of a coloured panel, with dark words. */
+  --sun: #ffc92e;
+  --on-sun: #1b1a2e;
   --gold: #f59e0b;
   --gold-soft: #fef3c7;
   --gold-ink: #944106;
-  --bg: #eef1fb;
-  --sky-top: #d5ddfb;
-  --bg-subtle: rgb(255 255 255 / 0.42);
-  --surface: rgb(255 255 255 / 0.56);
+  --bg: #e6ecfd;
+  --sky-top: #cfdbff;
+  --bg-subtle: rgb(226 233 252 / 0.62);
+  --surface: rgb(255 255 255 / 0.82);
   --surface-solid: #ffffff;
-  --glass-bar: rgb(255 255 255 / 0.6);
-  --glass-float: rgb(255 255 255 / 0.84);
-  --border: rgb(30 41 90 / 0.1);
+  --glass-bar: rgb(255 255 255 / 0.86);
+  --glass-float: rgb(255 255 255 / 0.96);
+  --border: rgb(30 41 90 / 0.15);
   /* The light on a pane: from its top corner, fading, with a little coming back at the far corner. */
-  --glass-light: linear-gradient(150deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.1) 46%, rgb(255 255 255 / 0.3));
+  --glass-light: linear-gradient(150deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 40%, rgb(255 255 255 / 0.25));
   /* The lit rim: bright where the light meets it, nearly gone along the sides. */
   --glass-rim: linear-gradient(150deg, #fff, rgb(255 255 255 / 0.35) 32%, rgb(255 255 255 / 0.2) 64%, rgb(255 255 255 / 0.95));
-  --text: #0f1424;
-  --text-muted: #3f4662;
+  --text: #0b1126;
+  --text-muted: #3a4363;
   --success: #126a32;
   --success-fill: #16a34a;
   --warning: #944106;
@@ -63,18 +66,18 @@
   --gold-ink: #fbbf24;
   --blue-soft: color-mix(in srgb, var(--fill-1) 30%, transparent);
   --blue-pale: color-mix(in srgb, var(--fill-1) 15%, transparent);
-  --bg: #050817;
-  --sky-top: #0a1030;
-  --bg-subtle: rgb(255 255 255 / 0.06);
-  --surface: rgb(13 18 40 / 0.5);
-  --surface-solid: #111729;
-  --glass-bar: rgb(13 18 40 / 0.56);
-  --glass-float: rgb(17 23 46 / 0.82);
-  --border: rgb(255 255 255 / 0.11);
-  --glass-light: linear-gradient(150deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.06));
+  --bg: #080d21;
+  --sky-top: #0d1536;
+  --bg-subtle: rgb(148 172 255 / 0.1);
+  --surface: rgb(25 33 68 / 0.8);
+  --surface-solid: #1a2246;
+  --glass-bar: rgb(23 31 64 / 0.88);
+  --glass-float: rgb(27 35 72 / 0.97);
+  --border: rgb(170 190 255 / 0.2);
+  --glass-light: linear-gradient(150deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 40%, rgb(255 255 255 / 0.03));
   --glass-rim: linear-gradient(150deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1) 30%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.28));
-  --text: #f3f5fb;
-  --text-muted: #b6bfd5;
+  --text: #f6f8ff;
+  --text-muted: #c6cfe8;
   --success: #4ade80;
   --warning: #fbbf24;
   --error: #fc9a9a;
@@ -102,23 +105,23 @@
 
 /*
  * Text size (Settings › Appearance › Text size): every size the app uses is multiplied by --ts, so the words grow while the
- * spacing stays. 2xs, 3xs and md are sizes Tailwind does not have.
+ * spacing stays. 2xs, 3xs and md are sizes Tailwind does not have. Nothing is smaller than 12 px at the usual size.
  */
 :root { --ts: 1; }
 :root[data-size="small"] { --ts: 0.9; }
 :root[data-size="large"] { --ts: 1.13; }
 :root[data-size="xlarge"] { --ts: 1.26; }
 @theme {
-  --text-3xs: calc(0.625rem * var(--ts));
-  --text-2xs: calc(0.6875rem * var(--ts));
-  --text-xs: calc(0.75rem * var(--ts));
-  --text-sm: calc(0.875rem * var(--ts));
-  --text-md: calc(0.9375rem * var(--ts));
-  --text-base: calc(1rem * var(--ts));
-  --text-lg: calc(1.125rem * var(--ts));
-  --text-xl: calc(1.25rem * var(--ts));
-  --text-2xl: calc(1.5rem * var(--ts));
-  --text-3xl: calc(1.875rem * var(--ts));
+  --text-3xs: calc(0.75rem * var(--ts));
+  --text-2xs: calc(0.8rem * var(--ts));
+  --text-xs: calc(0.86rem * var(--ts));
+  --text-sm: calc(0.96rem * var(--ts));
+  --text-md: calc(1.02rem * var(--ts));
+  --text-base: calc(1.07rem * var(--ts));
+  --text-lg: calc(1.2rem * var(--ts));
+  --text-xl: calc(1.33rem * var(--ts));
+  --text-2xl: calc(1.62rem * var(--ts));
+  --text-3xl: calc(1.95rem * var(--ts));
   --text-4xl: calc(2.25rem * var(--ts));
 }
 @theme inline {
@@ -130,6 +133,8 @@
   --color-blue-pale: var(--blue-pale);
   --color-fill-2: var(--fill-2);
   --color-spark: var(--spark);
+  --color-sun: var(--sun);
+  --color-on-sun: var(--on-sun);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --color-gold-ink: var(--gold-ink);
@@ -157,11 +162,11 @@ html {
 html, body {
   color: var(--text);
 }
-body { font-size: calc(1rem * var(--ts)); }
+body { font-size: calc(1rem * var(--ts)); font-weight: 500; }
 
 /* ---------- Right-to-left languages (Arabic, Kurdish). ---------- */
-/* Latin text uses Plus Jakarta Sans and Arabic-script text Speda (Noto Kufi Arabic behind it). The Arabic fonts come first in every
-   language: they answer only for Arabic script, while Plus Jakarta Sans brings a stand-in (Arial) that would draw Arabic itself. */
+/* Latin text uses Figtree and Arabic-script text Speda (Noto Kufi Arabic behind it). The Arabic fonts come first in every
+   language: they answer only for Arabic script, while Figtree brings a stand-in (Arial) that would draw Arabic itself. */
 :root { --app-font: var(--font-speda), var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif; --dir-x: 1; }
 [dir='rtl'] {
   /* Sideways motion runs the other way. */
@@ -219,45 +224,12 @@ body { font-size: calc(1rem * var(--ts)); }
 }
 .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s ease; }
 .sky canvas[data-on] { opacity: 1; }
-/* Stars in the dark; in the light, motes that catch the sun and float up. */
-.sky-dots, .sky-group { position: absolute; inset: 0; }
-.sky-group { animation: sky-mote 26s linear infinite; animation-delay: calc(var(--d) * 3.4); }
-.sky-group i { position: absolute; border-radius: 50%; background: #fff; scale: 2; box-shadow: 0 0 6px 1px rgb(255 255 255 / 0.9); }
-[data-theme='dark'] .sky-group { animation: sky-glimmer 7.8s ease-in-out infinite; animation-delay: var(--d); }
-[data-theme='dark'] .sky-group i { scale: 1; box-shadow: 0 0 5px rgb(190 210 255 / 0.8); }
-.sky-comet {
-  display: none;
-  position: absolute;
-  top: 9%;
-  left: 78%;
-  width: 7.5rem;
-  height: 1.5px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #fff, transparent);
-  opacity: 0;
-  animation: sky-comet 19s 6s linear infinite;
-}
-[data-theme='dark'] .sky-comet { display: block; }
-@keyframes sky-glimmer {
-  0%, 100% { opacity: 0.28; }
-  50% { opacity: 0.95; }
-}
-@keyframes sky-mote {
-  0% { opacity: 0; transform: translateY(5vh); }
-  15%, 80% { opacity: 0.75; }
-  100% { opacity: 0; transform: translateY(-9vh); }
-}
-@keyframes sky-comet {
-  0% { opacity: 0; transform: rotate(-24deg) translateX(0); }
-  0.6% { opacity: 0.95; }
-  4.5%, 100% { opacity: 0; transform: rotate(-24deg) translateX(-62vmax); }
-}
 /* Shared building blocks of the app's screens. */
 @layer components {
   /* A pane of glass. On computers it also blurs what is behind it; on phones a screen holds many panes and only the soft sky is
      behind them, so they skip the blur to stay fast. */
   .card {
-    @apply rounded-3xl bg-surface;
+    @apply rounded-[26px] bg-surface;
     background-image: var(--glass-light);
     box-shadow: var(--shadow-sm);
   }
@@ -286,24 +258,56 @@ body { font-size: calc(1rem * var(--ts)); }
     box-shadow: var(--shadow-md), 0 0 0 1px rgb(var(--accent-rgb) / 0.06);
     backdrop-filter: blur(28px) saturate(190%);
   }
-  /* A glass button on a coloured panel. */
+  /* Glass on a coloured panel (a button, the next session): a shade darker than the panel, so white words stay clear. */
   .glass-btn {
-    background: linear-gradient(150deg, rgb(255 255 255 / 0.06), rgb(0 0 30 / 0.12));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.28);
+    background: linear-gradient(150deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 60%), rgb(8 8 60 / 0.24);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.26);
     backdrop-filter: blur(8px);
   }
+  /* A block of colour (with a tone-… class): glossy from its top corner, with a lit rim and its own colour glowing under it. */
+  .color-block {
+    @apply rounded-[26px] text-white;
+    position: relative;
+    isolation: isolate;
+    box-shadow: 0 18px 30px -18px rgb(var(--tone) / 0.95);
+  }
+  .color-block::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(120% 90% at 0 0, rgb(255 255 255 / 0.2), transparent 55%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    pointer-events: none;
+  }
+  .block-mark { color: rgb(255 255 255 / 0.13); rotate: 12deg; transition: rotate 0.5s ease, scale 0.5s ease; }
+  .group:hover .block-mark { rotate: 0deg; scale: 1.1; }
+  /* A little pane of glass that holds an icon on a block of colour. */
+  .block-icon { background: rgb(255 255 255 / 0.2); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), inset 0 0 0 1px rgb(255 255 255 / 0.22); }
+  .color-block.tone-sun { color: #2b1700; }
+  .tone-sun .block-mark { color: rgb(120 60 0 / 0.14); }
+  .tone-sun .block-icon { background: rgb(255 255 255 / 0.42); }
+  /* The main button of a coloured panel. */
+  .btn-sun {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-sun px-5 py-3 text-sm font-extrabold text-on-sun disabled:opacity-60;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 12px 22px -12px rgb(0 0 40 / 0.7);
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .btn-sun:hover { filter: brightness(1.05); }
+  .btn-sun:active { transform: scale(0.97); }
   .input {
-    @apply rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-blue focus:outline-none;
+    @apply rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-blue focus:outline-none;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .input:focus { box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.16); }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-white disabled:opacity-50;
     background-image: linear-gradient(135deg, var(--fill-1), var(--fill-2));
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 8px 18px -10px rgb(var(--accent-rgb) / 0.9);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm text-muted hover:border-blue/40 hover:text-ink disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:border-blue/50 disabled:opacity-50;
     transition: color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
   }
   /* A row in a list (a session, a notification, a card): a rounded glass strip that lifts a little under the pointer. */
@@ -314,31 +318,32 @@ body { font-size: calc(1rem * var(--ts)); }
   .list-row:hover { border-color: rgb(var(--accent-rgb) / 0.3); }
   .list-row-now { border-color: rgb(var(--accent-rgb) / 0.5); background: var(--blue-pale); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.14); }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold;
   }
   /* Gradient tiles behind section icons, one colour per part of the app. "navy" is the colour theme's own gradient. */
   .tone-navy { background-image: linear-gradient(135deg, var(--fill-1), var(--fill-2)); --tone: var(--accent-rgb); }
-  .tone-blue { background-image: linear-gradient(135deg, #2563eb, #38bdf8); --tone: 14 165 233; }
-  .tone-indigo { background-image: linear-gradient(135deg, #4338ca, #818cf8); --tone: 99 102 241; }
-  .tone-violet { background-image: linear-gradient(135deg, #6d28d9, #c084fc); --tone: 139 92 246; }
-  .tone-emerald { background-image: linear-gradient(135deg, #047857, #34d399); --tone: 16 185 129; }
-  .tone-amber { background-image: linear-gradient(135deg, #d97706, #fbbf24); --tone: 245 158 11; }
-  .tone-rose { background-image: linear-gradient(135deg, #be123c, #fb7185); --tone: 244 63 94; }
-  .tone-slate { background-image: linear-gradient(135deg, #334155, #64748b); --tone: 100 116 139; }
+  .tone-blue { background-image: linear-gradient(140deg, #1444d4, #2d6bf6); --tone: 45 107 246; }
+  .tone-indigo { background-image: linear-gradient(140deg, #3a2fb8, #5f58ee); --tone: 95 88 238; }
+  .tone-violet { background-image: linear-gradient(140deg, #6420d6, #9146f4); --tone: 145 70 244; }
+  .tone-emerald { background-image: linear-gradient(140deg, #04603f, #0a8558); --tone: 16 160 108; }
+  .tone-amber { background-image: linear-gradient(140deg, #9c3d05, #c24c0a); --tone: 226 98 24; }
+  /* The logo's yellow, with dark words and icons on it (on-tone). */
+  .tone-sun { background-image: linear-gradient(140deg, #ffab1f, #ffd34a); --tone: 245 158 11; }
+  .on-tone { color: #fff; }
+  .tone-sun.on-tone { color: #2b1700; }
+  .tone-rose { background-image: linear-gradient(140deg, #ad1140, #dd2b57); --tone: 232 52 96; }
+  .tone-slate { background-image: linear-gradient(140deg, #273449, #51617c); --tone: 100 116 139; }
   /* The rest of the colours a course can have. */
-  .tone-purple { background-image: linear-gradient(135deg, #7e22ce, #e879f9); --tone: 168 85 247; }
-  .tone-pink { background-image: linear-gradient(135deg, #be185d, #f472b6); --tone: 236 72 153; }
-  .tone-red { background-image: linear-gradient(135deg, #991b1b, #ef4444); --tone: 220 38 38; }
-  .tone-orange { background-image: linear-gradient(135deg, #c2410c, #fb923c); --tone: 249 115 22; }
-  .tone-lime { background-image: linear-gradient(135deg, #3f6212, #84cc16); --tone: 101 163 13; }
-  .tone-teal { background-image: linear-gradient(135deg, #0f766e, #2dd4bf); --tone: 20 184 166; }
-  .tone-cyan { background-image: linear-gradient(135deg, #0e7490, #22d3ee); --tone: 6 182 212; }
-  .tone-brown { background-image: linear-gradient(135deg, #5b3a1e, #a8744a); --tone: 146 98 58; }
-  .tone-black { background-image: linear-gradient(135deg, #0a0a0a, #404040); --tone: 64 64 64; }
-  .tone-shadow { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 8px 20px -8px rgb(var(--tone) / 0.7); }
-  .tile-glow { background-image: radial-gradient(9rem 7rem at 0 0, rgb(var(--tone) / 0.2), transparent 75%); }
-  .tile-mark { color: rgb(var(--tone) / 0.16); rotate: 10deg; transition: rotate 0.5s ease, scale 0.5s ease; }
-  .group:hover .tile-mark { rotate: 0deg; scale: 1.12; }
+  .tone-purple { background-image: linear-gradient(140deg, #7a1cc4, #a83ae0); --tone: 168 58 224; }
+  .tone-pink { background-image: linear-gradient(140deg, #a81458, #d42c80); --tone: 222 52 138; }
+  .tone-red { background-image: linear-gradient(140deg, #961818, #d62f2f); --tone: 220 48 48; }
+  .tone-orange { background-image: linear-gradient(140deg, #b03a08, #c74e08); --tone: 222 92 20; }
+  .tone-lime { background-image: linear-gradient(140deg, #3a5c10, #56801a); --tone: 100 146 36; }
+  .tone-teal { background-image: linear-gradient(140deg, #0a5f58, #0f8178); --tone: 20 160 148; }
+  .tone-cyan { background-image: linear-gradient(140deg, #0a5f78, #0b7f9e); --tone: 14 150 186; }
+  .tone-brown { background-image: linear-gradient(140deg, #5b3a1e, #946038); --tone: 148 96 56; }
+  .tone-black { background-image: linear-gradient(140deg, #0a0a0a, #404040); --tone: 64 64 64; }
+  .tone-shadow { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 8px 18px -9px rgb(var(--tone) / 0.9); }
   /* The hero panels: the colour theme's gradient, lit from one corner. */
   .brand-panel {
     background:
@@ -711,7 +716,7 @@ a.card:active, button.card:active, a.rounded-2xl:active, button.rounded-2xl:acti
 html[data-scrolled] .bar-forms > .bar-glass { opacity: 1; }
 
 /* The small endless movements hold still while the page is being scrolled: they are not missed, and scrolling stays smooth. */
-html[data-moving] :is(.sky-group, .sky-comet, .sparkle, .flame, .halo, .wave-x, .app-float, .app-tutor-glow, .orbit, .dash-flow,
+html[data-moving] :is(.sparkle, .flame, .halo, .wave-x, .app-float, .app-tutor-glow, .orbit, .dash-flow,
   .welcome-drift, .welcome-bob, .welcome-twinkle, .welcome-wave, .welcome-tick, .welcome-check, .welcome-strike, .welcome-bar, .sound-bar),
 html[data-moving] :is(.glint, .pulse-dot)::after { animation-play-state: paused; }
 
@@ -769,7 +774,7 @@ html.js .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0
 html.js .reveal.is-in { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash-orbit, .menu-in, .sheet-up[open], .sheet-up::backdrop, .sky-group, .sky-comet, .glint::after, .wave-x, .turn-to, .flame, .halo, .app-drop, .app-page > * > :not(svg), .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
+  .splash-orbit, .menu-in, .sheet-up[open], .sheet-up::backdrop, .glint::after, .wave-x, .turn-to, .flame, .halo, .app-drop, .app-page > * > :not(svg), .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
   .ring-in, .pulse-dot::after, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
     animation: none !important;
   }

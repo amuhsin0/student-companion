@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, Check, CheckCircle2, Flame, Mic, Trophy } from 'lucide-react';
+import { BookOpen, CalendarCheck, Check, CheckCircle2, Flame, Mic, Trophy } from '@/components/icons';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Suspense } from 'react';
@@ -9,6 +9,7 @@ import { rich } from '@/lib/i18n/rich';
 import { getI18n, titleFor } from '@/lib/i18n/server';
 import { RotatingWord } from './rotating-word';
 import { SignInForm } from './sign-in-form';
+import { Logo } from '@/components/logo';
 
 export const generateMetadata = () => titleFor((t) => t.meta.welcome);
 
@@ -53,7 +54,7 @@ export default async function SignIn() {
 
         <div className="welcome-rise relative flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2.5 font-semibold">
-            <img src="/emblem.png" alt="" width={36} height={36} className="size-9 rounded-xl ring-1 ring-white/25" />
+            <Logo className="size-11" />
             ZANORA
           </Link>
           <LanguageMenu onDark />
@@ -77,7 +78,7 @@ export default async function SignIn() {
               return (
                 <li key={text} className="welcome-rise flex items-center gap-3 text-white/90" style={v({ '--d': `${450 + i * 120}ms` })}>
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
-                    <Icon size={16} aria-hidden />
+                    <Icon size={19} aria-hidden />
                   </span>
                   {text}
                 </li>
@@ -95,12 +96,12 @@ export default async function SignIn() {
             </div>
             <ul className="mt-3 space-y-2.5 text-sm">
               <li className="flex items-center gap-2.5">
-                <CheckCircle2 size={16} className="text-[#86efac]" />
+                <CheckCircle2 size={19} className="text-[#86efac]" />
                 <span className="text-white/60 line-through">{p.item1}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <span className="welcome-tick relative grid size-4 place-items-center rounded-full border-2">
-                  <Check size={10} strokeWidth={4} className="welcome-check text-navy" />
+                  <Check size={13} className="welcome-check text-navy" />
                 </span>
                 <span className="welcome-strike">{p.item2}</span>
               </li>
@@ -115,10 +116,10 @@ export default async function SignIn() {
           </div>
 
           <div className="welcome-bob absolute -top-7 start-72 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '5s', '--d': '-1s', '--tilt': '4deg' })}>
-            <Flame size={14} className="text-[#f97316]" /> {p.streak}
+            <Flame size={17} className="text-[#f97316]" /> {p.streak}
           </div>
           <div className="welcome-bob absolute -bottom-5 start-60 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-lg" style={v({ '--t': '6s', '--d': '-3s', '--tilt': '-3deg' })}>
-            <Trophy size={14} className="text-[#eab308]" /> {p.quiz}
+            <Trophy size={17} className="text-[#eab308]" /> {p.quiz}
           </div>
           <div className="welcome-bob absolute -end-2 top-6 hidden w-48 rounded-2xl rounded-es-sm bg-white/95 px-3 py-2 text-xs text-navy shadow-lg xl:block" style={v({ '--t': '6.5s', '--d': '-2s' })}>
             <RecordingGlimpse title={p.recording} of={p.recordingOf} />
@@ -138,7 +139,7 @@ export default async function SignIn() {
             </Suspense>
           </div>
           <p className="welcome-slide mt-4 flex items-center justify-center gap-1.5 text-xs text-muted" style={v({ '--d': '550ms' })}>
-            <CheckCircle2 size={14} className="shrink-0 text-success" aria-hidden />
+            <CheckCircle2 size={17} className="shrink-0 text-success" aria-hidden />
             {s.kept}
           </p>
           <p className="welcome-slide mt-10 border-t border-line pt-5 text-xs leading-relaxed text-muted" style={v({ '--d': '650ms' })}>

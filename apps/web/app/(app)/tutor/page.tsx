@@ -4,7 +4,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import {
   BookmarkPlus, BookOpen, Check, History, Lightbulb, ListChecks, MessageSquarePlus, NotebookText, SendHorizonal, Sparkles, Trash2, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { unisolate } from '@/lib/i18n/format';
@@ -144,8 +144,8 @@ function Tutor({ uni }: { uni: string }) {
       {/* Conversations: a column on desktop, a panel on phones. */}
       <aside className={`${history ? 'fade-in fixed inset-0 z-40 flex flex-col bg-bg p-4' : 'hidden'} md:sticky md:top-6 md:z-auto md:flex md:h-fit md:w-64 md:shrink-0 md:flex-col md:bg-transparent md:p-0`}>
         <div className="mb-3 flex items-center gap-2">
-          <button onClick={fresh} className="btn-primary flex-1 justify-center"><MessageSquarePlus size={15} aria-hidden />{tu.newConversation}</button>
-          <button onClick={() => setHistory(false)} aria-label={tu.closeConversations} className="rounded-lg p-2 text-muted hover:bg-bg-subtle md:hidden"><X size={18} /></button>
+          <button onClick={fresh} className="btn-primary flex-1 justify-center"><MessageSquarePlus size={18} aria-hidden />{tu.newConversation}</button>
+          <button onClick={() => setHistory(false)} aria-label={tu.closeConversations} className="rounded-lg p-2 text-muted hover:bg-bg-subtle md:hidden"><X size={21} /></button>
         </div>
         <div className="card flex min-h-0 flex-1 flex-col p-2">
         <h2 className="mb-1 px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">{tu.conversations}</h2>
@@ -157,7 +157,7 @@ function Tutor({ uni }: { uni: string }) {
                 <span dir="auto" className="block truncate text-sm font-medium">{th.title}</span>
                 <span className="block truncate text-xs text-muted">{courseName(th.courseId)}</span>
               </button>
-              <button onClick={() => remove(th.id)} aria-label={fill(tu.deleteConversationAria, { title: th.title })} className="rounded-lg p-1.5 text-muted opacity-100 transition-colors hover:bg-error/10 hover:text-error md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"><Trash2 size={14} /></button>
+              <button onClick={() => remove(th.id)} aria-label={fill(tu.deleteConversationAria, { title: th.title })} className="rounded-lg p-1.5 text-muted opacity-100 transition-colors hover:bg-error/10 hover:text-error md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"><Trash2 size={17} /></button>
             </li>
           ))}
           {!threads.length && <li className="px-2 py-1.5 text-sm text-muted">{tu.noConversations}</li>}
@@ -167,7 +167,7 @@ function Tutor({ uni }: { uni: string }) {
 
       <section className="flex min-w-0 flex-1 flex-col">
         <PageHeader icon={Sparkles} tone="violet" title={t.nav.items.tutor.label} subtitle={tu.subtitle}>
-          <button onClick={() => setHistory(true)} className="btn-ghost md:hidden"><History size={15} aria-hidden />{tu.history}</button>
+          <button onClick={() => setHistory(true)} className="btn-ghost md:hidden"><History size={18} aria-hidden />{tu.history}</button>
         </PageHeader>
 
         {ready === false && (
@@ -196,7 +196,7 @@ function Tutor({ uni }: { uni: string }) {
                       className="msg-in app-lift flex items-start gap-2.5 rounded-2xl border border-white/20 bg-white/10 p-3 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/20 disabled:pointer-events-none disabled:opacity-50"
                       style={{ animationDelay: `${200 + i * 80}ms` }}
                     >
-                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/20 text-white"><Icon size={15} /></span>
+                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/20 text-white"><Icon size={18} /></span>
                       <span className="min-w-0 flex-1 pt-0.5 text-start [overflow-wrap:anywhere]">{text}</span>
                     </button>
                   );
@@ -266,7 +266,7 @@ function Tutor({ uni }: { uni: string }) {
               rows={2}
               className="input min-h-11 flex-1 resize-none"
             />
-            <button disabled={!question.trim() || !!pending || !ready} aria-label={t.courses.send} className="btn-primary size-11 shrink-0 justify-center p-0"><SendHorizonal size={17} aria-hidden className="rtl:-scale-x-100" /></button>
+            <button disabled={!question.trim() || !!pending || !ready} aria-label={t.courses.send} className="btn-primary size-11 shrink-0 justify-center p-0"><SendHorizonal size={20} aria-hidden className="rtl:-scale-x-100" /></button>
           </div>
         </form>
       </section>
@@ -317,10 +317,10 @@ function Answer({ m, question, onCite, onSave }: { m: TutorMessage; question: st
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs">
           {m.mode === 'hints' && <span className="chip bg-gold-soft text-gold-ink">{tu.modes.hints.label}</span>}
           {saved === 'saved' ? (
-            <a href="/library" className="pop-in inline-flex items-center gap-1 font-medium text-success hover:underline"><Check size={13} aria-hidden />{tu.savedToLibrary}</a>
+            <a href="/library" className="pop-in inline-flex items-center gap-1 font-medium text-success hover:underline"><Check size={16} aria-hidden />{tu.savedToLibrary}</a>
           ) : (
             <button onClick={save} disabled={saved === 'saving'} className="inline-flex items-center gap-1 text-muted hover:text-blue disabled:opacity-50">
-              <BookmarkPlus size={13} aria-hidden />{saved === 'saving' ? t.common.saving : tu.saveToLibrary}
+              <BookmarkPlus size={16} aria-hidden />{saved === 'saving' ? t.common.saving : tu.saveToLibrary}
             </button>
           )}
           {saved === 'failed' && <span className="text-error" role="alert">{tu.saveFailed}</span>}
@@ -424,13 +424,13 @@ function SourcePanel({ c, docs, onClose }: { c: Citation; docs: ReturnType<typeo
     <div className="fade-in fixed inset-0 z-50 flex justify-end bg-[#0b1433]/40 backdrop-blur-[2px]" onClick={onClose}>
       <aside role="dialog" aria-modal="true" aria-label={fill(tu.sourceN, { n: c.n })} onClick={(e) => e.stopPropagation()} className="sheet-in flex h-full w-full max-w-md flex-col bg-surface-solid shadow-2xl">
         <div className="flex items-start gap-3 border-b border-line p-4">
-          <span aria-hidden className="tone-blue grid size-9 shrink-0 place-items-center rounded-xl text-white"><BookOpen size={17} /></span>
+          <span aria-hidden className="tone-blue grid size-9 shrink-0 place-items-center rounded-xl text-white"><BookOpen size={20} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-blue">{fill(tu.sourceN, { n: c.n })}</p>
             <h2 dir="auto" className="truncate font-semibold text-ink">{c.title}</h2>
             <p className="text-xs text-muted">{doc ? fill(tu.pageOf, { page: c.page, total: doc.pageCount }) : fill(tu.pageN, { page: c.page })}</p>
           </div>
-          <button onClick={onClose} aria-label={tu.closeSource} autoFocus className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={18} /></button>
+          <button onClick={onClose} aria-label={tu.closeSource} autoFocus className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={21} /></button>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm leading-relaxed">
           {doc === undefined && <div role="status" className="space-y-2"><span className="sr-only">{tu.loadingPage}</span><div className="skeleton h-4 w-5/6" /><div className="skeleton h-4 w-2/3" /><div className="skeleton h-4 w-3/4" /></div>}
@@ -453,7 +453,7 @@ function SourcePanel({ c, docs, onClose }: { c: Citation; docs: ReturnType<typeo
 function TutorAvatar() {
   return (
     <span aria-hidden className="tone-violet mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl text-white shadow-md">
-      <Sparkles size={15} />
+      <Sparkles size={18} />
     </span>
   );
 }

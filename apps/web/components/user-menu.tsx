@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
+import { LogOut } from '@/components/icons';
 import { useAuth } from './auth-provider';
 import { useI18n } from './i18n-provider';
 
@@ -20,7 +20,7 @@ export function UserMenu() {
         <p className="truncate text-xs text-muted" dir="ltr">{user.email}</p>
       </div>
       <button onClick={() => void signOut()} className="rounded-lg p-2 text-muted transition-colors hover:bg-error/10 hover:text-error" aria-label={t.account.signOut} title={t.account.signOut}>
-        <LogOut size={16} aria-hidden className="rtl:-scale-x-100" />
+        <LogOut size={19} aria-hidden className="rtl:-scale-x-100" />
       </button>
     </div>
   );

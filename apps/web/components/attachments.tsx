@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Check, CloudUpload, Download, HardDrive, ImageIcon, ImagePlus, Mic, Music, Pause, PencilLine, Play, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CloudUpload, Download, HardDrive, ImageIcon, ImagePlus, Mic, Music, Pause, PencilLine, Play, RotateCcw, Trash2, Upload, X } from '@/components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Folder } from '@/lib/courses';
 import { clock, filesApi, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Place, type Storage, type StudyFile } from '@/lib/files';
@@ -54,7 +54,7 @@ export function SendingList({ items, onDismiss }: { items: Sending[]; onDismiss:
     <ul className="space-y-2">
       {items.map((s) => (
         <li key={s.key} className="list-row">
-          <Upload size={16} aria-hidden className="shrink-0 text-blue" />
+          <Upload size={19} aria-hidden className="shrink-0 text-blue" />
           <div className="min-w-0 flex-1">
             <p dir="auto" className="truncate text-sm font-medium text-ink">{s.name}</p>
             {s.error ? (
@@ -226,9 +226,9 @@ export function Attachments({ uni, place, ready, name }: {
       <input ref={photos} type="file" accept="image/*,.heic,.heif" multiple aria-label={tf.addPhotos} className="sr-only" tabIndex={-1} onChange={chosen(addPhotos)} />
       <input ref={sounds} type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac" multiple aria-label={tf.addSound} className="sr-only" tabIndex={-1} onChange={chosen(addSounds)} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busyRecording} onClick={() => void record()} className="btn-primary"><Mic size={16} aria-hidden />{tf.record}</button>
-        <button type="button" onClick={() => pick(photos)} className="btn-ghost px-3 py-2 text-sm font-semibold"><ImagePlus size={16} aria-hidden />{tf.addPhotos}</button>
-        <button type="button" onClick={() => pick(sounds)} className="btn-ghost px-3 py-2 text-sm font-semibold"><Music size={15} aria-hidden />{tf.addSound}</button>
+        <button type="button" disabled={busyRecording} onClick={() => void record()} className="btn-primary"><Mic size={19} aria-hidden />{tf.record}</button>
+        <button type="button" onClick={() => pick(photos)} className="btn-ghost px-3 py-2 text-sm font-semibold"><ImagePlus size={19} aria-hidden />{tf.addPhotos}</button>
+        <button type="button" onClick={() => pick(sounds)} className="btn-ghost px-3 py-2 text-sm font-semibold"><Music size={18} aria-hidden />{tf.addSound}</button>
       </div>
       {error && <p role="alert" className="text-xs text-error">{error}</p>}
 
@@ -250,8 +250,8 @@ export function Attachments({ uni, place, ready, name }: {
                   <button type="button" onClick={() => setViewing(f.id)} aria-label={`${fill(tf.openPhoto, { title: f.title })}${f.waiting ? ` · ${t.offline.waitingBadge}` : ''}`} title={f.title} className="group relative block aspect-square w-full overflow-hidden rounded-2xl border border-line bg-bg-subtle">
                     {f.thumb
                       ? <img src={f.thumb} alt="" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                      : <span className="grid size-full place-items-center p-2 text-muted"><ImageIcon size={24} aria-hidden /></span>}
-                    {f.waiting && <span aria-hidden className="absolute bottom-1.5 end-1.5 grid size-6 place-items-center rounded-full bg-surface-solid text-blue shadow-sm ring-1 ring-line"><CloudUpload size={13} /></span>}
+                      : <span className="grid size-full place-items-center p-2 text-muted"><ImageIcon size={26} aria-hidden /></span>}
+                    {f.waiting && <span aria-hidden className="absolute bottom-1.5 end-1.5 grid size-6 place-items-center rounded-full bg-surface-solid text-blue shadow-sm ring-1 ring-line"><CloudUpload size={16} /></span>}
                   </button>
                 </li>
               ))}
@@ -263,7 +263,7 @@ export function Attachments({ uni, place, ready, name }: {
 
       {storage && storage.used > 0 && (
         <div className="flex items-center gap-2 border-t border-line pt-3 text-xs text-muted">
-          <HardDrive size={14} aria-hidden className="shrink-0" />
+          <HardDrive size={17} aria-hidden className="shrink-0" />
           <span className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-line" aria-hidden><span className={`block h-full rounded-full ${storage.used / storage.limit > 0.85 ? 'bg-error-fill' : 'bg-blue-fill'}`} style={{ width: `${Math.min(100, Math.max(2, (storage.used / storage.limit) * 100))}%` }} /></span>
           {fill(tf.storage, { used: fileSize(storage.used), limit: fileSize(storage.limit) })}
         </div>
@@ -277,7 +277,7 @@ export function IconButton({ icon: Icon, label, onClick, disabled, danger = fals
   return (
     <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}
       className={`grid size-9 shrink-0 place-items-center rounded-xl transition-colors disabled:opacity-50 ${light ? 'bg-white/10 text-white hover:bg-white/25' : danger ? 'text-muted hover:bg-error/10 hover:text-error' : 'text-muted hover:bg-bg-subtle hover:text-ink'}`}>
-      <Icon size={17} aria-hidden />
+      <Icon size={20} aria-hidden />
     </button>
   );
 }
@@ -317,7 +317,7 @@ function Title({ f, client, onChange, onError, className = '' }: { f: StudyFile;
     return (
       <span className="flex min-w-0 items-center gap-1">
         <span dir="auto" className={`truncate text-sm font-medium ${className}`}>{f.title}</span>
-        <button type="button" aria-label={fill(t.files.renameAria, { title: f.title })} onClick={() => setText(f.title)} className="shrink-0 rounded p-1 opacity-60 hover:opacity-100"><PencilLine size={13} aria-hidden /></button>
+        <button type="button" aria-label={fill(t.files.renameAria, { title: f.title })} onClick={() => setText(f.title)} className="shrink-0 rounded p-1 opacity-60 hover:opacity-100"><PencilLine size={16} aria-hidden /></button>
       </span>
     );
   }
@@ -409,12 +409,12 @@ function Recording({ f, client, onChange, onDelete, onError }: { f: StudyFile; c
       />
       <div className="flex items-center gap-3">
         <button type="button" disabled={loading !== null} onClick={() => void toggle()} aria-label={fill(on ? tf.pauseAria : tf.playAria, { title: f.title })} className="tone-navy grid size-11 shrink-0 place-items-center rounded-full text-white shadow-md transition-transform active:scale-95">
-          {loading !== null ? <span role="status" className="text-3xs font-bold tabular-nums">{Math.round(loading * 100)}%</span> : on ? <Pause size={18} fill="currentColor" aria-hidden /> : <Play size={18} fill="currentColor" aria-hidden className="translate-x-px" />}
+          {loading !== null ? <span role="status" className="text-3xs font-bold tabular-nums">{Math.round(loading * 100)}%</span> : on ? <Pause size={21} aria-hidden /> : <Play size={21} aria-hidden className="translate-x-px" />}
         </button>
         <div className="min-w-0 flex-1">
           <Title f={f} client={client} onChange={onChange} onError={onError} className="text-ink" />
           <p className="text-xs text-muted">{parts([length ? clock(length) : '', date(f.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), fileSize(f.size)])}</p>
-          {f.waiting && <p className="text-xs font-medium text-blue"><CloudUpload size={12} aria-hidden className="me-1 inline-block align-[-2px]" />{t.offline.waitingBadge}</p>}
+          {f.waiting && <p className="text-xs font-medium text-blue"><CloudUpload size={15} aria-hidden className="me-1 inline-block align-[-2px]" />{t.offline.waitingBadge}</p>}
         </div>
         <SaveButton title={f.title} get={(p) => openFile(client, f, p)} filename={saveName(f)} onError={onError} />
         <IconButton icon={Trash2} label={fill(tf.deleteAria, { title: f.title })} danger onClick={onDelete} />

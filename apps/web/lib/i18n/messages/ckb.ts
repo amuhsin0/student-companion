@@ -913,7 +913,6 @@ export const ckb: Messages = {
     emptyBody: 'کاتێک زانکۆکەت بۆ کۆرسەکانی زیادت دەکات، وانەکانی ئەمڕۆ، وادە کۆتاییەکان و دانیشتنەکانی خوێندنت دەبینیت.',
     now: 'ئێستا',
     next: 'دواتر',
-    nextLine: '{when}: {title} · {time}',
     ringLabel: 'ئەمڕۆ {done} لە {planned} خوێندراوە',
     ofToday: 'لە ئەمڕۆ',
     loading: 'ڕۆژەکەت بار دەکرێت…',

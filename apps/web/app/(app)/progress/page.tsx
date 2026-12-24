@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Brain, CalendarDays, CircleHelp, Clock, Flame, GraduationCap, LineChart, TrendingUp, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Brain, CalendarDays, CircleHelp, Clock, Flame, GraduationCap, LineChart, TrendingUp, type IconType } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -24,9 +24,9 @@ export default function MyProgress() {
   return (
     <>
       {uni === undefined ? (
-        <><PageHeader icon={LineChart} tone="amber" title={t.nav.items.progress.label} subtitle={pr.subtitle} /><LoadingBlock label={pr.loading} tiles rows={4} /></>
+        <><PageHeader icon={LineChart} tone="sun" title={t.nav.items.progress.label} subtitle={pr.subtitle} /><LoadingBlock label={pr.loading} tiles rows={4} /></>
       ) : uni === null ? (
-        <><PageHeader icon={LineChart} tone="amber" title={t.nav.items.progress.label} subtitle={pr.subtitle} /><EmptyState title={pr.noProgressTitle} body={pr.noUniBody} /></>
+        <><PageHeader icon={LineChart} tone="sun" title={t.nav.items.progress.label} subtitle={pr.subtitle} /><EmptyState title={pr.noProgressTitle} body={pr.noUniBody} /></>
       ) : (
         <Report uni={uni} />
       )}
@@ -59,7 +59,7 @@ function Report({ uni }: { uni: string }) {
     />
   );
   const header = (
-    <PageHeader icon={LineChart} tone="amber" title={t.nav.items.progress.label} subtitle={p ? `${pr.subtitle} ${fill(pr.range, { from: day(p.from, SHORT), to: day(p.today, SHORT) })}` : pr.subtitle}>
+    <PageHeader icon={LineChart} tone="sun" title={t.nav.items.progress.label} subtitle={p ? `${pr.subtitle} ${fill(pr.range, { from: day(p.from, SHORT), to: day(p.today, SHORT) })}` : pr.subtitle}>
       {range}
     </PageHeader>
   );
@@ -79,7 +79,7 @@ function Report({ uni }: { uni: string }) {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile icon={Clock} tone="blue" label={pr.timeStudied} value={tot.minutes} format={dur} hint={plural(pr.sessions, tot.sessions)} />
-        <StatTile icon={Flame} tone="amber" label={pr.dayStreak} value={tot.streak} format={(n) => plural(pr.days, Math.round(n))} hint={plural(pr.activeDays, tot.activeDays)} />
+        <StatTile icon={Flame} tone="sun" label={pr.dayStreak} value={tot.streak} format={(n) => plural(pr.days, Math.round(n))} hint={plural(pr.activeDays, tot.activeDays)} />
         {tot.quizPercent === null
           ? <StatTile icon={Brain} tone="violet" label={pr.quizAverage} display="—" hint={pr.noQuizzesYet} />
           : <StatTile icon={Brain} tone="violet" label={pr.quizAverage} value={tot.quizPercent} format={(n) => `${Math.round(n)}%`} hint={plural(pr.quizzes, tot.quizzes)} />}
@@ -92,7 +92,7 @@ function Report({ uni }: { uni: string }) {
           body={pr.nothingBody}
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/planner" className="btn-primary"><CalendarDays size={15} aria-hidden /> {t.courses.openPlanner}</Link>
+              <Link href="/planner" className="btn-primary"><CalendarDays size={18} aria-hidden /> {t.courses.openPlanner}</Link>
               <Link href="/library" className="btn-ghost">{t.nav.items.library.label}</Link>
             </div>
           }
@@ -118,11 +118,11 @@ function Report({ uni }: { uni: string }) {
                 <ul className="space-y-2 p-4">
                   {p.weakTopics.map((w, i) => (
                     <li key={w.topicId} className="list-row msg-in relative block overflow-hidden ps-4" style={{ animationDelay: `${i * 50}ms` }}>
-                      <span aria-hidden className="tone-amber absolute inset-y-0 start-0 w-1" />
+                      <span aria-hidden className="tone-sun absolute inset-y-0 start-0 w-1" />
                       <p className="text-sm font-semibold text-ink"><bdi>{w.title}</bdi></p>
                       <p className="text-xs text-muted"><bdi>{w.courseTitle}</bdi></p>
                       <p className="mt-1 flex items-center gap-1 text-xs font-medium text-warning">
-                        <AlertTriangle size={12} aria-hidden />
+                        <AlertTriangle size={15} aria-hidden />
                         {parts([w.openMistakes ? plural(pr.mistakesToFix, w.openMistakes) : null, w.lastQuizPercent !== null ? fill(pr.lastQuiz, { n: w.lastQuizPercent }) : null])}
                       </p>
                     </li>
@@ -183,11 +183,11 @@ function ThisWeek({ p }: { p: Progress }) {
           <span className="text-lg font-bold">{Math.min(pct, 999)}%</span>
         </ProgressRing>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/95"><TrendingUp size={14} aria-hidden className="rtl:-scale-x-100" /> {pr.thisWeek}</p>
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/95"><TrendingUp size={17} aria-hidden className="rtl:-scale-x-100" /> {pr.thisWeek}</p>
           <p className="mt-1 text-lg font-bold leading-snug sm:text-xl">{line}</p>
           {p.totals.streak > 1 && (
             <p className="mt-2 inline-flex items-center gap-1.5 glass-btn rounded-full px-2.5 py-1 text-xs font-semibold">
-              <Flame size={13} className="text-gold" aria-hidden /> {plural(pr.streak, p.totals.streak)}
+              <Flame size={16} className="text-gold" aria-hidden /> {plural(pr.streak, p.totals.streak)}
             </p>
           )}
         </div>
@@ -210,7 +210,7 @@ function WeeklyChart({ p }: { p: Progress }) {
   return (
     <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
-        <PanelHead icon={Clock} title={pr.chartTitle} className="flex-1" />
+        <PanelHead icon={Clock} tone="blue" title={pr.chartTitle} className="flex-1" />
         <span className="flex items-center gap-1.5 text-xs text-muted">
           <span className="inline-block w-4 border-t-2 border-dashed border-gold" aria-hidden />
           {fill(pr.target, { time: dur(p.weeklyTarget) })}
@@ -286,7 +286,7 @@ function Activity({ p }: { p: Progress }) {
   return (
     <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
-        <PanelHead icon={CalendarDays} title={pr.studyDays} className="flex-1" />
+        <PanelHead icon={CalendarDays} tone="emerald" title={pr.studyDays} className="flex-1" />
         <span className="flex items-center gap-1 text-xs text-muted">
           {pr.less}{LEVELS.map((c) => <span key={c} className={`h-2.5 w-2.5 rounded-sm ${c}`} aria-hidden />)}{pr.more}
         </span>
@@ -340,6 +340,6 @@ function CourseRow({ c, i }: { c: ProgressCourse; i: number }) {
   );
 }
 
-function Header({ icon, title, href, link }: { icon: LucideIcon; tone?: Tone; title: string; href: string; link: string }) {
-  return <PanelHead icon={icon} title={title} aside={link} href={href} className="px-5 pt-5" />;
+function Header({ icon, tone, title, href, link }: { icon: IconType; tone?: Tone; title: string; href: string; link: string }) {
+  return <PanelHead icon={icon} tone={tone} title={title} aside={link} href={href} className="px-5 pt-5" />;
 }

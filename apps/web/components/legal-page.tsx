@@ -1,7 +1,8 @@
-import { ArrowRight, Languages } from 'lucide-react';
+import { ArrowRight, Languages } from '@/components/icons';
 import Link from 'next/link';
 import { getI18n } from '@/lib/i18n/server';
 import { LanguageMenu } from './language-switcher';
+import { Logo } from '@/components/logo';
 
 /** Who to write to about privacy and the terms. Set NEXT_PUBLIC_CONTACT_EMAIL where the website is built (Vercel). */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
@@ -17,7 +18,7 @@ export function Contact() {
 export function SiteBrand({ dark = false }: { dark?: boolean }) {
   return (
     <Link href="/" className="group inline-flex items-center gap-2.5">
-      <img src="/emblem.png" alt="" width={36} height={36} className={`size-9 rounded-xl shadow-sm transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105 ${dark ? 'ring-1 ring-white/25' : 'ring-1 ring-line'}`} />
+      <Logo className="size-10 transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105" />
       <span className={`text-base font-extrabold tracking-[0.14em] ${dark ? 'text-white' : 'text-ink'}`}>ZANORA</span>
     </Link>
   );
@@ -39,7 +40,7 @@ export async function SiteHeader({ dark = false }: { dark?: boolean }) {
             href="/sign-in"
             className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-semibold transition-colors ${dark ? 'glass-btn text-white' : 'btn-primary'}`}
           >
-            {t.site.signIn} <ArrowRight size={15} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
+            {t.site.signIn} <ArrowRight size={18} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
           </Link>
         </nav>
       </div>
@@ -92,7 +93,7 @@ export async function LegalPage({ title, children }: { title: string; children: 
         <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink">{title}</h1>
         {lang !== 'en' && (
           <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-bg-subtle px-3 py-2 text-sm text-muted">
-            <Languages size={16} aria-hidden className="mt-0.5 shrink-0" />
+            <Languages size={19} aria-hidden className="mt-0.5 shrink-0" />
             {t.site.englishOnly}
           </p>
         )}

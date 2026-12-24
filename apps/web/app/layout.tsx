@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Noto_Kufi_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
+import { Figtree, JetBrains_Mono, Noto_Kufi_Arabic } from 'next/font/google';
 import localFont from 'next/font/local';
 import { ArabicMarks } from '@/components/arabic-marks';
 import { ErrorWatch } from '@/components/error-watch';
@@ -14,7 +14,7 @@ import { getLang } from '@/lib/i18n/server';
 import { THEME_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
-const latin = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-latin' });
+const latin = Figtree({ subsets: ['latin'], variable: '--font-latin' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' });
 // Arabic and Kurdish (Sorani and Badini) letters: Speda, by Rabar Arkan Design, used in ZANORA with the designer's permission.
 // The files are used exactly as supplied (no subsetting or changes). Speda only answers for Arabic-script characters, so
@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The phone's status bar has the colour of the top of the sky (the theme code switches it for a chosen mode or colour theme). */
 export const viewport: Viewport = {
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#d5ddfb' }, { media: '(prefers-color-scheme: dark)', color: '#0a1030' }],
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#cfdbff' }, { media: '(prefers-color-scheme: dark)', color: '#0d1536' }],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

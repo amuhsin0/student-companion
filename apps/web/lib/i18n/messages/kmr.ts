@@ -913,7 +913,6 @@ export const kmr: Messages = {
     emptyBody: 'دەمێ زانکۆیا تە تە بۆ کۆرسێن خۆ زێدە دکەت، دێ وانێن ئەڤرۆ، ژڤان و دانیشتنێن خواندنا خۆ بینی.',
     now: 'نوکە',
     next: 'یا پاشی',
-    nextLine: '{when}: {title} · {time}',
     ringLabel: 'ئەڤرۆ {done} ژ {planned} هاتیە خواندن',
     ofToday: 'ژ ئەڤرۆ',
     loading: 'ڕۆژا تە بار دبیت…',

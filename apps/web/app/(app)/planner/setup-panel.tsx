@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, GraduationCap, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, GraduationCap, Plus, SlidersHorizontal, X } from '@/components/icons';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -31,7 +31,7 @@ export function SetupPanel(props: Props) {
   const [tab, setTab] = useState<Tab>(props.courses.length ? 'deadlines' : 'courses');
   return (
     <aside className="h-fit card overflow-hidden" aria-label={u.aria}>
-      <PanelHead icon={SlidersHorizontal} title={u.title} hint={u.sub} className="px-5 pt-5" />
+      <PanelHead icon={SlidersHorizontal} tone="blue" title={u.title} hint={u.sub} className="px-5 pt-5" />
       <div role="tablist" className="mx-4 mt-3 flex gap-1 overflow-x-auto rounded-2xl bg-bg-subtle p-1 text-sm ring-1 ring-line">
         {TABS.map((id) => (
           <button
@@ -96,7 +96,7 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
           <p className="font-semibold text-ink"><bdi>{c.title}</bdi></p>
           <p className="text-xs text-muted">{parts([fill(u.difficultyN, { n: c.difficulty }), plural(u.topics, c.topics.length)])}</p>
         </div>
-        {c.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: c.title })} onClick={() => confirm(fill(u.deleteCourseConfirm, { title: c.title })) && act(() => client.removeCourse(c.id))} className="text-muted hover:text-error"><X size={15} /></button>}
+        {c.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: c.title })} onClick={() => confirm(fill(u.deleteCourseConfirm, { title: c.title })) && act(() => client.removeCourse(c.id))} className="text-muted hover:text-error"><X size={18} /></button>}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {c.topics.map((tp) => (
@@ -121,7 +121,7 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
         }}
       >
         <input aria-label={fill(u.newTopicAria, { title: c.title })} placeholder={u.addTopic} value={topic} onChange={(e) => setTopic(e.target.value)} className="input flex-1 py-1 text-xs" />
-        <button aria-label={u.addTopicAria} disabled={busy || !topic.trim()} className="btn-ghost"><Plus size={14} /></button>
+        <button aria-label={u.addTopicAria} disabled={busy || !topic.trim()} className="btn-ghost"><Plus size={17} /></button>
       </form>}
     </div>
   );
@@ -146,9 +146,9 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
     <div className="space-y-4">
       {!own.length ? (
         <Link href="/courses" className="group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-3 text-sm text-muted">
-          <span aria-hidden className="tone-emerald tone-shadow grid size-9 shrink-0 place-items-center rounded-xl text-white"><GraduationCap size={17} /></span>
+          <span aria-hidden className="tone-emerald tone-shadow grid size-9 shrink-0 place-items-center rounded-xl text-white"><GraduationCap size={20} /></span>
           <span className="min-w-0 flex-1">{u.deadlinesInCourses}</span>
-          <ArrowRight size={16} aria-hidden className="arrow-nudge shrink-0 text-blue rtl:-scale-x-100" />
+          <ArrowRight size={19} aria-hidden className="arrow-nudge shrink-0 text-blue rtl:-scale-x-100" />
         </Link>
       ) : <form
         className="space-y-2"
@@ -219,7 +219,7 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
                 ])}
               </p>
             </div>
-            {a.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: a.title })} onClick={() => act(() => client.removeAssessment(a.id))} className="text-muted hover:text-error"><X size={15} /></button>}
+            {a.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: a.title })} onClick={() => act(() => client.removeAssessment(a.id))} className="text-muted hover:text-error"><X size={18} /></button>}
           </li>
         ))}
         {!upcoming.length && <p className="text-muted">{u.noUpcoming}</p>}
@@ -267,7 +267,7 @@ function Timetable({ client, fixed, busy, act }: Props) {
         {weekly.map((f) => (
           <li key={f.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <span><b className="font-medium text-ink">{names.daysShort[f.weekday!]}</b> <span className="font-mono text-xs text-muted">{f.start}–{f.end}</span> {f.title}{f.travelMinutes ? <span className="text-xs text-muted">{t.common.dot}{fill(u.travelLine, { n: f.travelMinutes })}</span> : null}</span>
-            {f.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: f.title })} onClick={() => act(() => client.removeFixedEvent(f.id))} className="text-muted hover:text-error"><X size={15} /></button>}
+            {f.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: f.title })} onClick={() => act(() => client.removeFixedEvent(f.id))} className="text-muted hover:text-error"><X size={18} /></button>}
           </li>
         ))}
         {!weekly.length && <p className="text-muted">{u.noClasses}</p>}

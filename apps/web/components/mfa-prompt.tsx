@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { onMfaRequired } from '@/lib/auth';
@@ -54,7 +54,7 @@ export function MfaPrompt() {
       className="glass-float sheet-up m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl p-6 text-ink"
     >
       <div className="mb-3 flex items-center gap-2">
-        <ShieldCheck size={20} className="text-blue" aria-hidden />
+        <ShieldCheck size={23} className="text-blue" aria-hidden />
         <h2 id="mfa-title" className="font-semibold">{t.mfa.title}</h2>
       </div>
       {enabled === null && <p className="text-sm text-muted" role="status">{t.common.loading}</p>}

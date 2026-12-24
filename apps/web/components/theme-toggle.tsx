@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Monitor, Moon, Sun } from '@/components/icons';
 import { ACCENTS, TEXT_SIZES, useAccent, useTextSize, useTheme, type Accent, type TextSize, type ThemeChoice } from '@/lib/theme';
 import { useI18n } from './i18n-provider';
 
@@ -33,7 +33,7 @@ export function ThemeToggle({ wide = false }: { wide?: boolean }) {
             onClick={() => set(o.id)}
             className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors ${on ? 'text-ink' : 'text-muted hover:text-ink'}`}
           >
-            <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}><o.icon size={14} aria-hidden /></span>
+            <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}><o.icon size={17} aria-hidden /></span>
             {t.theme[o.key]}
           </button>
         );
@@ -97,7 +97,7 @@ export function AccentPicker() {
             className={`group flex items-center gap-2 rounded-2xl border py-1.5 ps-1.5 pe-3 text-xs font-semibold transition-colors ${on ? 'border-blue/50 bg-blue-pale text-ink' : 'border-line bg-surface text-muted hover:text-ink'}`}
           >
             <span aria-hidden className={`grid size-7 place-items-center rounded-full text-white transition-transform group-hover:scale-105 ${on ? 'ring-2 ring-blue ring-offset-2 ring-offset-surface-solid' : ''}`} style={{ backgroundImage: SWATCH[a] }}>
-              {on && <Check size={14} strokeWidth={3} />}
+              {on && <Check size={17} />}
             </span>
             {t.theme.accents[a]}
           </button>

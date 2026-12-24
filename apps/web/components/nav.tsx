@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  Bell, BookOpen, CalendarDays, ChevronsLeft, Flame, GraduationCap, LayoutDashboard, LineChart, Settings, Sparkles, type LucideIcon,
-} from 'lucide-react';
+  Bell, BookOpen, CalendarDays, ChevronsLeft, Flame, GraduationCap, LayoutDashboard, LineChart, Settings, Sparkles, type IconType,
+} from '@/components/icons';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -12,11 +12,12 @@ import { currentUniversity } from '@/lib/me';
 import { useProgress } from '@/lib/progress';
 import { useNavMini } from '@/lib/theme';
 import { useI18n } from './i18n-provider';
+import { Logo } from './logo';
 import { LanguageMenu } from './language-switcher';
 import { ThemeToggle } from './theme-toggle';
 import { UserMenu } from './user-menu';
 
-export const NAV_ICONS: Record<NavSlug, LucideIcon> = {
+export const NAV_ICONS: Record<NavSlug, IconType> = {
   dashboard: LayoutDashboard,
   planner: CalendarDays,
   courses: GraduationCap,
@@ -42,9 +43,9 @@ function Brand({ small = false }: { small?: boolean }) {
   const { t } = useI18n();
   return (
     <Link href="/dashboard" className="group flex min-w-0 items-center gap-2.5" aria-label={t.nav.goHome}>
-      <img src="/emblem.png" alt="" width={small ? 28 : 40} height={small ? 28 : 40} className={`${small ? 'size-7 rounded-lg' : 'size-10 rounded-2xl'} shrink-0 shadow-sm ring-1 ring-line transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105`} />
+      <Logo className={`${small ? 'size-10' : 'size-12'} transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105`} />
       <span className={`min-w-0 leading-tight ${small ? '' : 'nav-label'}`}>
-        <span className={`block font-extrabold tracking-[0.14em] text-ink ${small ? 'text-sm' : 'text-base'}`}>ZANORA</span>
+        <span className={`block font-extrabold tracking-[0.06em] text-ink ${small ? 'text-lg' : 'text-xl'}`}>ZANORA</span>
         {!small && <span className="block truncate text-2xs font-medium text-muted">{t.nav.studyCompanion}</span>}
       </span>
     </Link>
@@ -93,7 +94,7 @@ export function Sidebar() {
             title={mini ? t.nav.expand : t.nav.collapse}
             className="nav-fold grid size-8 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-bg-subtle hover:text-ink"
           >
-            <ChevronsLeft size={17} aria-hidden />
+            <ChevronsLeft size={20} aria-hidden />
           </button>
         </div>
         <p className="nav-label mb-2 px-3 text-2xs font-semibold uppercase tracking-wider text-muted/80">{t.nav.menu}</p>
@@ -120,7 +121,7 @@ export function Sidebar() {
                 }`}
               >
                 <span key={on ? 'on' : 'off'} className={`relative grid place-items-center ${on ? 'app-pop' : ''} ${tutor && !on ? 'app-tutor-glow' : ''}`}>
-                  <Icon size={19} aria-hidden className={tutor && !on ? 'text-ai' : undefined} />
+                  <Icon size={22} aria-hidden className={tutor && !on ? 'text-ai' : undefined} />
                   {item.slug === 'notifications' && unread > 0 && <span aria-hidden className="nav-dot absolute -end-1 -top-1 hidden size-2.5 rounded-full bg-error-fill ring-2 ring-surface-solid" />}
                 </span>
                 <span className="nav-label flex-1">{name}</span>
@@ -160,7 +161,7 @@ function StreakCard() {
   return (
     <Link href="/progress" title={plural(t.progress.streak, n)} className="nav-user group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-2.5 transition-colors hover:border-blue/30">
       <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl text-white ${n ? 'bg-gradient-to-br from-[#fb923c] to-[#f43f5e] shadow-[0_8px_18px_-8px_#f43f5e]' : 'bg-gradient-to-br from-[#94a3b8] to-[#64748b]'}`}>
-        <Flame size={18} className={n ? 'flame' : undefined} />
+        <Flame size={21} className={n ? 'flame' : undefined} />
       </span>
       <span className="nav-label min-w-0 flex-1 leading-tight">
         <span className="block text-sm font-bold text-ink">{n ? plural(t.progress.streak, n) : t.progress.dayStreak}</span>
@@ -183,7 +184,7 @@ export function BottomBar() {
         className="app-indicator pointer-events-none absolute start-1 top-0 flex h-full w-[calc((100%-0.5rem)/5)] justify-center"
         style={{ transform: `translateX(${Math.max(at, 0) * 100 * (dir === 'rtl' ? -1 : 1)}%)`, opacity: at < 0 ? 0 : 1 }}
       >
-        <span key={at} className="app-drop tone-navy mt-2 h-8 w-14 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_8px_20px_-8px_rgb(var(--accent-rgb))]" />
+        <span key={at} className="app-drop tone-navy mt-2 h-9 w-15 rounded-[14px] shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_8px_20px_-8px_rgb(var(--accent-rgb))]" />
       </span>
       {items.map((item) => {
         const Icon = NAV_ICONS[item.slug];
@@ -193,10 +194,10 @@ export function BottomBar() {
             key={item.slug}
             href={`/${item.slug}`}
             aria-current={on ? 'page' : undefined}
-            className={`relative flex flex-col items-center gap-1 pb-2 pt-2 text-[length:min(var(--text-2xs),0.76rem)] font-semibold transition-colors active:scale-95 ${on ? 'text-ink' : 'text-muted'}`}
+            className={`relative flex flex-col items-center gap-1 pb-2 pt-2 text-[length:min(var(--text-2xs),0.84rem,3.55vw)] font-bold rtl:text-[length:min(var(--text-2xs),0.76rem,3.2vw)] transition-colors active:scale-95 ${on ? 'text-ink' : 'text-muted'}`}
           >
-            <span key={on ? 'on' : 'off'} className={`grid h-8 place-items-center ${on ? 'app-hop text-white' : ''}`}>
-              <Icon size={20} aria-hidden />
+            <span key={on ? 'on' : 'off'} className={`grid h-9 place-items-center ${on ? 'app-hop text-white' : ''}`}>
+              <Icon size={27} aria-hidden />
             </span>
             <span className="max-w-full truncate px-0.5">{t.nav.items[item.slug].short}</span>
           </Link>
@@ -214,8 +215,8 @@ export function TopBar() {
   const items = NAV.filter((i) => !i.mobile);
   return (
     <header className="sticky top-0 z-20 px-3 pt-3 md:hidden">
-      <div className="glass-panel bar-forms relative isolate flex items-center gap-1 rounded-[22px] px-3 py-2">
-      <span aria-hidden className="bar-glass glass-panel absolute inset-0 -z-10 rounded-[22px]" />
+      <div className="glass-panel bar-forms relative isolate flex items-center gap-2 rounded-[24px] px-2.5 py-2">
+      <span aria-hidden className="bar-glass glass-panel absolute inset-0 -z-10 rounded-[24px]" />
       <span className="flex-1">
         <Brand small />
       </span>
@@ -225,11 +226,11 @@ export function TopBar() {
         const name = t.nav.items[item.slug].label;
         const label = item.slug === 'notifications' && unread ? fill(t.nav.labelUnread, { label: name, n: unread }) : name;
         return (
-          <Link key={item.slug} href={`/${item.slug}`} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative grid h-9 w-9 place-items-center rounded-xl transition-colors ${on ? 'tone-navy text-white shadow-md' : 'text-muted hover:bg-bg-subtle hover:text-ink'}`}>
+          <Link key={item.slug} href={`/${item.slug}`} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative grid size-11 place-items-center rounded-2xl transition-colors ${on ? 'tone-navy tone-shadow text-white' : 'bg-surface text-ink ring-1 ring-line'}`}>
             <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}>
-              <Icon size={19} aria-hidden />
+              <Icon size={25} aria-hidden />
             </span>
-            {item.slug === 'notifications' && <Badge n={unread} className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-3xs" />}
+            {item.slug === 'notifications' && <Badge n={unread} className="absolute -end-1.5 -top-1.5" />}
           </Link>
         );
       })}

@@ -1,9 +1,7 @@
 'use client';
 
 // Calls to the API's /notifications routes, and the unread count shown beside the bell.
-import { BookOpen, Bot, ClipboardList, GraduationCap, Megaphone, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Tone } from '@/components/ui';
 import { api } from './auth';
 import { currentUniversity } from './me';
 
@@ -15,14 +13,6 @@ export interface AppNotification {
   urgent: boolean;
   read: boolean; createdAt: string;
 }
-/** Each kind's icon and colour. The pictures on phone notifications (public/notify) are the same. */
-export const NOTIFICATION_LOOK: Record<NotificationKind, { icon: LucideIcon; tone: Tone }> = {
-  study: { icon: BookOpen, tone: 'blue' },
-  exam: { icon: GraduationCap, tone: 'rose' },
-  assignment: { icon: ClipboardList, tone: 'amber' },
-  course: { icon: Megaphone, tone: 'emerald' },
-  ai_budget: { icon: Bot, tone: 'violet' },
-};
 /** How long before a planned session its reminder can come, in minutes. The same list as the API's. */
 export const STUDY_LEADS = [0, 5, 10, 15, 30, 60];
 export interface NotificationPrefs {

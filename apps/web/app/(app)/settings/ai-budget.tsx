@@ -1,6 +1,6 @@
 'use client';
 
-import { Bot } from 'lucide-react';
+import { Bot } from '@/components/icons';
 import { PanelHead } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -41,7 +41,7 @@ export function AiBudgetCard({ uni, name }: { uni: string; name: string }) {
 
   return (
     <section id="ai-budget" className="overflow-hidden card">
-      <PanelHead icon={Bot} title={fill(ts.budgetTitle, { name })} hint={ts.budgetHint} className="px-5 pt-5" />
+      <PanelHead icon={Bot} tone="violet" title={fill(ts.budgetTitle, { name })} hint={ts.budgetHint} className="px-5 pt-5" />
       <div className="space-y-3 px-5 pb-5 pt-4">
         {b === undefined ? (
           <p className="text-sm text-muted" role="status">{t.common.loading}</p>

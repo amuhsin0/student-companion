@@ -1,6 +1,6 @@
 'use client';
 
-import { BellRing, Check, X } from 'lucide-react';
+import { BellRing, Check, X } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { appPush } from '@/lib/alarm';
 import { usePush } from '@/lib/use-push';
@@ -59,7 +59,7 @@ export function ReminderPrompt({ className = '' }: { className?: string }) {
 
   return (
     <section className={`card fade-in relative flex flex-wrap items-center gap-4 overflow-hidden p-5 ${className}`} aria-labelledby="reminder-prompt">
-      <span aria-hidden className="tone-amber grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-md"><BellRing size={22} /></span>
+      <span aria-hidden className="tone-sun on-tone tone-shadow grid size-12 shrink-0 place-items-center rounded-2xl"><BellRing size={25} /></span>
       <div className="min-w-0 flex-[1_1_16rem]">
         <h2 id="reminder-prompt" className="text-md font-bold text-ink">{ts.promptTitle}</h2>
         <p className="mt-0.5 text-sm text-muted">{about}</p>
@@ -67,17 +67,17 @@ export function ReminderPrompt({ className = '' }: { className?: string }) {
         {error && <p role="alert" className="mt-1 text-xs text-error">{error}</p>}
       </div>
       {done ? (
-        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-success" role="status"><Check size={16} aria-hidden />{ts.promptDone}</span>
+        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-success" role="status"><Check size={19} aria-hidden />{ts.promptDone}</span>
       ) : (
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button" disabled={busy} className="btn-primary"
             onClick={() => void turnOn()}
           >
-            <BellRing size={15} aria-hidden />{state === 'app-blocked' ? tp.deviceSettings : state === 'asking' ? tp.deviceAgain : ts.promptOn}
+            <BellRing size={18} aria-hidden />{state === 'app-blocked' ? tp.deviceSettings : state === 'asking' ? tp.deviceAgain : ts.promptOn}
           </button>
           <button type="button" onClick={later} className="btn-ghost">{ts.promptLater}</button>
-          <button type="button" aria-label={t.common.close} onClick={later} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-bg-subtle hover:text-ink sm:hidden"><X size={16} aria-hidden /></button>
+          <button type="button" aria-label={t.common.close} onClick={later} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-bg-subtle hover:text-ink sm:hidden"><X size={19} aria-hidden /></button>
         </div>
       )}
     </section>

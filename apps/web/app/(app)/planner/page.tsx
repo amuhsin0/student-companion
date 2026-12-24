@@ -3,7 +3,7 @@
 import {
   AlarmClock, AlertTriangle, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, GraduationCap, GripVertical, ListChecks,
   Lock, MoveRight, Play, Plus, RefreshCw, Target, Timer, Trash2,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MinutesPicker } from '@/components/focus-timer';
 import { useI18n } from '@/components/i18n-provider';
@@ -140,16 +140,16 @@ function Planner({ uni }: { uni: string }) {
           onChange={setView}
           options={[{ id: 'day', label: p.day, icon: CalendarClock }, { id: 'week', label: p.week, icon: CalendarRange }]}
         />
-        <div className="flex items-center rounded-xl border border-line bg-surface p-1 text-sm shadow-sm">
-          <button aria-label={p.previous} onClick={() => setAnchor(addDays(anchor, -step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronLeft size={16} className="rtl:-scale-x-100" /></button>
-          <button onClick={() => setAnchor(plan.today)} className={`rounded-lg px-2.5 py-1 font-semibold transition-colors hover:bg-bg-subtle ${anchor === plan.today ? 'text-blue' : 'text-ink'}`}>{t.calendar.today}</button>
-          <button aria-label={p.next} onClick={() => setAnchor(addDays(anchor, step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronRight size={16} className="rtl:-scale-x-100" /></button>
+        <div className="flex items-center rounded-2xl border border-line bg-surface p-1 text-sm shadow-sm">
+          <button aria-label={p.previous} onClick={() => setAnchor(addDays(anchor, -step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronLeft size={19} className="rtl:-scale-x-100" /></button>
+          <button onClick={() => setAnchor(plan.today)} className={`rounded-lg px-2 py-1.5 font-bold transition-colors hover:bg-bg-subtle ${anchor === plan.today ? 'text-blue' : 'text-ink'}`}>{t.calendar.today}</button>
+          <button aria-label={p.next} onClick={() => setAnchor(addDays(anchor, step))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><ChevronRight size={19} className="rtl:-scale-x-100" /></button>
         </div>
-        <button onClick={() => act(() => client.replan())} disabled={busy} className="btn-ghost py-2">
-          <RefreshCw size={15} className={busy ? 'animate-spin' : undefined} aria-hidden /> {p.replan}
+        <button onClick={() => act(() => client.replan())} disabled={busy} className="btn-ghost py-2.5 max-sm:px-2.5">
+          <RefreshCw size={18} className={busy ? 'animate-spin' : undefined} aria-hidden /> {p.replan}
         </button>
-        <button onClick={openAlarms} className="btn-ghost py-2"><AlarmClock size={15} aria-hidden /> {t.alarm.title}</button>
-        <button onClick={() => openFocus()} className="btn-primary"><Timer size={16} aria-hidden /> {t.focus.title}</button>
+        <button onClick={openAlarms} className="btn-ghost py-2.5 max-sm:px-2.5"><AlarmClock size={18} aria-hidden /> {t.alarm.title}</button>
+        <button onClick={() => openFocus()} className="btn-primary max-sm:px-3"><Timer size={19} aria-hidden /> {t.focus.title}</button>
       </PageHeader>
 
       <StatRow>
@@ -163,7 +163,7 @@ function Planner({ uni }: { uni: string }) {
 
       {plan.atRisk.length > 0 && (
         <div className="mb-4 flex gap-3 rounded-2xl border border-warning/30 bg-gold-soft/60 p-4 text-sm text-ink" role="alert">
-          <IconTile icon={AlertTriangle} tone="amber" size="sm" />
+          <IconTile icon={AlertTriangle} tone="sun" size="sm" />
           <div>
             <p className="font-semibold">{p.notEnoughTime}</p>
             <ul className="mt-1 space-y-0.5">
@@ -301,7 +301,7 @@ function Day(props: {
               <li key={'f' + r.b.id} className="list-row msg-in text-sm text-muted sm:gap-4" style={{ animationDelay: `${80 + i * 40}ms` }}>
                 <span className="hidden w-24 shrink-0 font-mono text-xs font-bold sm:block">{r.b.start}–{r.b.end}</span>
                 <span aria-hidden className="w-1 self-stretch rounded-full bg-[#94a3b8]" />
-                <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-surface ring-1 ring-line"><CalendarClock size={14} aria-hidden /></span>
+                <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-surface ring-1 ring-line"><CalendarClock size={17} aria-hidden /></span>
                 <span className="min-w-0">
                   <span className="block font-mono text-2xs sm:hidden">{r.b.start}–{r.b.end}</span>
                   <span className="font-medium text-ink"><bdi>{r.b.title}</bdi></span>
@@ -349,7 +349,7 @@ function Session({ it, index, past, now, startable, courseName, busy, onToggle, 
   const [toStart, setToStart] = useState(it.start);
   const start = startable && !it.done && (
     <button aria-label={fill(t.focus.startAria, { title: it.title })} onClick={() => openFocus({ target: { itemId: it.id, title: it.title, courseId: it.courseId }, minutes: it.minutes })} className="btn-primary px-2.5 py-1.5 text-xs">
-      <Play size={13} fill="currentColor" aria-hidden /> {t.focus.start}
+      <Play size={16} aria-hidden /> {t.focus.start}
     </button>
   );
   return (
@@ -385,17 +385,17 @@ function Session({ it, index, past, now, startable, courseName, busy, onToggle, 
           </span>
           {it.locked && (
             <button aria-label={p.unlock} title={p.lockedTitle} onClick={() => onUnlock(it)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink">
-              <Lock size={14} />
+              <Lock size={17} />
             </button>
           )}
           {!it.done && (
             <button aria-label={fill(p.moveAria, { title: it.title })} aria-expanded={moving} title={p.moveTitle} onClick={() => setMoving(!moving)} className={`rounded-lg p-1.5 transition-colors hover:bg-surface hover:text-ink ${moving ? 'bg-surface text-blue' : 'text-muted'}`}>
-              <MoveRight size={14} className="rtl:-scale-x-100" />
+              <MoveRight size={17} className="rtl:-scale-x-100" />
             </button>
           )}
           {it.source === 'student' && (
             <button aria-label={fill(p.removeAria, { title: it.title })} onClick={() => onRemove(it)} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error">
-              <Trash2 size={14} />
+              <Trash2 size={17} />
             </button>
           )}
         </div>
@@ -449,12 +449,12 @@ function AddOwn({ date, busy, onAdd, defaultStart, onStartNow }: {
       <MinutesPicker value={minutes} onChange={setMinutes} min={5} />
       <div className="flex flex-wrap items-center gap-2">
         {onStartNow && (
-          <button type="button" disabled={!minutes} onClick={() => onStartNow(name, minutes) && setTitle('')} className="btn-primary"><Play size={14} fill="currentColor" aria-hidden /> {t.focus.startNow}</button>
+          <button type="button" disabled={!minutes} onClick={() => onStartNow(name, minutes) && setTitle('')} className="btn-primary"><Play size={17} aria-hidden /> {t.focus.startNow}</button>
         )}
-        <span className="flex items-center gap-2 text-sm text-muted @2xl:ms-auto">
+        <span className="flex flex-wrap items-center gap-2 text-sm text-muted @2xl:ms-auto">
           {onStartNow ? t.focus.orAt : t.focus.at}
           <input aria-label={p.start} type="time" required value={start} onChange={(e) => setStart(e.target.value)} className="input w-32 py-1.5" />
-          <button disabled={busy || !minutes} className={onStartNow ? 'btn-ghost' : 'btn-primary'}><Plus size={15} aria-hidden /> {t.common.add}</button>
+          <button disabled={busy || !minutes} className={onStartNow ? 'btn-ghost' : 'btn-primary'}><Plus size={18} aria-hidden /> {t.common.add}</button>
         </span>
       </div>
     </form>
@@ -475,7 +475,7 @@ function Week({ days, plan, fixed, onPick, onMove }: {
   const [over, setOver] = useState<string | null>(null);
   return (
     <>
-      <p className="mb-3 flex items-center gap-1.5 text-xs text-muted"><GripVertical size={13} aria-hidden className="shrink-0" /> {p.dragHint}</p>
+      <p className="mb-3 flex items-center gap-1.5 text-xs text-muted"><GripVertical size={16} aria-hidden className="shrink-0" /> {p.dragHint}</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
         {days.map((d, i) => {
           const items = plan.items.filter((x) => x.date === d);
@@ -513,7 +513,7 @@ function Week({ days, plan, fixed, onPick, onMove }: {
                     title={x.title}
                     className={`flex items-start gap-1 rounded-lg px-2 py-1 text-2xs leading-snug transition-transform ${x.done ? 'text-muted line-through' : `cursor-grab hover:-translate-y-px active:cursor-grabbing ${x.source === 'student' ? 'bg-blue-pale text-blue' : kindTone(x.kind)}`}`}
                   >
-                    {!x.done && <GripVertical size={10} className="mt-0.5 shrink-0 opacity-50" aria-hidden />}
+                    {!x.done && <GripVertical size={13} className="mt-0.5 shrink-0 opacity-50" aria-hidden />}
                     {x.locked && <Lock size={9} className="mt-0.5 shrink-0" aria-label={p.locked} />}
                     <span className="line-clamp-2 break-words"><span className="font-mono">{x.start}</span> {x.title}</span>
                   </li>

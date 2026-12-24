@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, CornerDownLeft, Moon, Search, Sun, X } from 'lucide-react';
+import { Bell, CornerDownLeft, Moon, Search, Sun, X } from '@/components/icons';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -45,7 +45,7 @@ export function DesktopTopBar() {
     <header className="glass-panel mb-6 hidden items-center gap-3 rounded-[22px] py-2.5 pe-3 ps-5 md:flex">
       {Icon && (
         <span aria-hidden className="tone-navy grid size-9 shrink-0 place-items-center rounded-xl text-white">
-          <Icon size={18} />
+          <Icon size={21} />
         </span>
       )}
       <div className="min-w-0">
@@ -58,12 +58,12 @@ export function DesktopTopBar() {
         aria-haspopup="dialog"
         className="ms-auto hidden min-w-64 items-center gap-2 rounded-full border border-line bg-bg-subtle px-4 py-2 text-sm text-muted transition-colors hover:border-blue/40 hover:text-ink lg:flex"
       >
-        <Search size={16} aria-hidden />
+        <Search size={19} aria-hidden />
         <span className="flex-1 text-start">{t.nav.searchPlaceholder}</span>
         <kbd dir="ltr" className="rounded-md border border-line px-1.5 py-px font-sans text-2xs">Ctrl K</kbd>
       </button>
       <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.searchLabel} className="ms-auto grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink lg:hidden">
-        <Search size={18} aria-hidden />
+        <Search size={21} aria-hidden />
       </button>
       <LanguageMenu iconOnly className="!size-10 !rounded-[13px]" />
       <ModeButton />
@@ -72,7 +72,7 @@ export function DesktopTopBar() {
         aria-label={unread ? fill(t.nav.labelUnread, { label: t.nav.items.notifications.label, n: unread }) : t.nav.items.notifications.label}
         className="relative grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink transition-colors hover:border-blue/40"
       >
-        <Bell size={18} aria-hidden />
+        <Bell size={21} aria-hidden />
         {unread > 0 && <span aria-hidden className="absolute end-2.5 top-2.5 size-2 rounded-full bg-spark ring-[3px] ring-surface-solid" />}
       </Link>
       <Link href="/settings" aria-label={t.nav.items.settings.label} title={name} className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-fill-2 to-blue-fill text-sm font-bold text-white shadow-sm">
@@ -103,7 +103,7 @@ function ModeButton() {
       title={t.nav.switchTheme}
       className="grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink transition-colors hover:border-blue/40"
     >
-      <span key={dark ? 'd' : 'l'} className="app-pop">{dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</span>
+      <span key={dark ? 'd' : 'l'} className="app-pop">{dark ? <Sun size={21} aria-hidden /> : <Moon size={21} aria-hidden />}</span>
     </button>
   );
 }
@@ -145,7 +145,7 @@ function CommandMenu({ onClose }: { onClose: () => void }) {
         className="glass-float menu-in relative w-full max-w-lg overflow-hidden rounded-3xl"
       >
         <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search size={18} aria-hidden className="shrink-0 text-muted" />
+          <Search size={21} aria-hidden className="shrink-0 text-muted" />
           <input
             ref={input}
             value={q}
@@ -159,7 +159,7 @@ function CommandMenu({ onClose }: { onClose: () => void }) {
             className="h-14 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted focus-visible:outline-none"
           />
           <button type="button" onClick={onClose} aria-label={t.nav.closeSearch} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg-subtle hover:text-ink">
-            <X size={16} aria-hidden />
+            <X size={19} aria-hidden />
           </button>
         </div>
         <ul id="command-list" role="listbox" className="max-h-80 overflow-y-auto p-2">
@@ -175,9 +175,9 @@ function CommandMenu({ onClose }: { onClose: () => void }) {
                   onClick={() => go(i.slug)}
                   className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start text-sm font-medium transition-colors ${on ? 'bg-blue-pale text-ink' : 'text-muted'}`}
                 >
-                  <span aria-hidden className={`grid size-8 place-items-center rounded-xl ${on ? 'tone-navy text-white' : 'bg-bg-subtle'}`}><Icon size={16} /></span>
+                  <span aria-hidden className={`grid size-8 place-items-center rounded-xl ${on ? 'tone-navy text-white' : 'bg-bg-subtle'}`}><Icon size={19} /></span>
                   <span className="flex-1">{t.nav.items[i.slug].label}</span>
-                  {on && <CornerDownLeft size={14} aria-hidden className="text-muted rtl:-scale-x-100" />}
+                  {on && <CornerDownLeft size={17} aria-hidden className="text-muted rtl:-scale-x-100" />}
                 </button>
               </li>
             );

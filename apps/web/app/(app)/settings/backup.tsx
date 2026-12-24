@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, ArchiveRestore, Check, Download, ShieldCheck } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Download, ShieldCheck } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { PanelHead } from '@/components/ui';
@@ -60,20 +60,20 @@ export function BackupCard({ uni, email, onRestored }: { uni: string; email: str
 
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={Archive} title={ts.backupTitle} className="px-5 pt-5" />
+      <PanelHead icon={Archive} tone="blue" title={ts.backupTitle} className="px-5 pt-5" />
       <div className="space-y-4 px-5 pb-5 pt-4">
         <p className="flex items-start gap-2.5 rounded-2xl bg-success/10 p-3 text-sm text-ink">
-          <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-success" />
+          <ShieldCheck size={21} aria-hidden className="mt-0.5 shrink-0 text-success" />
           <span>{rich(ts.backupAccount, { email: <bdi className="font-medium">{email}</bdi> })}</span>
         </p>
         <div>
-          <button type="button" disabled={!!doing} onClick={() => void make()} className="btn-primary"><Download size={15} aria-hidden />{ts.backupMake}</button>
+          <button type="button" disabled={!!doing} onClick={() => void make()} className="btn-primary"><Download size={18} aria-hidden />{ts.backupMake}</button>
           <p className="mt-1.5 text-xs text-muted">{ts.backupMakeAbout}</p>
         </div>
         <div>
           {/* No list of file types: phones do not know this one, and would grey the backup out. */}
           <input ref={picker} type="file" aria-label={ts.backupRestore} className="sr-only" tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void restore(f); }} />
-          <button type="button" disabled={!!doing} onClick={() => picker.current?.click()} className="btn-ghost px-3 py-2"><ArchiveRestore size={15} aria-hidden />{ts.backupRestore}</button>
+          <button type="button" disabled={!!doing} onClick={() => picker.current?.click()} className="btn-ghost px-3 py-2"><ArchiveRestore size={18} aria-hidden />{ts.backupRestore}</button>
           <p className="mt-1.5 text-xs text-muted">{ts.backupRestoreAbout}</p>
         </div>
 
@@ -90,13 +90,13 @@ export function BackupCard({ uni, email, onRestored }: { uni: string; email: str
         )}
         {done && 'made' in done && (
           <div role="status" className="fade-in space-y-2">
-            <p className="flex items-start gap-1.5 text-sm text-ink"><Check size={16} aria-hidden className="mt-0.5 shrink-0 text-success" /><span>{rich(ts.backupDone, { name: <bdi dir="ltr" className="break-all font-medium">{done.made.name}</bdi>, size: fileSize(done.made.blob.size) })}</span></p>
-            <button type="button" onClick={() => void saveToDevice(done.made.blob, done.made.name)} className="btn-ghost text-xs"><Download size={13} aria-hidden />{t.files.saveToDevice}</button>
+            <p className="flex items-start gap-1.5 text-sm text-ink"><Check size={19} aria-hidden className="mt-0.5 shrink-0 text-success" /><span>{rich(ts.backupDone, { name: <bdi dir="ltr" className="break-all font-medium">{done.made.name}</bdi>, size: fileSize(done.made.blob.size) })}</span></p>
+            <button type="button" onClick={() => void saveToDevice(done.made.blob, done.made.name)} className="btn-ghost text-xs"><Download size={16} aria-hidden />{t.files.saveToDevice}</button>
           </div>
         )}
         {done && 'restored' in done && (
           <div role="status" className="fade-in space-y-1 text-sm text-ink">
-            <p className="flex items-start gap-1.5"><Check size={16} aria-hidden className="mt-0.5 shrink-0 text-success" /><span>{what(done.restored) ? fill(ts.backupRestored, { what: what(done.restored) }) : done.restored.missed ? null : ts.backupNothing}</span></p>
+            <p className="flex items-start gap-1.5"><Check size={19} aria-hidden className="mt-0.5 shrink-0 text-success" /><span>{what(done.restored) ? fill(ts.backupRestored, { what: what(done.restored) }) : done.restored.missed ? null : ts.backupNothing}</span></p>
             {done.restored.missed > 0 && <p className="text-warning">{fill(ts.backupMissed, { n: done.restored.missed, reason: err(done.restored.reason) })}</p>}
           </div>
         )}

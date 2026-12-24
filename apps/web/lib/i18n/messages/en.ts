@@ -923,7 +923,6 @@ export const en = {
     emptyBody: 'When your university adds you to its courses, you’ll see today’s classes, deadlines and study sessions.',
     now: 'Now',
     next: 'Next',
-    nextLine: '{when}: {title} · {time}',
     ringLabel: '{done} of {planned} studied today',
     ofToday: 'of today',
     loading: 'Loading your day…',

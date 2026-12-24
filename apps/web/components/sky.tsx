@@ -1,12 +1,12 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import { NAV } from '@/lib/nav';
 import { followDevice, paintBar } from '@/lib/theme';
 
 /**
- * The sky behind every screen: folds of light in the colour theme that keep flowing, drawn on a very small canvas that the
+ * The sky behind every screen, calm enough to read on: folds of light in the colour theme that keep flowing, drawn on a very small canvas that the
  * browser stretches (the light is soft anyway, so this costs a phone next to nothing).
  *
  * It answers what the student does. Every screen has its own shade of it, and going to another tab carries the sky along
@@ -92,7 +92,7 @@ function lookFor(slug: string): Look {
     uWarm: rgb(warm),
     uLight: dark ? mix(a, [0.75, 0.85, 1], 0.45) : [1, 1, 1],
     // How much colour, how bright the crest of a fold is, and how warm the horizon.
-    uKind: dark ? [0.48, 0.13, much * 0.12] : [0.42, 0.55, much * 0.38],
+    uKind: dark ? [0.34, 0.04, much * 0.08] : [0.36, 0.3, much * 0.26],
   };
 }
 
@@ -267,14 +267,6 @@ function start(canvas: HTMLCanvasElement) {
   };
 }
 
-/** Stars (dark) or motes of light (light): left %, top %, size in px. Three groups, which glimmer one after another. */
-const DOTS: [number, number, number][][] = [
-  [[6, 8, 2], [23, 31, 1.5], [41, 12, 2.5], [58, 44, 1.5], [74, 9, 2], [91, 27, 1.5], [14, 62, 2], [37, 78, 1.5], [66, 70, 2], [86, 88, 2.5], [49, 93, 1.5]],
-  [[11, 21, 1.5], [31, 5, 2], [52, 24, 1.5], [69, 33, 2.5], [83, 15, 1.5], [96, 48, 2], [4, 45, 2.5], [27, 54, 1.5], [55, 61, 2], [78, 58, 1.5], [18, 86, 2]],
-  [[17, 11, 2.5], [36, 40, 2], [47, 4, 1.5], [63, 18, 2], [88, 6, 2.5], [79, 39, 1.5], [9, 74, 1.5], [44, 66, 2.5], [71, 83, 1.5], [94, 71, 2], [60, 96, 2]],
-];
-const v = (vars: Record<string, string>) => vars as CSSProperties;
-
 export function Sky() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const sky = useRef<ReturnType<typeof start>>(null);
@@ -309,14 +301,6 @@ export function Sky() {
   return (
     <div aria-hidden className="sky">
       <canvas ref={canvas} />
-      <div className="sky-dots">
-        {DOTS.map((group, i) => (
-          <div key={i} className="sky-group" style={v({ '--d': `${i * -2.6}s` })}>
-            {group.map(([left, top, px]) => <i key={`${left}-${top}`} style={{ left: `${left}%`, top: `${top}%`, width: px, height: px }} />)}
-          </div>
-        ))}
-      </div>
-      <i className="sky-comet" />
     </div>
   );
 }

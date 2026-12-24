@@ -1,4 +1,4 @@
-import { Mic } from 'lucide-react';
+import { Mic } from '@/components/icons';
 import type { CSSProperties } from 'react';
 
 const BARS = [5, 9, 14, 8, 17, 12, 20, 10, 15, 7, 18, 13, 9, 16, 11, 19, 8, 13, 6, 10];
@@ -7,7 +7,7 @@ const BARS = [5, 9, 14, 8, 17, 12, 20, 10, 15, 7, 18, 13, 9, 16, 11, 19, 8, 13, 
 export function RecordingGlimpse({ title, of }: { title: string; of: string }) {
   return (
     <>
-      <p className="flex items-center gap-1.5 font-semibold text-[#7c3aed]"><Mic size={13} /> {title}</p>
+      <p className="flex items-center gap-1.5 font-semibold text-[#7c3aed]"><Mic size={16} /> {title}</p>
       <p className="mt-1 text-[#334155]">{of}</p>
       <p dir="ltr" className="mt-2 flex items-center gap-2">
         <span className="flex h-5 flex-1 items-center gap-[3px]">

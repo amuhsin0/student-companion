@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, GraduationCap, ImagePlus, Trash2 } from 'lucide-react';
+import { Check, GraduationCap, ImagePlus, Trash2 } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { COURSE_COLORS, coverUrl, type CourseColor } from '@/lib/courses';
 import { coverPhoto } from '@/lib/photo';
@@ -34,10 +34,9 @@ export function Cover({ color, photo, className = '', children }: { color: Cours
         </>
       ) : (
         <>
-          <span aria-hidden className="absolute -end-8 -top-10 size-32 rounded-full bg-white/10" />
+          <span aria-hidden className="absolute -end-8 -top-10 size-36 rounded-full bg-white/10" />
           <span aria-hidden className="absolute -bottom-12 end-20 size-24 rounded-full bg-white/10" />
-          <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.18)_1px,transparent_0)] [background-size:14px_14px] opacity-60" />
-          <GraduationCap aria-hidden size={70} strokeWidth={1.5} className="absolute -bottom-3 end-3 -rotate-12 text-white/25 transition-transform duration-500 motion-safe:group-hover:rotate-0 motion-safe:group-hover:scale-110" />
+          <GraduationCap aria-hidden size={70} className="absolute -bottom-3 end-3 -rotate-12 text-white/30 transition-transform duration-500 motion-safe:group-hover:rotate-0 motion-safe:group-hover:scale-110" />
           <Star className="sparkle absolute end-24 top-4 size-3 text-white/70" style={cssVars({ '--t': '3s' })} />
         </>
       )}
@@ -69,7 +68,7 @@ export function ColorPicker({ value, onChange }: { value: CourseColor; onChange:
             onClick={() => onChange(c)}
             className={`tone-${c} grid size-9 place-items-center rounded-full text-white transition-transform hover:scale-110 ${on ? 'ring-2 ring-blue ring-offset-2 ring-offset-surface-solid' : ''}`}
           >
-            {on && <Check size={16} strokeWidth={3} aria-hidden />}
+            {on && <Check size={19} aria-hidden />}
           </button>
         );
       })}
@@ -107,11 +106,11 @@ export function CoverPhotoButton({ has, onPick, onRemove, onError }: { has: bool
         }}
       />
       <button type="button" disabled={reading} onClick={() => input.current?.click()} className="btn-ghost px-3 py-2 text-sm font-semibold">
-        <ImagePlus size={16} aria-hidden />{reading ? co.readingPhoto : has ? co.changePhoto : co.usePhoto}
+        <ImagePlus size={19} aria-hidden />{reading ? co.readingPhoto : has ? co.changePhoto : co.usePhoto}
       </button>
       {has && (
         <button type="button" onClick={onRemove} className="btn-ghost px-3 py-2 text-sm font-semibold hover:text-error">
-          <Trash2 size={15} aria-hidden />{co.removePhoto}
+          <Trash2 size={18} aria-hidden />{co.removePhoto}
         </button>
       )}
     </div>

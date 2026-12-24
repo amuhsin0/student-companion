@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, GraduationCap, Languages, LogOut, MonitorSmartphone, Settings, Sparkles, SunMoon, User, type LucideIcon } from 'lucide-react';
+import { Check, GraduationCap, Languages, LogOut, MonitorSmartphone, Settings, Sparkles, SunMoon, User, type IconType } from '@/components/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useI18n } from '@/components/i18n-provider';
@@ -90,18 +90,18 @@ function Hero({ me }: { me: Me }) {
         <p dir="auto" className="truncate text-2xl font-extrabold text-white">{me.user.displayName || ts.noName}</p>
         <p className="truncate text-sm text-white"><bdi>{me.user.email}</bdi></p>
         <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-white">
-          <span className="glass-btn rounded-full px-2.5 py-1">{fill(ts.memberSince, { date: date(me.user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
-          {places.length > 0 && <span className="glass-btn rounded-full px-2.5 py-1"><bdi>{list([...new Set(places)])}</bdi></span>}
+          <span className="glass-btn rounded-xl px-2.5 py-1">{fill(ts.memberSince, { date: date(me.user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
+          {places.length > 0 && <span className="glass-btn rounded-xl px-2.5 py-1"><bdi>{list([...new Set(places)])}</bdi></span>}
         </p>
       </div>
     </section>
   );
 }
 
-function Card({ icon, title, hint, children }: { icon: LucideIcon; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
+function Card({ icon, tone, title, hint, children }: { icon: IconType; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={icon} title={title} hint={hint} className="px-5 pt-5" />
+      <PanelHead icon={icon} tone={tone} title={title} hint={hint} className="px-5 pt-5" />
       <div className="px-5 pb-5 pt-4">{children}</div>
     </section>
   );
@@ -144,7 +144,7 @@ function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
             <input id="name" dir="auto" value={name} maxLength={120} onChange={(e) => { setName(e.target.value); setState('idle'); }} className="input min-w-0 flex-1" />
             <button disabled={!changed || state === 'saving'} className="btn-primary">{state === 'saving' ? t.common.saving : t.common.save}</button>
           </div>
-          {state === 'saved' && <p className="fade-in mt-1 inline-flex items-center gap-1 text-xs font-medium text-success" role="status"><Check size={13} aria-hidden />{t.common.saved}</p>}
+          {state === 'saved' && <p className="fade-in mt-1 inline-flex items-center gap-1 text-xs font-medium text-success" role="status"><Check size={16} aria-hidden />{t.common.saved}</p>}
           {state !== 'idle' && state !== 'saved' && state !== 'saving' && <p className="mt-1 text-xs text-error" role="alert">{state}</p>}
         </div>
         <div>
@@ -168,7 +168,7 @@ function Language() {
 function Appearance() {
   const { t } = useI18n();
   return (
-    <Card icon={SunMoon} tone="amber" title={t.theme.label} hint={t.settings.appearanceHint}>
+    <Card icon={SunMoon} tone="sun" title={t.theme.label} hint={t.settings.appearanceHint}>
       <ThemeToggle wide />
       <h3 className="mt-5 text-sm font-semibold text-ink">{t.theme.textSize}</h3>
       <p className="mb-2.5 mt-0.5 text-xs text-muted">{t.theme.textSizeHint}</p>
@@ -195,14 +195,14 @@ function SignIn({ me }: { me: Me }) {
       <ul className="mb-4 space-y-2">
         {methods.map((m) => (
           <li key={m.label} className="flex items-center gap-3 text-sm">
-            <span className={`grid size-6 place-items-center rounded-full ${m.on ? 'bg-success-fill text-white' : 'bg-bg-subtle text-muted'}`} aria-hidden>{m.on ? <Check size={13} /> : null}</span>
+            <span className={`grid size-6 place-items-center rounded-full ${m.on ? 'bg-success-fill text-white' : 'bg-bg-subtle text-muted'}`} aria-hidden>{m.on ? <Check size={16} /> : null}</span>
             <span className="text-ink">{m.label}</span>
             <span className="text-muted">· {m.about}</span>
           </li>
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => void signOut()} className="btn-ghost"><LogOut size={15} aria-hidden className="rtl:-scale-x-100" />{t.account.signOut}</button>
+        <button onClick={() => void signOut()} className="btn-ghost"><LogOut size={18} aria-hidden className="rtl:-scale-x-100" />{t.account.signOut}</button>
         <button
           disabled={ending}
           onClick={async () => {
@@ -230,7 +230,7 @@ function Spaces({ me }: { me: Me }) {
       <ul className="space-y-3">
         {me.memberships.map((m) => (
           <li key={m.university.id + m.role} className="flex items-start gap-3 text-sm">
-            <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-xl ${m.university.kind === 'personal' ? 'bg-ai/10 text-ai' : 'bg-success/10 text-success'}`}>{m.university.kind === 'personal' ? <Sparkles size={15} /> : <GraduationCap size={15} />}</span>
+            <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-xl ${m.university.kind === 'personal' ? 'bg-ai/10 text-ai' : 'bg-success/10 text-success'}`}>{m.university.kind === 'personal' ? <Sparkles size={18} /> : <GraduationCap size={18} />}</span>
             <div>
               <p dir="auto" className="font-medium text-ink">{m.university.kind === 'personal' ? ts.personalName : m.university.name}</p>
               <p className="text-xs text-muted">

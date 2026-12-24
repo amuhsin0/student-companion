@@ -8,7 +8,7 @@
 // - While online, the app's pages and the code they need are kept on the device (by public/sw.js) after each new version
 //   and once a day, and the plan, the library and every course's details and file lists are read every few hours, so all
 //   of it opens offline.
-import { CloudAlert, CloudOff, CloudUpload, X } from 'lucide-react';
+import { CloudAlert, CloudOff, CloudUpload, X } from '@/components/icons';
 import { useEffect, useRef } from 'react';
 import { api, API_URL, type SessionUser } from '@/lib/auth';
 import { dismissChange, loadChanges, onChangeAdded, unfinishedChanges, useChanges } from '@/lib/changes';
@@ -154,8 +154,8 @@ export function OfflineSupport({ user }: { user: SessionUser }) {
       {(offline || pending > 0) && (
         <p role="status" data-offline-note className="glass-panel fade-in pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-ink shadow-[var(--shadow-md)]">
           {offline
-            ? <CloudOff size={15} aria-hidden className="shrink-0 text-muted" />
-            : <CloudUpload size={15} aria-hidden className={`shrink-0 text-blue ${going || changes.sending ? 'motion-safe:animate-pulse' : ''}`} />}
+            ? <CloudOff size={18} aria-hidden className="shrink-0 text-muted" />
+            : <CloudUpload size={18} aria-hidden className={`shrink-0 text-blue ${going || changes.sending ? 'motion-safe:animate-pulse' : ''}`} />}
           <span className="truncate">{text}</span>
         </p>
       )}
@@ -163,10 +163,10 @@ export function OfflineSupport({ user }: { user: SessionUser }) {
         const reason = err({ body: c.refused?.body });
         return (
           <div key={c.n} role="alert" className="glass-panel fade-in pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-2xl py-2 pe-2 ps-3.5 text-xs font-medium text-ink shadow-[var(--shadow-md)]">
-            <CloudAlert size={15} aria-hidden className="mt-1.5 shrink-0 text-error" />
+            <CloudAlert size={18} aria-hidden className="mt-1.5 shrink-0 text-error" />
             <p className="min-w-0 flex-1 break-words py-1">{c.label ? fill(t.offline.changeRefused, { name: c.label, reason }) : fill(t.offline.changeRefusedPlain, { reason })}</p>
             <button type="button" onClick={() => void dismissChange(c.n)} aria-label={t.common.close} className="grid size-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-bg-subtle hover:text-ink">
-              <X size={14} aria-hidden />
+              <X size={17} aria-hidden />
             </button>
           </div>
         );

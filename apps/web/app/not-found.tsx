@@ -1,4 +1,4 @@
-import { ArrowLeft, Compass } from 'lucide-react';
+import { ArrowLeft, Compass } from '@/components/icons';
 import Link from 'next/link';
 import { Star } from '@/components/ui';
 import { getI18n, titleFor } from '@/lib/i18n/server';
@@ -27,7 +27,7 @@ export default async function NotFound() {
             {t.common.goToDashboard}
           </Link>
           <Link href="/" className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/10">
-            <ArrowLeft size={16} aria-hidden className="rtl:-scale-x-100" /> {t.notFound.home}
+            <ArrowLeft size={19} aria-hidden className="rtl:-scale-x-100" /> {t.notFound.home}
           </Link>
         </div>
       </div>

@@ -1,8 +1,9 @@
 'use client';
 
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from '@/components/icons';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { announceUnreadChange, NOTIFICATION_LOOK, notificationsApi, STUDY_LEADS, type NotificationPrefs, type SavedPrefs } from '@/lib/notifications';
+import { NOTIFICATION_LOOK } from './notification-look';
+import { announceUnreadChange, notificationsApi, STUDY_LEADS, type NotificationPrefs, type SavedPrefs } from '@/lib/notifications';
 import { usePush } from '@/lib/use-push';
 import { useI18n } from './i18n-provider';
 import { ErrorNote, IconTile, PanelHead, Skeleton, Switch } from './ui';
@@ -52,7 +53,7 @@ export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: 
 
   return (
     <section className="card h-fit min-w-0 overflow-hidden" aria-label={tp.title}>
-      <PanelHead icon={SlidersHorizontal} title={tp.title} hint={tp.hint} className="px-5 pt-5" />
+      <PanelHead icon={SlidersHorizontal} tone="rose" title={tp.title} hint={tp.hint} className="px-5 pt-5" />
       {error && <div className="px-5 pt-3"><ErrorNote text={error} onRetry={p ? undefined : load} /></div>}
       {!p ? (
         !error && <div role="status" className="space-y-3 p-5"><span className="sr-only">{t.common.loading}</span><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>

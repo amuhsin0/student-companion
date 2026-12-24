@@ -1,6 +1,6 @@
 'use client';
 
-import { Mail } from 'lucide-react';
+import { Mail } from '@/components/icons';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { PanelHead } from '@/components/ui';
@@ -35,7 +35,7 @@ export function EmailCard({ email, on: initial }: { email: string; on: boolean }
 
   return (
     <section className="overflow-hidden card">
-      <PanelHead icon={Mail} title={ts.emailTitle} hint={ts.emailHint} className="px-5 pt-5" />
+      <PanelHead icon={Mail} tone="blue" title={ts.emailTitle} hint={ts.emailHint} className="px-5 pt-5" />
       <div className="space-y-3 px-5 pb-5 pt-4">
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 break-words text-sm text-ink">

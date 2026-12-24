@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, ShieldCheck, Smartphone } from 'lucide-react';
+import { Copy, Download, ShieldCheck, Smartphone } from '@/components/icons';
 import { PanelHead } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
@@ -53,7 +53,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <section id="two-step" className="scroll-mt-6 overflow-hidden card">
-      <PanelHead icon={ShieldCheck} title={ts.twoStepTitle} hint={<>{ts.twoStepHint} {isAdmin ? ts.twoStepAdmin : ts.twoStepStudent}</>} className="px-5 pt-5" />
+      <PanelHead icon={ShieldCheck} tone="emerald" title={ts.twoStepTitle} hint={<>{ts.twoStepHint} {isAdmin ? ts.twoStepAdmin : ts.twoStepStudent}</>} className="px-5 pt-5" />
       <div className="space-y-4 px-5 pb-5 pt-4">
         {!status && <p className="text-sm text-muted" role="status">{t.common.loading}</p>}
 
@@ -63,7 +63,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
             <p className="mt-0.5 text-xs text-muted">{ts.saveCodesBody}</p>
             <ul dir="ltr" className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-sm text-ink">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={() => navigator.clipboard?.writeText(codes.join('\n'))} className="btn-ghost px-3 py-1.5 text-sm"><Copy size={14} aria-hidden />{ts.copy}</button>
+              <button onClick={() => navigator.clipboard?.writeText(codes.join('\n'))} className="btn-ghost px-3 py-1.5 text-sm"><Copy size={17} aria-hidden />{ts.copy}</button>
               <button
                 onClick={() => {
                   const url = URL.createObjectURL(new Blob([`${ts.codesFile}\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
@@ -72,7 +72,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
                 }}
                 className="btn-ghost px-3 py-1.5 text-sm"
               >
-                <Download size={14} aria-hidden />{ts.download}
+                <Download size={17} aria-hidden />{ts.download}
               </button>
               <button onClick={() => setCodes(null)} className="btn-primary">{ts.savedThem}</button>
             </div>
@@ -81,7 +81,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
 
         {status && !status.enabled && !setup && (
           <button disabled={busy} onClick={() => run(async () => setSetup(await mfaApi.setup()))} className="btn-primary">
-            <Smartphone size={15} aria-hidden />{ts.setUp}
+            <Smartphone size={18} aria-hidden />{ts.setUp}
           </button>
         )}
 

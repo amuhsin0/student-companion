@@ -2,7 +2,7 @@
 
 import {
   BookOpen, Check, CircleHelp, Layers, NotebookPen, PencilLine, Play, Plus, RotateCcw, Search, Trash2, TriangleAlert, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Attachments } from '@/components/attachments';
 import { useI18n } from '@/components/i18n-provider';
@@ -247,7 +247,7 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
           {last && <p className="mt-1 text-sm text-white/75">{fill(tl.lastBack, { date: day(last.dueDate) })}</p>}
         </div>
         <div className="p-4">
-          <button onClick={onAdd} className="btn-ghost"><Plus size={15} aria-hidden /> {tl.addFlashcards}</button>
+          <button onClick={onAdd} className="btn-ghost"><Plus size={18} aria-hidden /> {tl.addFlashcards}</button>
         </div>
       </div>
     ) : (
@@ -255,7 +255,7 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
         <EmptyState
           title={tl.noDueTitle}
           body={last ? fill(tl.lastBack, { date: day(last.dueDate) }) : tl.noDueBody}
-          action={<button onClick={onAdd} className="btn-primary"><Plus size={15} aria-hidden /> {tl.addFlashcards}</button>}
+          action={<button onClick={onAdd} className="btn-primary"><Plus size={18} aria-hidden /> {tl.addFlashcards}</button>}
         />
       </div>
     );
@@ -290,7 +290,7 @@ function Review({ ctx, tick, onAdd }: { ctx: Ctx; tick: number; onAdd: () => voi
       <div className="mt-4">
         {!shown ? (
           <button onClick={() => setShown(true)} className="btn-primary w-full py-3" ref={focusInPlace}>
-            <RotateCcw size={16} aria-hidden /> {tl.showAnswer}
+            <RotateCcw size={19} aria-hidden /> {tl.showAnswer}
           </button>
         ) : (
           <div className="fade-in grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={tl.howWell}>
@@ -387,9 +387,9 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
           )}
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
           <button disabled={ctx.busy || (mode === 'one' ? !front.trim() || !back.trim() : !bulk.trim())} className="btn-primary w-full">
-            <Plus size={15} aria-hidden />{mode === 'one' ? tl.addCard : tl.addCards}
+            <Plus size={18} aria-hidden />{mode === 'one' ? tl.addCard : tl.addCards}
           </button>
-          {note && <p className="fade-in flex items-center gap-1.5 text-xs font-medium text-success" role="status"><Check size={14} aria-hidden /> {note}</p>}
+          {note && <p className="fade-in flex items-center gap-1.5 text-xs font-medium text-success" role="status"><Check size={17} aria-hidden /> {note}</p>}
         </form>
       </Panel>
 
@@ -413,7 +413,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
           <ul className="space-y-2 p-4">
             {shown.map((c, i) => (
               <li key={c.id} className="list-row msg-in items-start" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
-                <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-ai/10 text-ai"><Layers size={15} /></span>
+                <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-ai/10 text-ai"><Layers size={18} /></span>
                 <div className="min-w-0 flex-1">
                   <p dir="auto" className="text-sm font-semibold text-ink">{c.front}</p>
                   <p dir="auto" className="mt-0.5 text-sm text-muted">{c.back}</p>
@@ -427,7 +427,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
                   onClick={() => window.confirm(fill(tl.deleteCardConfirm, { front: short(c.front) })) && ctx.run(() => ctx.lib.removeCard(c.id))}
                   className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={17} />
                 </button>
               </li>
             ))}
@@ -451,7 +451,7 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   if (mode.kind === 'take') return <TakeQuiz ctx={ctx} quiz={mode.quiz} onClose={() => setMode({ kind: 'list' })} />;
 
   const topicName = (id: string | null) => ctx.courses.flatMap((c) => c.topics).find((tp) => tp.id === id)?.title;
-  const newQuiz = <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={15} aria-hidden />{tl.newQuiz}</button>;
+  const newQuiz = <button onClick={() => setMode({ kind: 'new' })} className="btn-primary"><Plus size={18} aria-hidden />{tl.newQuiz}</button>;
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5">
@@ -487,7 +487,7 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                     onClick={() => window.confirm(fill(tl.deleteQuizConfirm, { title: short(q.title) })) && ctx.run(() => ctx.lib.removeQuiz(q.id))}
                     className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={17} />
                   </button>
                 </div>
                 <div className="mt-4 flex items-end gap-3">
@@ -506,7 +506,7 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                     onClick={async () => { const quiz = await ctx.run(() => ctx.lib.quiz(q.id)); if (quiz) setMode({ kind: 'take', quiz }); }}
                     className="btn-ghost"
                   >
-                    <Play size={14} aria-hidden /> {q.last ? tl.retake : tl.take}
+                    <Play size={17} aria-hidden /> {q.last ? tl.retake : tl.take}
                   </button>
                 </div>
               </li>
@@ -564,7 +564,7 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
           <div className="flex items-center gap-3">
             <IconTile icon={PencilLine} tone="blue" size="sm" />
             <h2 className="flex-1 font-semibold text-ink">{tl.newQuiz}</h2>
-            <button type="button" onClick={cancel} aria-label={t.common.cancel} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={18} /></button>
+            <button type="button" onClick={cancel} aria-label={t.common.cancel} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-bg-subtle hover:text-ink"><X size={21} /></button>
           </div>
           <input dir="auto" aria-label={tl.quizTitle} placeholder={tl.quizTitlePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} className="input w-full" />
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
@@ -580,7 +580,7 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
                 <span className="tone-navy grid size-6 place-items-center rounded-lg text-2xs text-white">{i + 1}</span> {fill(tl.questionN, { n: i + 1 })}
               </span>
               {qs.length > 1 && (
-                <button type="button" aria-label={fill(tl.removeQuestion, { n: i + 1 })} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={14} /></button>
+                <button type="button" aria-label={fill(tl.removeQuestion, { n: i + 1 })} onClick={() => setQs((all) => all.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={17} /></button>
               )}
             </div>
             <textarea dir="auto" aria-label={fill(tl.questionN, { n: i + 1 })} placeholder={tl.questionPlaceholder} value={q.prompt} onChange={(e) => set(i, { prompt: e.target.value })} rows={2} className="input w-full" />
@@ -591,7 +591,7 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
                   <input type="radio" name={`answer-${i}`} aria-label={fill(tl.choiceRight, { n: k + 1 })} checked={q.answerIndex === k} onChange={() => set(i, { answerIndex: k })} className="size-4 shrink-0 accent-[var(--blue-fill)]" />
                   <input dir="auto" aria-label={fill(tl.choiceN, { n: k + 1 })} placeholder={fill(tl.choiceN, { n: k + 1 })} value={c} onChange={(e) => set(i, { choices: q.choices.map((x, j) => (j === k ? e.target.value : x)) })} className={`input flex-1 py-1 ${q.answerIndex === k ? 'border-success/50' : ''}`} />
                   {q.choices.length > 2 && (
-                    <button type="button" aria-label={fill(tl.removeChoice, { n: k + 1 })} onClick={() => set(i, { choices: q.choices.filter((_, j) => j !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })} className="rounded-lg p-1 text-muted transition-colors hover:text-error"><X size={14} /></button>
+                    <button type="button" aria-label={fill(tl.removeChoice, { n: k + 1 })} onClick={() => set(i, { choices: q.choices.filter((_, j) => j !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })} className="rounded-lg p-1 text-muted transition-colors hover:text-error"><X size={17} /></button>
                   )}
                 </div>
               ))}
@@ -605,8 +605,8 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
       ))}
 
       <div className="flex flex-wrap gap-2">
-        {qs.length < 50 && <button type="button" onClick={() => setQs((all) => [...all, blankQuestion()])} className="btn-ghost"><Plus size={15} aria-hidden />{tl.addQuestion}</button>}
-        <button disabled={ctx.busy || !ready} className="btn-primary"><Check size={15} aria-hidden /> {tl.saveQuiz}</button>
+        {qs.length < 50 && <button type="button" onClick={() => setQs((all) => [...all, blankQuestion()])} className="btn-ghost"><Plus size={18} aria-hidden />{tl.addQuestion}</button>}
+        <button disabled={ctx.busy || !ready} className="btn-primary"><Check size={18} aria-hidden /> {tl.saveQuiz}</button>
       </div>
     </form>
   );
@@ -668,7 +668,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
                 <legend className="mb-3 w-full">
                   <span className="flex items-start gap-3 font-semibold text-ink">
                     <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${r ? (r.correct ? 'bg-success-fill text-white' : 'bg-error-fill text-white') : answers[i] >= 0 ? 'tone-navy text-white' : 'bg-bg-subtle text-muted'}`}>
-                      {r ? (r.correct ? <Check size={14} /> : <X size={14} />) : i + 1}
+                      {r ? (r.correct ? <Check size={17} /> : <X size={17} />) : i + 1}
                     </span>
                     <span dir="auto" className="pt-0.5">{q.prompt}</span>
                     {r && <span className="sr-only">{r.correct ? tl.gotRight : tl.gotWrong}</span>}
@@ -692,7 +692,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
                       <label key={k} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm text-ink transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${r ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'} ${tone}`}>
                         <input type="radio" name={`q-${i}`} checked={picked} disabled={!!result} onChange={() => setAnswers((a) => a.map((x, j) => (j === i ? k : x)))} className="sr-only" />
                         <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-lg text-xs font-bold transition-colors ${right ? 'bg-success-fill text-white' : wrong ? 'bg-error-fill text-white' : picked ? 'tone-navy text-white' : 'bg-bg-subtle text-muted'}`}>
-                          {right ? <Check size={13} /> : wrong ? <X size={13} /> : tl.letters[k] ?? String(k + 1)}
+                          {right ? <Check size={16} /> : wrong ? <X size={16} /> : tl.letters[k] ?? String(k + 1)}
                         </span>
                         <span dir="auto" className="flex-1">{c}</span>
                         {right && <span className="sr-only">{tl.rightAnswer}</span>}
@@ -712,7 +712,7 @@ function TakeQuiz({ ctx, quiz, onClose }: { ctx: Ctx; quiz: Quiz; onClose: () =>
 
       {!result && (
         <button disabled={ctx.busy} onClick={check} className="btn-primary w-full py-3">
-          <Check size={16} aria-hidden /> {answers.includes(-1) ? plural(tl.unanswered, answers.filter((a) => a < 0).length) : tl.checkAnswers}
+          <Check size={19} aria-hidden /> {answers.includes(-1) ? plural(tl.unanswered, answers.filter((a) => a < 0).length) : tl.checkAnswers}
         </button>
       )}
     </div>
@@ -739,7 +739,7 @@ function QuizResult({ result, onRetry }: { result: AttemptResult; onRetry: () =>
       <div className="min-w-0 flex-1">
         <p className="text-lg font-bold text-ink">{fill(tl.youScored, { head, score: result.score, total: result.total })}</p>
         <p className="mt-1 text-sm text-muted">{more}</p>
-        <button onClick={onRetry} className="btn-ghost mt-3"><RotateCcw size={14} aria-hidden /> {t.common.tryAgain}</button>
+        <button onClick={onRetry} className="btn-ghost mt-3"><RotateCcw size={17} aria-hidden /> {t.common.tryAgain}</button>
       </div>
     </div>
   );
@@ -778,7 +778,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
           <input dir="auto" aria-label={tl.rightAnswerLabel} placeholder={tl.rightAnswerPlaceholder} value={form.rightAnswer} onChange={(e) => setForm({ ...form, rightAnswer: e.target.value })} className="input w-full" />
           <input dir="auto" aria-label={tl.noteLabel} placeholder={tl.notePlaceholder} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="input w-full" />
           <LabelPicker courses={ctx.courses} value={labels} onChange={setLabels} />
-          <button disabled={ctx.busy || !form.question.trim() || !form.rightAnswer.trim()} className="btn-primary w-full"><Plus size={15} aria-hidden /> {tl.addToNotebook}</button>
+          <button disabled={ctx.busy || !form.question.trim() || !form.rightAnswer.trim()} className="btn-primary w-full"><Plus size={18} aria-hidden /> {tl.addToNotebook}</button>
           <p className="text-xs text-muted">{tl.autoAdded}</p>
         </form>
       </Panel>
@@ -813,12 +813,12 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                   <div className="mt-2 grid gap-1.5 text-sm">
                     {m.wrongAnswer && (
                       <p className="flex items-start gap-2 rounded-lg bg-error/5 px-2.5 py-1.5">
-                        <X size={14} className="mt-0.5 shrink-0 text-error" aria-hidden />
+                        <X size={17} className="mt-0.5 shrink-0 text-error" aria-hidden />
                         <span><span className="text-muted">{tl.youSaid}</span><bdi className="text-ink">{m.wrongAnswer}</bdi></span>
                       </p>
                     )}
                     <p className="flex items-start gap-2 rounded-lg bg-success/5 px-2.5 py-1.5">
-                      <Check size={14} className="mt-0.5 shrink-0 text-success" aria-hidden />
+                      <Check size={17} className="mt-0.5 shrink-0 text-success" aria-hidden />
                       <span><span className="text-muted">{tl.right}</span><bdi className="font-medium text-ink">{m.rightAnswer}</bdi></span>
                     </p>
                   </div>
@@ -834,14 +834,14 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                     }}
                     className={m.resolved ? 'btn-ghost' : 'btn-primary'}
                   >
-                    {m.resolved ? <><RotateCcw size={14} aria-hidden /> {tl.reopen}</> : <><Check size={14} aria-hidden /> {tl.gotItNow}</>}
+                    {m.resolved ? <><RotateCcw size={17} aria-hidden /> {tl.reopen}</> : <><Check size={17} aria-hidden /> {tl.gotItNow}</>}
                   </button>
                   <button
                     aria-label={tl.deleteMistake}
                     onClick={() => window.confirm(tl.deleteMistakeConfirm) && ctx.run(() => ctx.lib.removeMistake(m.id))}
                     className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={17} />
                   </button>
                 </div>
               </li>
@@ -895,7 +895,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
     <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[20rem_1fr]">
       <Panel className="h-fit">
         <div className="space-y-2 border-b border-line p-3">
-          <button onClick={() => mayLeave() && edit('new')} className="btn-primary w-full"><Plus size={15} aria-hidden />{tl.newNote}</button>
+          <button onClick={() => mayLeave() && edit('new')} className="btn-primary w-full"><Plus size={18} aria-hidden />{tl.newNote}</button>
           <SearchBox label={tl.searchNotes} value={query} onChange={setQuery} />
         </div>
         {list === null && failed ? (
@@ -937,7 +937,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
             compact
             title={tl.pickNoteTitle}
             body={tl.pickNoteBody}
-            action={<button onClick={() => edit('new')} className="btn-primary"><Plus size={15} aria-hidden /> {tl.newNote}</button>}
+            action={<button onClick={() => edit('new')} className="btn-primary"><Plus size={18} aria-hidden /> {tl.newNote}</button>}
           />
         ) : (
           <>
@@ -966,7 +966,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
             </select>
             <textarea aria-label={tl.noteBody} dir="auto" placeholder={tl.bodyPlaceholder} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={16} className="input min-h-72 w-full flex-1 leading-relaxed" />
             <div className="flex flex-wrap items-center gap-2">
-              <button disabled={ctx.busy || !draft.title.trim()} className="btn-primary"><Check size={15} aria-hidden /> {t.common.save}</button>
+              <button disabled={ctx.busy || !draft.title.trim()} className="btn-primary"><Check size={18} aria-hidden /> {t.common.save}</button>
               {open !== 'new' && (
                 <button
                   type="button"
@@ -976,7 +976,7 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
                   }}
                   className="btn-ghost text-error"
                 >
-                  <Trash2 size={14} aria-hidden /> {t.common.delete}
+                  <Trash2 size={17} aria-hidden /> {t.common.delete}
                 </button>
               )}
               <span className="ms-auto text-xs text-muted" role="status">
@@ -1008,7 +1008,7 @@ function Panel({ children, className = '', style }: { children: React.ReactNode;
 function SearchBox({ label, value, onChange, className = '' }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
   return (
     <div className={`relative ${className}`}>
-      <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+      <Search size={18} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
       <input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="input w-full ps-9" />
     </div>
   );

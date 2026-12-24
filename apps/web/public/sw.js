@@ -16,6 +16,8 @@ const STATIC = 'zanora-static-v1';
 const DATA = 'zanora-data-v1';
 const KEEP = [SHELL, STATIC, DATA, 'zanora-files'];
 const OFFLINE = '/offline.html';
+// Fetched again whenever this file changes, so raise the number when one of them does. The kept pages stay.
+const FIRST = { version: 2, files: [OFFLINE, '/icon-192.png', '/badge.png'] };
 const SAVED_HEADER = 'x-zanora-saved';
 // Requests whose answers are never kept: signing in, file contents, downloads and exports, the AI tutor, live streams.
 const NOT_KEPT = [/^\/api\/auth\//, /^\/api\/push\//, /\/parts\//, /\/file$/, /\/export/, /\/tutor/, /\/health$/, /\/events/, /\/stream/];
@@ -23,7 +25,7 @@ const NOT_KEPT = [/^\/api\/auth\//, /^\/api\/push\//, /\/parts\//, /\/file$/, /\
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL)
-      .then((cache) => cache.addAll([OFFLINE, '/icon-192.png', '/badge.png']))
+      .then((cache) => cache.addAll(FIRST.files.map((file) => new Request(file, { cache: 'reload' }))))
       .catch(() => {})
       .then(() => self.skipWaiting()),
   );

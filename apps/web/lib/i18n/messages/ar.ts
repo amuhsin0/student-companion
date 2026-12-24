@@ -913,7 +913,6 @@ export const ar: Messages = {
     emptyBody: 'عندما تضيفك جامعتك إلى مقرراتها، سترى محاضرات اليوم ومواعيدك النهائية وجلساتك الدراسية.',
     now: 'الآن',
     next: 'التالي',
-    nextLine: '{when}: {title} · {time}',
     ringLabel: 'درست اليوم {done} من {planned}',
     ofToday: 'من اليوم',
     loading: 'جارٍ تحميل يومك…',
