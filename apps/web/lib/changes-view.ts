@@ -3,7 +3,7 @@
 // - which requests may wait at all (ROUTES): a person's own study data. Everything else needs the internet.
 // - the row each change makes, as the server would answer it (rowFor), and each screen's answer with them put in (show).
 // - how to recognise on the server what a lost answer had already saved (sameRow), so nothing is added twice.
-import type { CourseAssessment, CourseDetail, CourseSession, CourseSummary, CourseTopic, Folder, TopicStatus } from './courses';
+import type { CourseAssessment, CourseDetail, CourseLink, CourseSession, CourseSummary, CourseTopic, Folder, TopicStatus } from './courses';
 import type { StudyFile, Storage } from './files';
 import type { Card, Grade, LibrarySummary, Mistake, Note, NoteListItem, Quiz, QuizListItem } from './library';
 import type { AppNotification } from './notifications';
@@ -13,7 +13,7 @@ import type { CourseDocument } from './tutor';
 export type Kind =
   | 'item+' | 'item' | 'item-' | 'own+' | 'own-' | 'ownTopic+' | 'tick' | 'due+' | 'due' | 'due-' | 'event+' | 'event-'
   | 'course' | 'topic+' | 'topic' | 'topic-' | 'exam+' | 'exam' | 'exam-' | 'class+' | 'class-'
-  | 'folder+' | 'folder' | 'folder-' | 'place' | 'doc' | 'doc-' | 'file' | 'file-'
+  | 'link+' | 'link' | 'link-' | 'folder+' | 'folder' | 'folder-' | 'place' | 'doc' | 'doc-' | 'file' | 'file-'
   | 'note+' | 'note' | 'note-' | 'card+' | 'card-' | 'review' | 'mistake+' | 'mistake' | 'mistake-' | 'quiz+' | 'quiz-'
   | 'readAll' | 'read' | 'notice-';
 export type Body = Record<string, unknown>;
@@ -74,6 +74,9 @@ const ROUTES: [string, RegExp, Kind][] = [
   ['DELETE', /^\/courses\/([^/]+)\/assessments\/([^/]+)$/, 'exam-'],
   ['POST', /^\/courses\/([^/]+)\/sessions$/, 'class+'],
   ['DELETE', /^\/courses\/([^/]+)\/sessions\/([^/]+)$/, 'class-'],
+  ['POST', /^\/courses\/([^/]+)\/links$/, 'link+'],
+  ['PATCH', /^\/links\/([^/]+)$/, 'link'],
+  ['DELETE', /^\/links\/([^/]+)$/, 'link-'],
   ['POST', /^\/courses\/([^/]+)\/folders$/, 'folder+'],
   ['PATCH', /^\/folders\/([^/]+)$/, 'folder'],
   ['DELETE', /^\/folders\/([^/]+)$/, 'folder-'],
@@ -208,6 +211,7 @@ export function rowFor(kind: Kind, ids: string[], body: Body | null, at: { id: s
     case 'topic+': return { id, title: text(b.title), position: b.position ?? 0, kind: b.kind ?? 'topic', parentId: b.kind === 'lecture' ? null : orNull(b.parentId) };
     case 'exam+': return { id, title: text(b.title), type: b.type, date: b.date, time: orNull(b.time), weightPercent: orNull(b.weightPercent), topicIds: b.topicIds ?? [] };
     case 'class+': return { id, kind: b.kind ?? 'lecture', weekday: b.weekday, start: b.start, end: b.end, location: orNull(text(b.location)) };
+    case 'link+': return { id, courseId: ids[0], name: text(b.name), url: text(b.url), createdAt: at.now };
     case 'folder+': return { id, courseId: ids[0], name: text(b.name), color: orNull(b.color), position: 0, count: 0 };
     case 'note+': return { id, title: text(b.title), body: b.body ?? '', courseId: labels.courseId, createdAt: at.now, updatedAt: at.now };
     case 'note': return { ...was, ...b, id, ...(b.title !== undefined ? { title: text(b.title) } : {}), updatedAt: at.now };
@@ -224,7 +228,7 @@ export function rowFor(kind: Kind, ids: string[], body: Body | null, at: { id: s
 
 /** The answer a screen gets for a change that waits, when it is not the row itself (a plan is worked out apart). */
 export function plainAnswer(kind: Kind, body: Body | null): { value: unknown } | null {
-  if (kind === 'folder-' || kind === 'file-') return { value: undefined };
+  if (kind === 'link-' || kind === 'folder-' || kind === 'file-') return { value: undefined };
   if (isRemoval(kind)) return { value: { ok: true } };
   if (kind === 'place') return { value: { folderId: body?.folderId ?? null } };
   if (kind === 'readAll') return { value: { updated: 0 } };
@@ -248,6 +252,7 @@ export function problemIn(kind: Kind, body: Body | null): { path: string; messag
     case 'course': return words('title', 160) ?? words('term', 32);
     case 'file': case 'doc': return words('title', 200);
     case 'folder+': case 'folder': return words('name', 80);
+    case 'link+': case 'link': return words('name', 80) ?? words('url', 2000) ?? (b.url !== undefined && !/^https?:\/\/\S+$/i.test(text(b.url)) ? { path: 'url', message: 'Enter the address of a web page' } : null);
     case 'note+': case 'note': return words('title', 160) ?? (typeof b.body === 'string' && b.body.length > 200_000 ? { path: 'body', message: 'At most 200000 characters' } : null);
     case 'card+': return words('front', 2000) ?? words('back', 4000);
     case 'mistake+': return words('question', 2000) ?? words('rightAnswer', 2000);
@@ -326,6 +331,7 @@ export function listOf(c: Pick<Change, 'kind' | 'method' | 'path' | 'body'>): st
     case 'own+': case 'ownTopic+': return '/planner/courses';
     case 'due+': return '/planner/assessments';
     case 'event+': return '/planner/fixed-events';
+    case 'link+': return `/courses/${course}/links`;
     case 'folder+': return `/courses/${course}/folders`;
     case 'note+': return '/library/notes';
     case 'card+': case 'review': return '/library/cards';
@@ -344,6 +350,7 @@ const SAME: Partial<Record<Kind, string[]>> = {
   'topic+': ['title', 'kind', 'parentId'],
   'exam+': ['title', 'type', 'date', 'time'],
   'class+': ['kind', 'weekday', 'start', 'end', 'location'],
+  'link+': ['name', 'url'],
   'folder+': ['name'],
   'card+': ['front', 'back'],
   'mistake+': ['question', 'rightAnswer'],
@@ -402,6 +409,7 @@ export function readsAfter(c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 
     case 'tick': return [...(course ? [`/courses/${course}`] : []), plan, '/planner/courses'];
     case 'course': case 'topic+': case 'topic': case 'topic-': case 'exam+': case 'exam': case 'exam-': case 'class+': case 'class-':
       return ['/courses', `/courses/${ids[0]}`, ...planner];
+    case 'link+': case 'link': case 'link-': return course ? [`/courses/${course}/links`] : [];
     case 'folder+': case 'folder': case 'folder-': case 'place': case 'doc': case 'doc-':
       return course ? [`/courses/${course}/folders`, `/courses/${course}/documents`, ...(c.kind === 'folder-' ? [`/files?courseId=${course}`] : [])] : [];
     case 'file': case 'file-':
@@ -422,7 +430,7 @@ export function readsAfter(c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 
 export type Look = (path: string) => Promise<unknown>;
 
 const SHOWN = [
-  /^\/planner$/, /^\/planner\/(courses|assessments|fixed-events)$/, /^\/courses$/, /^\/courses\/[^/]+$/, /^\/courses\/[^/]+\/(folders|documents)$/,
+  /^\/planner$/, /^\/planner\/(courses|assessments|fixed-events)$/, /^\/courses$/, /^\/courses\/[^/]+$/, /^\/courses\/[^/]+\/(links|folders|documents)$/,
   /^\/files$/, /^\/library$/, /^\/library\/(notes|cards|mistakes|quizzes)$/, /^\/library\/(notes|quizzes)\/[^/]+$/, /^\/notifications$/, /^\/notifications\/count$/,
 ];
 /** Whether waiting changes can alter this answer. */
@@ -629,6 +637,17 @@ async function showCourses(list: CourseSummary[], archived: boolean, cs: Change[
   }));
 }
 
+function showLinks(list: CourseLink[], course: string, cs: Change[]): CourseLink[] {
+  let out = list;
+  for (const c of cs) {
+    const [id] = idsOf(c);
+    if (c.kind === 'link+' && id === course) out = add(out, c.row);
+    else if (c.kind === 'link') out = patch(out, id, given<CourseLink>(c.body, 'name', 'url'));
+    else if (c.kind === 'link-') out = drop(out, id);
+  }
+  return out;
+}
+
 const FILED: Kind[] = ['place', 'file', 'file-', 'doc-'];
 function showFolders(list: Folder[], course: string, cs: Change[]): Folder[] {
   let out = list;
@@ -785,6 +804,7 @@ export async function show(path: string, data: unknown, cs: Change[], look: Look
     case '/notifications': return showNotices(data as AppNotification[], q, cs);
     case '/notifications/count': return showUnread(data as { unread: number }, cs);
   }
+  if (part[1] === 'courses' && part[3] === 'links') return showLinks(data as CourseLink[], part[2]!, cs);
   if (part[1] === 'courses' && part[3] === 'folders') return showFolders(data as Folder[], part[2]!, cs);
   if (part[1] === 'courses' && part[3] === 'documents') return showFiled(data as CourseDocument[], cs, ['place', 'doc'], 'doc-');
   if (part[1] === 'courses' && part.length === 3) return showDetail(data as CourseDetail, cs);

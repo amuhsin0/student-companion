@@ -51,6 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The phone's status bar has the colour of the top of the sky (the theme code switches it for a chosen mode or colour theme). */
 export const viewport: Viewport = {
+  colorScheme: 'light dark',
   themeColor: [{ media: '(prefers-color-scheme: light)', color: '#cfdbff' }, { media: '(prefers-color-scheme: dark)', color: '#0d1536' }],
 };
 

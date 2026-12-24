@@ -20,6 +20,8 @@ import { MembershipsController } from './modules/memberships.controller.js';
 import { PlatformController, PlatformUsersController } from './modules/platform.controller.js';
 import { CoursesController } from './courses/courses.controller.js';
 import { CoursesService } from './courses/courses.service.js';
+import { LinksController } from './courses/links.controller.js';
+import { LinksService } from './courses/links.service.js';
 import { LibraryController } from './library/library.controller.js';
 import { LibraryService } from './library/library.service.js';
 import { GoogleService } from './auth/google.service.js';
@@ -79,6 +81,7 @@ export class AppModule implements NestModule {
         DocumentsController,
         FilesController,
         FoldersController,
+        LinksController,
         BackupController,
         TutorController,
         PushController,
@@ -102,6 +105,7 @@ export class AppModule implements NestModule {
         FileStore,
         FilesService,
         FoldersService,
+        LinksService,
         BackupService,
         TutorService,
         { provide: AiProvider, useClass: GeminiProvider },

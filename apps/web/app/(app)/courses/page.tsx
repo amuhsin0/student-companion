@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
 import { CourseFiles } from '@/components/course-files';
+import { CourseLinks } from '@/components/course-links';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
@@ -346,6 +347,8 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           <CourseFiles key={c.id} uni={uni} course={c} personal={personal} client={client} docs={docs} run={run} busy={busy} tick={tick} />
           {TUTOR_ON && <TutorSetting c={c} client={client} run={run} busy={busy} />}
         </section>
+
+        <CourseLinks courseId={c.id} personal={personal} client={client} run={run} busy={busy} tick={tick} />
 
         <Section icon={Clock} tone="indigo" title={co.timetable} hint={co.timetableHint}>
           <ul className="space-y-2 p-4">

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon on the home screen, in place of Bubblewrap's, which puts white round the website's icon. The logo is the one in
+     apps/web/components/logo.tsx. "monochrome" is for phones that colour every icon like the wallpaper (Android 13 and newer). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_back" />
+    <foreground android:drawable="@drawable/ic_launcher_logo" />
+    <monochrome android:drawable="@drawable/ic_launcher_mono" />
+</adaptive-icon>

@@ -64,6 +64,13 @@ export const FolderPatch = z
   .partial()
   .refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
 export type FolderPatch = z.infer<typeof FolderPatch>;
+/** The address of a web page, whole: http or https only, so tapping a link never runs anything in the app. */
+export const WebAddress = z.string().trim().max(2000).regex(/^https?:\/\/\S+$/i, 'Enter the address of a web page').pipe(z.url('Enter the address of a web page'));
+/** A web page a person keeps on a course, under a name of their own. */
+export const LinkInput = z.object({ name: z.string().trim().min(1).max(80), url: WebAddress });
+export type LinkInput = z.infer<typeof LinkInput>;
+export const LinkPatch = LinkInput.partial().refine((p) => Object.values(p).some((v) => v !== undefined), { message: 'Nothing to change' });
+export type LinkPatch = z.infer<typeof LinkPatch>;
 /** Puts a file or a course material in one of the person's folders, or takes it out (null). */
 export const FolderPlace = z.object({ folderId: z.uuid().nullable() });
 export type FolderPlace = z.infer<typeof FolderPlace>;

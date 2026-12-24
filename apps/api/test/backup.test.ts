@@ -71,6 +71,8 @@ beforeAll(async () => {
   await call('post', `/courses/${c}/assessments`, { title: 'Final', type: 'final', date: day(5), time: '09:00', weightPercent: 40, topicIds: [topic] });
   await call('post', `/courses/${c}/sessions`, { kind: 'lecture', weekday: 1, start: '09:00', end: '10:00', location: 'A1' });
   await call('patch', `/planner/topics/${topic}`, { status: 'studied' });
+  await call('post', `/courses/${c}/links`, { name: 'Lens video', url: 'https://youtu.be/lens' });
+  await call('post', `/courses/${c}/links`, { name: 'Ray optics', url: 'https://phydemo.app/ray-optics/' });
   await me.head(http.put(`/courses/${c}/cover`)).attach('file', PHOTO, 'cover.jpg');
   await me.head(http.post(`/courses/${c}/documents`)).field('title', 'Handout').attach('file', Buffer.from('Light bends.'), 'handout.txt');
   const pc = (await call('post', '/planner/courses', { title: 'Chess', difficulty: 2 })).body.id;
@@ -108,6 +110,7 @@ async function everything(p: Person) {
     courses: courses.map((c) => [c.title, c.color, c.department]),
     topics: d.topics.map((t: Titled) => t.title),
     assessments: d.assessments.map((a: Titled & { date: string; weightPercent: number; topicIds: string[]; done: boolean }) => [a.title, a.date, a.weightPercent, a.topicIds.length, a.done]),
+    links: ((await get(`/courses/${optics.id}/links`)) as { name: string; url: string }[]).map((l) => [l.name, l.url]),
     sessions: d.sessions.map((s: { start: string; location: string }) => [s.start, s.location]),
     planner: ((await get('/planner/courses')) as (Titled & { topics: (Titled & { status: string })[] })[]).map((c) => [c.title, c.topics.map((t) => [t.title, t.status])]).sort(),
     settings: (({ dailyMinutes, daysOff }) => ({ dailyMinutes, daysOff }))(await get('/planner/settings')),
@@ -142,6 +145,7 @@ describe('backup and restore', () => {
     expect(saved.courses).toHaveLength(1);
     expect(saved.files.map((f) => f.title).sort()).toEqual(['Board', 'Lecture']);
     expect(saved.documents.map((d) => d.title)).toEqual(['Handout']);
+    expect(saved.links.map((l) => l.name).sort()).toEqual(['Lens video', 'Ray optics']);
     expect(saved.covers).toEqual([saved.courses[0]!.id]);
     expect(JSON.stringify(saved)).not.toMatch(/userId|universityId|gmail\.com/);
   });
@@ -159,11 +163,14 @@ describe('backup and restore', () => {
     await me.call('patch', `/library/notes/${note}`, { body: 'Newer words' });
     const card = ((await me.call('get', '/library/cards')).body as { id: string }[])[0]!.id;
     await me.call('delete', `/library/cards/${card}`);
+    const links = (await everything(me)).links;
+    await me.call('delete', `/links/${saved.links[0]!.id}`);
     const r = await me.restore(saved);
     expect(r.body.added).toEqual({ courses: 0, notes: 0, flashcards: 1, quizzes: 0, mistakes: 0 });
     const now = await everything(me);
     expect(now.notes).toEqual([['Snell', 'Newer words', true]]);
     expect(now.cards).toEqual(['c?']);
+    expect(now.links).toEqual(links);
     expect((await me.restore(saved)).body.added.flashcards).toBe(0);
   });
 
@@ -225,6 +232,7 @@ describe('backup and restore', () => {
     await bad({ ...saved, version: 2 });
     await bad({ ...saved, notes: [{ ...saved.notes[0]!, title: '' }] });
     await bad({ ...saved, courses: [{ ...saved.courses[0]!, difficulty: 99 }] });
+    await bad({ ...saved, links: [{ ...saved.links[0]!, url: 'javascript:alert(1)' }] });
     expect((await me.head(http.post('/me/restore')).attach('file', Buffer.from('not gzip'), 'x')).status).toBe(400);
     expect((await me.call('post', '/me/restore')).status).toBe(400);
     expect((await me.call('get', '/me/export')).status).toBe(404);

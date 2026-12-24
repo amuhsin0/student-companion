@@ -111,7 +111,16 @@ function addAlarms(main) {
   }
   // The look of the app's own notifications.
   cpSync(join(here, 'native', 'res'), join(main, 'res'), { recursive: true });
-  change(join(code, 'LauncherActivity.java'), 'return uri;', 'return Alarms.tellPage(this, uri);');
+  const launcher = join(code, 'LauncherActivity.java');
+  change(launcher, 'return uri;', 'return Alarms.tellPage(this, uri);');
+  // Not in Samsung Internet, which changes the colours of every website (native/Browser.java).
+  const opens = '    @Override\n    protected Uri getLaunchingUrl() {';
+  change(launcher, opens, `    @Override
+    protected com.google.androidbrowserhelper.trusted.TwaLauncher createTwaLauncher() {
+        return Browser.launcher(this);
+    }
+
+${opens}`);
   const manifest = join(main, 'AndroidManifest.xml');
   change(manifest, '<application\n', `${readFileSync(join(here, 'native', 'permissions.xml'), 'utf8').trim()}\n\n    <application\n`);
   change(manifest, '</application>', `${readFileSync(join(here, 'native', 'components.xml'), 'utf8').trim()}\n    </application>`);

@@ -22,7 +22,7 @@ interface Table {
 }
 type TableName =
   | 'department' | 'course' | 'courseTopic' | 'courseAssessment' | 'courseSession' | 'studyCourse' | 'studyTopic' | 'assessment' | 'fixedEvent' | 'plannerItem'
-  | 'studyNote' | 'flashcard' | 'quiz' | 'quizQuestion' | 'quizAttempt' | 'mistake' | 'tutorThread' | 'tutorMessage' | 'studyFile' | 'document' | 'courseFolder';
+  | 'studyNote' | 'flashcard' | 'quiz' | 'quizQuestion' | 'quizAttempt' | 'mistake' | 'tutorThread' | 'tutorMessage' | 'studyFile' | 'document' | 'courseFolder' | 'courseLink';
 
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n));
 const isRow = <T>(x: T | null | undefined | ''): x is T => !!x;
@@ -81,6 +81,7 @@ export class BackupService {
         notifications: await tx.notificationPreference.findFirst(mine),
         assessmentsDone: (await tx.courseAssessmentDone.findMany(mine)).map((d) => d.assessmentId),
         folders: await tx.courseFolder.findMany(mine),
+        links: await tx.courseLink.findMany(mine),
         documentPlaces: await tx.documentPlace.findMany(mine),
         files: files.map((f) => ({ ...f, thumb: f.thumb ? Buffer.from(f.thumb).toString('base64') : null })),
         documents: await tx.document.findMany({ ...own, orderBy: { createdAt: 'asc' } }),
@@ -250,7 +251,8 @@ export class BackupService {
       else if (off('study') || off('deadline')) await tx.notificationPreference.create({ data: { ...w, studyLead: off('study') ? null : 10, exams: !off('deadline'), assignments: !off('deadline') } });
     }
 
-    // ---- Folders, on the courses that are here now.
+    // ---- Useful links and folders, on the courses that are here now.
+    await add('courseLink', (await place('courseLink', under('courseId', courseAt, b.links))).fresh.map((x) => ({ ...x, ...w })));
     const folders = await place('courseFolder', under('courseId', courseAt, b.folders));
     await add('courseFolder', folders.fresh.map((x) => ({ ...x, ...w })));
     const placedDocs = new Set((await tx.documentPlace.findMany({ select: { documentId: true } })).map((p) => p.documentId));

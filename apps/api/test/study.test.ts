@@ -11,7 +11,7 @@ import { PlannerService } from '../src/planner/planner.service.js';
 import { ProgressService } from '../src/progress/progress.service.js';
 import { PHOTO, testConfig, THUMB } from './helpers.js';
 
-// Lectures with topics inside and "I studied it" marks, and folders on a course.
+// Lectures with topics inside and "I studied it" marks, and folders and useful links on a course.
 let app: INestApplication;
 let http: ReturnType<typeof request>;
 let su: pg.Client;
@@ -200,6 +200,57 @@ describe('folders', () => {
     const docs = (await me.call('get', `/courses/${course}/documents`)).body as { id: string; folderId: string | null }[];
     expect(docs.find((x) => x.id === doc)!.folderId).toBeNull();
     expect((await me.call('get', `/courses/${course}/folders`)).body).toEqual([]);
+  });
+});
+
+describe('useful links', () => {
+  const list = async (p: Person) => (await p.call('get', `/courses/${course}/links`)).body as { id: string; name: string; url: string }[];
+
+  it('keeps named links on a course, in the order they were added, for the person only', async () => {
+    const add = (name: string, url: string) => me.call('post', `/courses/${course}/links`, { name, url });
+    const a = await add(' Multisim 14.2 ', ' https://www.ni.com/en/support/downloads.html ');
+    expect(a.status).toBe(201);
+    expect(a.body).toMatchObject({ courseId: course, name: 'Multisim 14.2', url: 'https://www.ni.com/en/support/downloads.html' });
+    const b = await add('شەرحی دڵ', 'https://youtu.be/dQw4w9WgXcQ?t=42');
+    expect((await list(me)).map((l) => l.name)).toEqual(['Multisim 14.2', 'شەرحی دڵ']);
+
+    expect((await other.call('get', `/courses/${course}/links`)).status).toBe(404);
+    expect((await other.call('post', `/courses/${course}/links`, { name: 'Mine', url: 'https://a.example' })).status).toBe(404);
+    expect((await other.call('patch', `/links/${a.body.id}`, { name: 'Mine' })).status).toBe(404);
+    expect((await other.call('delete', `/links/${a.body.id}`)).status).toBe(404);
+
+    expect((await me.call('patch', `/links/${a.body.id}`, { name: 'Multisim' })).body).toMatchObject({ name: 'Multisim', url: a.body.url });
+    expect((await me.call('patch', `/links/${a.body.id}`, { url: 'http://example.com/multisim.zip' })).body).toMatchObject({ name: 'Multisim', url: 'http://example.com/multisim.zip' });
+    expect((await me.call('patch', `/links/${a.body.id}`, {})).status).toBe(400);
+    expect((await me.call('delete', `/links/${b.body.id}`)).status).toBe(204);
+    expect((await me.call('delete', `/links/${b.body.id}`)).status).toBe(404);
+    expect((await list(me)).map((l) => l.name)).toEqual(['Multisim']);
+  });
+
+  it('takes web pages only', async () => {
+    const before = await list(me);
+    for (const url of ['', 'multisim', 'www.ni.com', 'javascript:alert(1)', 'data:text/html,hi', 'intent://x#Intent;end', 'ftp://a.example/x', 'https://', 'https://a b.example', `https://a.example/${'x'.repeat(2000)}`]) {
+      expect((await me.call('post', `/courses/${course}/links`, { name: 'Odd', url })).status, url.slice(0, 40)).toBe(400);
+      if (before[0]) expect((await me.call('patch', `/links/${before[0].id}`, { url })).status, url.slice(0, 40)).toBe(400);
+    }
+    for (const name of ['', '   ', 'x'.repeat(81)]) expect((await me.call('post', `/courses/${course}/links`, { name, url: 'https://a.example' })).status).toBe(400);
+    expect(await list(me)).toEqual(before);
+    // The database itself refuses the rest, whatever the code above it does.
+    await expect(su.query("UPDATE course_link SET url = 'javascript:alert(1)' WHERE id = $1", [before[0]!.id])).rejects.toThrow(/course_link_url/);
+  });
+
+  it('stops at a hundred on one course, and they go with the course', async () => {
+    const c = (await me.call('post', '/courses', { title: 'Links', term: '2026 Fall' })).body.id as string;
+    await su.query(
+      `INSERT INTO course_link (id, university_id, user_id, course_id, name, url, updated_at)
+       SELECT gen_random_uuid(), $1, $2, $3, 'Link ' || n, 'https://a.example/' || n, now() FROM generate_series(1, 99) n`,
+      [me.space, me.id, c],
+    );
+    expect((await me.call('post', `/courses/${c}/links`, { name: 'Last', url: 'https://a.example' })).status).toBe(201);
+    const over = await me.call('post', `/courses/${c}/links`, { name: 'Over', url: 'https://a.example' });
+    expect([over.status, over.body.message]).toEqual([400, 'A course can have up to 100 links']);
+    await su.query('DELETE FROM course WHERE id = $1', [c]);
+    expect((await su.query('SELECT count(*)::int n FROM course_link WHERE course_id = $1', [c])).rows[0].n).toBe(0);
   });
 });
 

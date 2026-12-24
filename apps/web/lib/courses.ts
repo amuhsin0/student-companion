@@ -31,6 +31,34 @@ export function freeFolderColor(folders: { color: CourseColor | null; position: 
   return OFFER.find((c) => !used.has(c)) ?? OFFER[folders.length % OFFER.length]!;
 }
 
+const parsed = (url: string): URL | null => {
+  // URL.canParse and URL.parse are missing on older phones.
+  try { return new URL(url); } catch { return null; }
+};
+/**
+ * The web address in what someone typed or pasted, whole: "https://" is put in where it was left out, and words around it, as
+ * apps add when sharing ("Watch this: https://…"), are left out. Null when there is none. The API takes http and https only.
+ */
+export function webAddress(typed: string): string | null {
+  const s = typed.trim();
+  const at = /https?:\/\/\S+/i.exec(s)?.[0] ?? (/^[^\s/:@]+\.[^\s/:@.]{2,}(:\d+)?([/?#]\S*)?$/.test(s) ? `https://${s}` : null);
+  return at && at.length <= 2000 && parsed(at) ? at : null;
+}
+/** The site an address is on, without "www.". */
+export const siteOf = (url: string) => parsed(url)?.hostname.replace(/^www\./, '') ?? url;
+/** What an address leads to, as far as it says so itself. */
+export function linkKind(url: string): 'youtube' | 'video' | 'download' | 'document' | 'chat' | 'site' {
+  const site = siteOf(url).toLowerCase();
+  const on = (...sites: string[]) => sites.some((x) => site === x || site.endsWith(`.${x}`));
+  const end = /\.([a-z0-9]{1,5})$/i.exec(parsed(url)?.pathname ?? '')?.[1]?.toLowerCase() ?? '';
+  if (on('youtube.com', 'youtu.be')) return 'youtube';
+  if (on('vimeo.com', 'dailymotion.com', 'tiktok.com') || ['mp4', 'mov', 'webm', 'm3u8'].includes(end)) return 'video';
+  if (on('t.me', 'telegram.me', 'whatsapp.com', 'wa.me', 'discord.gg', 'discord.com')) return 'chat';
+  if (on('docs.google.com') || ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(end)) return 'document';
+  if (on('drive.google.com', 'mega.nz', 'mediafire.com', 'dropbox.com', 'onedrive.live.com', '1drv.ms') || ['zip', 'rar', '7z', 'exe', 'msi', 'dmg', 'iso', 'apk'].includes(end)) return 'download';
+  return 'site';
+}
+
 export interface CourseSummary {
   id: string; code: string | null; title: string; term: string; description: string; difficulty: number; archived: boolean;
   color: CourseColor | null;
@@ -44,6 +72,8 @@ export interface CourseSummary {
 export interface CourseTopic { id: string; title: string; position: number; kind: 'topic' | 'lecture'; parentId: string | null; status?: TopicStatus }
 /** A person's own folder on a course, to sort its files into. */
 export interface Folder { id: string; courseId: string; name: string; color: CourseColor | null; position: number; count: number }
+/** A web page a person keeps on a course, under a name of their own. */
+export interface CourseLink { id: string; courseId: string; name: string; url: string; createdAt: string }
 export interface CourseAssessment { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[]; /** Whether they have finished it, on a course they study. */ done?: boolean }
 export interface CourseSession { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }
 export interface Person { id: string; email: string; displayName: string | null }
@@ -102,6 +132,10 @@ export function coursesApi(universityId: string) {
       if (isWaitingId(docId)) return void (await updateWaiting(docId, { folderId }));
       await call(`/documents/${docId}/folder`, 'PUT', { folderId });
     },
+    links: (id: string) => call<CourseLink[]>(`${c(id)}/links`),
+    addLink: (id: string, b: { name: string; url: string }) => call<CourseLink>(`${c(id)}/links`, 'POST', b),
+    updateLink: (lid: string, change: { name?: string; url?: string }) => call<CourseLink>(`/links/${lid}`, 'PATCH', change),
+    removeLink: (lid: string) => call(`/links/${lid}`, 'DELETE'),
     departments: () => call<Department[]>('/departments'),
     addDepartment: (name: string) => call<Department>('/departments', 'POST', { name }),
     removeDepartment: (id: string) => call(`/departments/${id}`, 'DELETE'),

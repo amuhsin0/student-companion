@@ -73,14 +73,14 @@ async function warmUp() {
     await Promise.allSettled(whole.slice(i, i + 4).map((read) => read()));
     await pause(700);
   }
-  // Every course's details, folders and file lists.
+  // Every course's details, links, folders and file lists.
   const courses = coursesApi(uni);
   const docs = documentsApi(uni);
   const files = filesApi(uni);
   const list = await courses.list().catch(() => []);
   for (const c of list.slice(0, 20)) {
     if (isOffline()) return;
-    await Promise.allSettled([courses.get(c.id), courses.folders(c.id), docs.list(c.id), files.list({ courseId: c.id })]);
+    await Promise.allSettled([courses.get(c.id), courses.links(c.id), courses.folders(c.id), docs.list(c.id), files.list({ courseId: c.id })]);
     await pause(700);
   }
 }

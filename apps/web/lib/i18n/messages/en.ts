@@ -323,6 +323,17 @@ export const en = {
     covers: 'Covers {topics}',
     deleteExamConfirm: 'Delete {title}? Enrolled students’ plans change straight away.',
     nothingScheduled: 'Nothing scheduled yet.',
+    /** The box of web pages a person keeps on a course, each under a name of their own. */
+    linksTitle: 'Useful links',
+    linksHint: 'Websites, videos and downloads for this course.',
+    linksHintOwn: 'Websites, videos and downloads for this course. Only you see them.',
+    noLinks: 'No links yet. Paste one below and give it a name.',
+    linkName: 'Name, for example Multisim 14.2',
+    linkUrl: 'Paste the link here',
+    linkBad: 'That isn’t a web address. Open the page in your browser, copy its address and paste it here.',
+    linkCopy: 'Copy link',
+    linkCopied: 'Link copied',
+    linkDeleteConfirm: 'Delete the link {name}?',
     timetable: 'Timetable',
     timetableHint: 'Weekly classes. My Planner keeps these hours free.',
     kinds: { lecture: 'Lecture', lab: 'Lab', tutorial: 'Tutorial', seminar: 'Seminar' } as Record<string, string>,
@@ -1253,6 +1264,11 @@ export const en = {
     },
   },
 
+  /** Shown in Samsung's browser only, while it repaints the pages (browser-colors.tsx). "Labs" and the setting are its own names. */
+  browserColors: {
+    title: 'Your browser is changing ZANORA’s colours',
+    how: 'Samsung’s browser darkens every website by itself. To see the real colours, open the browser’s Settings, tap Labs and turn on “Use website dark theme”.',
+  },
   errors: {
     generic: 'Something went wrong. Try again.',
     offline: 'You’re offline. This needs the internet: try again once you’re connected.',
@@ -1306,6 +1322,8 @@ export const en = {
       'Every topic must belong to this course': 'Every topic must belong to this course.',
       'Every topic must belong to the assessment’s course': 'Every topic must belong to the assessment’s course.',
       'Choose a file to upload': 'Choose a file to upload.',
+      'Link not found': 'That link no longer exists.',
+      'A course can have up to 100 links': 'A course can have up to 100 links.',
       'Folder not found': 'That folder no longer exists.',
       'Lecture not found': 'That lecture no longer exists.',
       'Topics go inside a lecture, not inside another topic': 'Topics go inside a lecture, not inside another topic.',

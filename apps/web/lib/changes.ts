@@ -10,7 +10,7 @@ import {
   isCreate, isRemoval, isShown, labelOf, likeIt, listOf, localNow, loosened, plainAnswer, planOf, problemIn, readsAfter, rowFor, sameSession, show, waitable,
   widePlan, without, type Body, type Change, type Kind, type Row,
 } from './changes-view';
-import type { CourseDetail, CourseSummary, Folder } from './courses';
+import type { CourseDetail, CourseLink, CourseSummary, Folder } from './courses';
 import type { Storage } from './files';
 import type { Card, LibrarySummary, NoteListItem } from './library';
 import { isOffline, isOfflineError, offlineError, SAVED_HEADER } from './network';
@@ -258,6 +258,7 @@ async function rowNow(user: string, uni: string, kind: Kind, ids: string[]): Pro
     case 'course': return ((await inList('/courses')) ?? (await inList('/courses?archived=true'))) as (CourseSummary & Row) | undefined;
     case 'topic': case 'topic-': return (((await at(`/courses/${id}`)) as CourseDetail | undefined)?.topics as unknown as Row[] | undefined)?.find((x) => x.id === sub);
     case 'exam': case 'exam-': return (((await at(`/courses/${id}`)) as CourseDetail | undefined)?.assessments as unknown as Row[] | undefined)?.find((x) => x.id === sub);
+    case 'link': case 'link-': return inAny(/^\/courses\/[^/]+\/links$/, (d) => d as (CourseLink & Row)[]);
     case 'folder': case 'folder-': return inAny(/^\/courses\/[^/]+\/folders$/, (d) => d as (Folder & Row)[]);
     case 'place': case 'doc': case 'doc-': return inAny(/^\/courses\/[^/]+\/documents$/, (d) => d as Row[]);
     case 'file': case 'file-': return inAny(/^\/files$/, (d) => (d as { files?: Row[] }).files ?? []);
@@ -271,7 +272,7 @@ async function rowNow(user: string, uni: string, kind: Kind, ids: string[]): Pro
 }
 
 /** Two of these on the same thing, one right after the other, are sent as one. */
-const JOINED: Kind[] = ['item', 'due', 'course', 'exam', 'folder', 'place', 'doc', 'file', 'note', 'mistake'];
+const JOINED: Kind[] = ['item', 'due', 'course', 'exam', 'link', 'folder', 'place', 'doc', 'file', 'note', 'mistake'];
 
 /** Something made offline is deleted before it was sent: nothing is left to send of it. False when the server may have it. */
 async function dropUnsent(user: string, id: string): Promise<boolean> {
@@ -418,8 +419,8 @@ const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
 /** After a change saved straight away: the other screens' answers are read again a little later, so offline they have it too. */
 let later: { uni: string; paths: Set<string>; timer: number } | null = null;
 async function refreshLater(user: string, uni: string, c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 'was'>, ids: string[]) {
-  // Which course a file or folder is on, when the answer does not say.
-  if (!c.row?.courseId && /^(folder|place|doc|file)/.test(c.kind)) c.was = await rowNow(user, uni, c.kind, ids).catch(() => undefined);
+  // Which course a link, file or folder is on, when the answer does not say.
+  if (!c.row?.courseId && /^(link|folder|place|doc|file)/.test(c.kind)) c.was = await rowNow(user, uni, c.kind, ids).catch(() => undefined);
   if (later && later.uni !== uni) return;
   const paths = later?.paths ?? new Set<string>();
   readsAfter(c, new Date()).forEach((p) => paths.add(p));

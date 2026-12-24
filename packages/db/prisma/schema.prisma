@@ -69,6 +69,7 @@ model University {
   studyFiles          StudyFile[]
   studyFileParts      StudyFilePart[]
   courseFolders       CourseFolder[]
+  courseLinks         CourseLink[]
   documentPlaces      DocumentPlace[]
   studyNudges         StudyNudge[]
   assessmentsDone     CourseAssessmentDone[]
@@ -132,6 +133,7 @@ model User {
   tutorThreads        TutorThread[]
   studyFiles          StudyFile[]
   courseFolders       CourseFolder[]
+  courseLinks         CourseLink[]
   documentPlaces      DocumentPlace[]
   studyNudges         StudyNudge[]
   assessmentsDone     CourseAssessmentDone[]
@@ -528,6 +530,7 @@ model Course {
   cover            CourseCover?
   studyFiles       StudyFile[]
   folders          CourseFolder[]
+  links            CourseLink[]
 
   @@unique([id, universityId])
   @@unique([universityId, code, term])
@@ -960,6 +963,26 @@ model CourseFolder {
   @@index([universityId, userId])
   @@index([courseId])
   @@map("course_folder")
+}
+
+/// A web page a person keeps on a course (a video, a program to download), under a name of their own. Nobody else sees it.
+model CourseLink {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  universityId String     @map("university_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  courseId     String     @map("course_id") @db.Uuid
+  name         String
+  /// http or https only.
+  url          String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course       Course     @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Cascade)
+
+  @@index([universityId, userId])
+  @@index([courseId])
+  @@map("course_link")
 }
 
 /// Which of a person's folders a course material is in, for that person. Materials are shared by the whole course.

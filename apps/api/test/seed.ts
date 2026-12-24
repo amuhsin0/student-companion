@@ -169,6 +169,9 @@ INSERT INTO course_folder (id, university_id, user_id, course_id, name, updated_
 INSERT INTO document_place (user_id, document_id, university_id, folder_id) VALUES
   ('${SEED.adminA}', '${SEED.docA}', '${SEED.uniA}', '0193a000-0000-7000-8000-0000000f01a0'),
   ('${SEED.adminB}', '${SEED.docB}', '${SEED.uniB}', '0193a000-0000-7000-8000-0000000f01b0');
+INSERT INTO course_link (id, university_id, user_id, course_id, name, url, updated_at) VALUES
+  ('0193a000-0000-7000-8000-0000000c11a0', '${SEED.uniA}', '${SEED.adminA}', '${SEED.officialA}', 'Seed link A', 'https://a.example/', now()),
+  ('0193a000-0000-7000-8000-0000000c11b0', '${SEED.uniB}', '${SEED.adminB}', '${SEED.officialB}', 'Seed link B', 'https://b.example/', now());
 INSERT INTO study_nudge (user_id, university_id, day, slot) VALUES
   ('${SEED.adminA}', '${SEED.uniA}', '2099-01-01', 'day'),
   ('${SEED.adminB}', '${SEED.uniB}', '2099-01-01', 'day');

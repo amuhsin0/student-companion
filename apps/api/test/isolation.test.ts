@@ -8,7 +8,7 @@ const LIBRARY_TABLES = ['study_note', 'flashcard', 'quiz', 'quiz_question', 'qui
 const COURSE_TABLES = ['course', 'course_topic', 'course_assessment', 'course_session', 'enrollment', 'course_topic_progress'];
 const NOTIFICATION_TABLES = ['notification', 'notification_preference', 'study_nudge', 'study_day', 'course_assessment_done'];
 const DOCUMENT_TABLES = ['document', 'document_file', 'document_chunk'];
-const FILE_TABLES = ['study_file', 'study_file_part', 'course_folder', 'document_place'];
+const FILE_TABLES = ['study_file', 'study_file_part', 'course_folder', 'document_place', 'course_link'];
 const TUTOR_TABLES = ['tutor_thread', 'tutor_message', 'ai_usage'];
 const TENANT_TABLES = ['department', 'membership', 'audit_event', ...PLANNER_TABLES, ...LIBRARY_TABLES, ...COURSE_TABLES, ...NOTIFICATION_TABLES, ...DOCUMENT_TABLES, ...FILE_TABLES, 'course_cover', ...TUTOR_TABLES];
 

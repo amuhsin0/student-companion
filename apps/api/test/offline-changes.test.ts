@@ -89,7 +89,7 @@ async function everything() {
   return {
     plan: await lib.auth.api(widePlan(new Date()), { universityId: me.uni }),
     studied: await api.planner.courses(), due: await api.planner.assessments(), fixed: await api.planner.fixedEvents(),
-    courses: await api.courses.list(), details: await Promise.all(own.map((id) => api.courses.get(id))), folders: await Promise.all(own.map((id) => api.courses.folders(id))),
+    courses: await api.courses.list(), details: await Promise.all(own.map((id) => api.courses.get(id))), folders: await Promise.all(own.map((id) => api.courses.folders(id))), links: await Promise.all(own.map((id) => api.courses.links(id))),
     summary: await api.library.summary(), notes: await api.library.notes(), cards: await api.library.cards(), quizzes: await api.library.quizzes(),
     open: await api.library.mistakes(false), right: await api.library.mistakes(true),
   };
@@ -120,6 +120,9 @@ async function study() {
   await courses.update(anatomy, { title: 'Anatomy I', difficulty: 4 });
   const folder = await courses.addFolder(anatomy, 'Week 1', 'teal');
   await courses.updateFolder(folder.id, { name: 'Week one' });
+  const link = await courses.addLink(anatomy, { name: 'Multisim', url: 'https://www.ni.com/multisim' });
+  await courses.addLink(anatomy, { name: 'Heart video', url: 'https://youtu.be/heart' });
+  await courses.updateLink(link.id, { name: 'Multisim 14.2' });
 
   const maths = await planner.addCourse({ title: 'Maths', difficulty: 2 });
   await planner.addTopic(maths.id, 'Limits');
@@ -153,6 +156,7 @@ describe('changes made without the internet', () => {
     expect(before.due.map((a: any) => a.title).sort()).toEqual(['Maths final', 'Midterm', 'Quiz one']);
     expect(before.fixed.map((f: any) => f.title).sort()).toEqual(['Anatomy I lab · Room 4', 'Anatomy I lecture', 'Gym']);
     expect(before.summary).toMatchObject({ notes: 1, cards: 2, cardsDue: 1, quizzes: 1, openMistakes: 1 });
+    expect(before.links[0].map((l: any) => [l.name, l.url])).toEqual([['Multisim 14.2', 'https://www.ni.com/multisim'], ['Heart video', 'https://youtu.be/heart']]);
     expect(phone.sent).toEqual([]);
 
     // Closed and opened again, still offline.
@@ -258,6 +262,7 @@ describe('changes made without the internet', () => {
     await api.courses.removeTopic(anatomy, made.lecture.id);
     await api.library.removeNote(made.note.id);
     await api.courses.removeFolder(made.folder.id);
+    for (const l of await api.courses.links(anatomy)) await api.courses.removeLink(l.id);
     await api.planner.removeItem(made.task.id);
     const before = await everything();
     expect(before.details[0].topics.map((t: any) => t.title)).toEqual(['Cells']);
@@ -265,8 +270,46 @@ describe('changes made without the internet', () => {
     expect(before.notes).toEqual([]);
     phone.connect(true);
     await upload();
-    expect(phone.sent.some((s) => s.includes('/library/notes') || s.includes('/topics') && s.includes('/courses/') && !s.includes('/planner') || s.includes('folders') || s.includes('DELETE'))).toBe(false);
+    expect(phone.sent.some((s) => s.includes('/library/notes') || s.includes('/topics') && s.includes('/courses/') && !s.includes('/planner') || s.includes('folders') || s.includes('links') || s.includes('DELETE'))).toBe(false);
     expect(shape(await everything())).toEqual(shape(before));
+  });
+
+  it('keeps, changes and deletes useful links without the internet', async () => {
+    const old = await server(`/courses/${anatomy}/links`, { method: 'POST', body: { name: 'Atlas', url: 'https://atlas.example/' } });
+    const gone = await server(`/courses/${anatomy}/links`, { method: 'POST', body: { name: 'Old video', url: 'https://youtu.be/old' } });
+    await everything();
+    phone.connect(false);
+    await api.courses.updateLink(old.id, { name: 'Atlas of bones', url: 'https://atlas.example/bones' });
+    await api.courses.removeLink(gone.id);
+    await api.courses.addLink(anatomy, { name: 'Group', url: 'https://t.me/anatomy' });
+    // What the server would refuse is said at once.
+    for (const url of ['javascript:alert(1)', 'www.ni.com', '']) await expect(api.courses.addLink(anatomy, { name: 'Odd', url })).rejects.toMatchObject({ status: 400 });
+    const now = [['Atlas of bones', 'https://atlas.example/bones'], ['Group', 'https://t.me/anatomy']];
+    const shown = async () => ((await api.courses.links(anatomy)) as any[]).map((l) => [l.name, l.url]);
+    expect(await shown()).toEqual(now);
+    await openApp();
+    expect(await shown()).toEqual(now);
+    phone.connect(true);
+    await upload();
+    expect(await shown()).toEqual(now);
+    expect(((await server(`/courses/${anatomy}/links`)) as any[]).map((l) => [l.name, l.url])).toEqual(now);
+  });
+
+  it('finds the web address in what was pasted, and knows a video from a download', () => {
+    const { webAddress, linkKind, siteOf } = lib.courses;
+    const same = ['https://www.youtube.com/watch?v=abc&t=10s', 'http://ni.com', 'https://example.com/ڤیدیۆ', 'HTTPS://A.example/x'];
+    for (const url of same) expect(webAddress(`  ${url} `)).toBe(url);
+    expect(webAddress('Watch this: https://youtu.be/abc?si=1 now')).toBe('https://youtu.be/abc?si=1');
+    expect(webAddress('www.ni.com/multisim')).toBe('https://www.ni.com/multisim');
+    expect(webAddress('ni.com:8080/x')).toBe('https://ni.com:8080/x');
+    for (const none of ['', 'multisim', 'multisim 14.2', '14.2', 'javascript:alert(1)', 'mailto:a@b.example', 'a@b.example', 'intent://x', 'https://', `https://a.example/${'x'.repeat(2000)}`]) expect(webAddress(none), none.slice(0, 30)).toBeNull();
+    const kinds = {
+      'https://m.youtube.com/watch?v=a': 'youtube', 'https://youtu.be/a': 'youtube', 'https://notyoutube.com/a': 'site', 'https://vimeo.com/1': 'video',
+      'https://a.example/setup.EXE?v=1': 'download', 'https://drive.google.com/file/d/1': 'download', 'https://docs.google.com/document/d/1': 'document',
+      'https://a.example/notes.pdf': 'document', 'https://t.me/group': 'chat', 'https://chat.whatsapp.com/x': 'chat', 'https://www.ni.com/': 'site', 'not a link': 'site',
+    };
+    expect(Object.fromEntries(Object.keys(kinds).map((u) => [u, linkKind(u)]))).toEqual(kinds);
+    expect(siteOf('https://www.ni.com/x')).toBe('ni.com');
   });
 
   it('changes and deletes what was on the server already', async () => {

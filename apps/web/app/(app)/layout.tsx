@@ -1,5 +1,6 @@
 import { AppStart } from '@/components/app-start';
 import { AuthProvider } from '@/components/auth-provider';
+import { BrowserColors } from '@/components/browser-colors';
 import { FocusTimer } from '@/components/focus-timer';
 import { BottomBar, Sidebar, TopBar } from '@/components/nav';
 import { PageTransition } from '@/components/page-transition';
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <main className="overflow-x-clip px-4 pb-32 pt-5 group-has-[[data-floating]]/shell:pb-48 md:px-6 md:pb-10 md:pt-3 md:group-has-[[data-floating]]/shell:pb-24 lg:px-8">
             <div className="mx-auto max-w-6xl">
               <DesktopTopBar />
+              <BrowserColors />
               <PageTransition>{children}</PageTransition>
             </div>
           </main>
