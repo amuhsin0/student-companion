@@ -26,14 +26,21 @@ export class WakeService {
   /**
    * The queue wakes the version of the API that booked the call, also when a newer one is online by then. So the woken one asks
    * at the public address which version answers there. If it is another, that one does what is due after this request, as after
-   * any other, and books the next call: an old version does not go on waking itself. Throws when there is no answer.
+   * any other, and books the next call: an old version does not go on waking itself. Without a clear answer the woken one does
+   * the work, as reminders have to go on time.
    */
   async isCurrent(): Promise<boolean> {
     const { VERCEL_DEPLOYMENT_ID: me, VERCEL_PROJECT_PRODUCTION_URL: address } = process.env;
     if (!me || !address) return true;
-    const res = await fetch(`https://${address}/health`, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw new Error(`The API's public address answered ${res.status}`);
-    return ((await res.json()) as { version?: string }).version === me;
+    try {
+      const res = await fetch(`https://${address}/health`, { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
+      const { version } = res.ok ? ((await res.json()) as { version?: string }) : {};
+      if (!version) throw new Error(`it answered ${res.status}`);
+      return version === me;
+    } catch (e) {
+      this.log.warn(`Could not ask ${address} which version is online: ${(e as Error).message}`);
+      return true;
+    }
   }
 
   /** Books the next call, unless one is booked for then or sooner. Returns when it is. */

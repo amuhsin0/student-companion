@@ -268,7 +268,7 @@ describe('waking up for the next reminder, where no server runs all the time', (
     try {
       expect(await wake.isCurrent()).toBe(true);
       expect(await wake.isCurrent()).toBe(false);
-      await expect(wake.isCurrent()).rejects.toThrow('503');
+      expect(await wake.isCurrent()).toBe(true); // No answer: the reminders still have to go.
       expect(asked.mock.calls[0]![0]).toBe('https://api.example.test/health');
     } finally {
       vi.unstubAllEnvs();
