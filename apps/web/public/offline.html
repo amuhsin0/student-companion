@@ -3,28 +3,80 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#2f55e6" />
-    <title>You're offline · ZANORA</title>
+    <meta name="theme-color" content="#0c1238" />
+    <meta name="color-scheme" content="only light" />
+    <title>Offline · ZANORA</title>
+    <!-- For a page this device never saved: a night sky, with a way to what it did save. It opens by itself once the internet is back. -->
     <style>
-      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 500 17px/1.55 system-ui, sans-serif;
-        background: linear-gradient(140deg, #2a5ae8, #4a3fe0 50%, #6d2fd6); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
-      .card { max-width: 330px; padding: 34px 26px 28px; border-radius: 28px; background: rgb(10 14 60 / 0.38);
-        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 30px 60px -24px rgb(0 0 0 / 0.6); }
-      .logo { animation: bob 3s ease-in-out infinite; }
-      h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 18px 0 8px; }
-      p { margin: 0 0 24px; }
-      button { border: 0; border-radius: 16px; padding: 14px 26px; font: 700 17px system-ui, sans-serif; background: #ffc92e; color: #1b1a2e; cursor: pointer; }
-      button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-      @keyframes bob { 50% { transform: translateY(-8px); } }
-      @media (prefers-reduced-motion: reduce) { .logo { animation: none; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #fff;
+        font: 600 17px/1.6 system-ui, sans-serif; padding: 72px 24px max(32px, 9dvh); background: linear-gradient(170deg, #080c29, #1c1c66 55%, #5735b8 88%, #7c4fe0); }
+      .top { position: fixed; top: 18px; inset-inline-start: 18px; display: flex; align-items: center; gap: 10px; font: 800 18px system-ui, sans-serif; letter-spacing: .06em; }
+      .sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+      .scene { flex: 1 1 0; min-height: 0; width: 100%; max-width: 460px; overflow: visible; }
+      .star { fill: #fff; transform-box: fill-box; transform-origin: center; animation: twinkle 3s ease-in-out infinite; }
+      .moon { transform-box: fill-box; transform-origin: center; animation: rock 7s ease-in-out infinite; }
+      .c1 { animation: drift 13s ease-in-out infinite; } .c2 { animation: drift 17s ease-in-out infinite reverse; }
+      .shoot { stroke: url(#t); stroke-width: 3; stroke-linecap: round; opacity: 0; animation: shoot 7s ease-in infinite 1.5s; }
+      h1 { font-size: 34px; line-height: 1.2; font-weight: 800; margin: 0; }
+      p { margin: 0 0 14px; max-width: 320px; }
+      .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+      a, button { border: 0; border-radius: 18px; padding: 14px 24px; font: 800 17px system-ui, sans-serif; background: #ffc92e; color: #1b1a2e; cursor: pointer; text-decoration: none; }
+      .second { background: rgb(255 255 255 / .16); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
+      a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      [hidden] { display: none; }
+      @keyframes twinkle { 50% { opacity: .2; transform: scale(.5); } }
+      @keyframes rock { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg) translateY(-6px); } }
+      @keyframes drift { 0%, 100% { transform: translateX(-16px); } 50% { transform: translateX(20px); } }
+      @keyframes shoot { 0%, 80% { opacity: 0; transform: translate(0, 0); } 84% { opacity: 1; } 94%, 100% { opacity: 0; transform: translate(-150px, 90px); } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
     </style>
   </head>
   <body>
-    <div class="card">
-      <svg class="logo" width="84" height="84" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b7bff"/><stop offset="1" stop-color="#1130b0"/></linearGradient></defs><rect width="100" height="100" rx="27" fill="url(#l)"/><rect x=".75" y=".75" width="98.5" height="98.5" rx="26.25" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><g transform="translate(12.5 11.5) scale(.0655)"><path d="M580 44Q598 36 616 44L1050 258Q1072 275 1050 290L846 386C840 330 740 272 575 272C410 272 320 320 305 372L144 295Q122 280 144 264Z" fill="#fff"/><path d="M250 524C285 440 310 395 340 365C380 330 470 312 575 312C720 312 827 365 827 440C827 480 805 510 780 538L512 818H790Q860 818 924 810L882 886C740 890 640 940 562 1022C480 940 370 892 229 888C232 850 250 825 275 800C300 775 330 755 360 727L617 476H430C350 476 300 493 250 524Z" fill="#fff"/><path d="M48 1060L130 935Q145 912 175 912C340 912 500 970 562 1088C625 970 770 912 950 912Q978 912 990 930L1078 1060C900 1010 690 1030 562 1135C440 1030 240 1015 48 1060Z" fill="#8fd3ff"/><path d="M850 158C905 158 951 200 951 262V376A53 53 0 0 1 951 464L996 535Q999 572 923 573Q847 572 850 535L895 464A53 53 0 0 1 895 376V262C895 215 890 180 850 158ZM905 575Q925 680 1030 700Q925 720 905 825Q885 720 780 700Q885 680 905 575Z" fill="#ffc92e"/></g></svg>
-      <h1>You're offline</h1>
-      <p>ZANORA needs the internet to load your plan and courses. Check your connection, then try again.</p>
-      <button onclick="location.reload()">Try again</button>
+    <div class="top"><svg class="logo" width="44" height="44" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b7bff"/><stop offset="1" stop-color="#1130b0"/></linearGradient></defs><rect width="100" height="100" rx="27" fill="url(#l)"/><rect x=".75" y=".75" width="98.5" height="98.5" rx="26.25" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><g transform="translate(12.5 11.5) scale(.0655)"><path d="M580 44Q598 36 616 44L1050 258Q1072 275 1050 290L846 386C840 330 740 272 575 272C410 272 320 320 305 372L144 295Q122 280 144 264Z" fill="#fff"/><path d="M250 524C285 440 310 395 340 365C380 330 470 312 575 312C720 312 827 365 827 440C827 480 805 510 780 538L512 818H790Q860 818 924 810L882 886C740 890 640 940 562 1022C480 940 370 892 229 888C232 850 250 825 275 800C300 775 330 755 360 727L617 476H430C350 476 300 493 250 524Z" fill="#fff"/><path d="M48 1060L130 935Q145 912 175 912C340 912 500 970 562 1088C625 970 770 912 950 912Q978 912 990 930L1078 1060C900 1010 690 1030 562 1135C440 1030 240 1015 48 1060Z" fill="#8fd3ff"/><path d="M850 158C905 158 951 200 951 262V376A53 53 0 0 1 951 464L996 535Q999 572 923 573Q847 572 850 535L895 464A53 53 0 0 1 895 376V262C895 215 890 180 850 158ZM905 575Q925 680 1030 700Q925 720 905 825Q885 720 780 700Q885 680 905 575Z" fill="#ffc92e"/></g></svg><span>ZANORA</span></div>
+    <svg class="sky" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="g"><stop stop-color="#ffe08a" stop-opacity=".5"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="300" y1="120" x2="350" y2="90"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      </defs>
+      <g id="stars"></g>
+      <path class="shoot" d="M300 120l50-30"/>
+    </svg>
+    <svg class="scene" viewBox="30 170 340 300" aria-hidden="true">
+      <circle cx="195" cy="300" r="170" fill="url(#g)"/>
+      <path class="moon" d="M271 320A84 84 0 1 1 180 228a66 66 0 0 0 91 92Z" fill="#ffd34a"/>
+      <g class="c1"><path d="M205 402a34 34 0 0 1-2-68 48 48 0 0 1 90-8 38 38 0 0 1 4 76Z" fill="#fff"/></g>
+      <g class="c2"><path d="M62 436a22 22 0 0 1-1-44 31 31 0 0 1 58-5 25 25 0 0 1 2 49Z" fill="#fff" fill-opacity=".55"/></g>
+    </svg>
+    <h1 id="h"></h1>
+    <p id="p"></p>
+    <div class="row">
+      <a id="open" href="/dashboard" hidden></a>
+      <button id="again" onclick="location.reload()"></button>
     </div>
+    <script>
+      var words = {
+        en: ['Offline', 'This page isn’t saved on this device yet. It opens by itself when the internet is back.', 'Open what’s saved', 'Try again'],
+        ar: ['غير متصل', 'هذه الصفحة غير محفوظة على هذا الجهاز بعد. ستُفتح تلقائيًا عند عودة الإنترنت.', 'فتح المحفوظ', 'حاول مجددًا'],
+        ckb: ['بێ ئینتەرنێت', 'ئەم پەڕەیە هێشتا لەسەر ئەم ئامێرە پاشەکەوت نەکراوە. کە ئینتەرنێت گەڕایەوە خۆی دەکرێتەوە.', 'پاشەکەوتکراوەکان بکەرەوە', 'دووبارە هەوڵ بدەرەوە'],
+        kmr: ['بێ ئینتەرنێت', 'ئەڤ لاپەڕە هێشتا ل سەر ڤی ئامیری پاشەکەفت نەکریە. دەمێ ئینتەرنێت زڤڕی دێ ب خۆ ڤەبیت.', 'یێن پاشەکەفتکری ڤەکە', 'جارەکا دی هەول بدە'],
+      };
+      var lang = (/(?:^|; )zanora-lang=(\w+)/.exec(document.cookie) || [])[1];
+      var w = words[lang] || words.en;
+      var get = function (id) { return document.getElementById(id); };
+      if (words[lang] && lang !== 'en') { document.documentElement.lang = lang === 'kmr' ? 'kmr-Arab' : lang; document.documentElement.dir = 'rtl'; }
+      document.title = w[0] + ' · ZANORA';
+      get('h').textContent = w[0]; get('p').textContent = w[1]; get('open').textContent = w[2]; get('again').textContent = w[3];
+      // Home, if this device saved it, comes first. (On Home itself it would only bring back this page.)
+      if (window.caches && location.pathname !== '/dashboard') caches.match(location.origin + '/dashboard').then(function (r) {
+        if (!r) return;
+        get('open').hidden = false;
+        get('again').className = 'second';
+      }).catch(function () {});
+      window.addEventListener('online', function () { location.reload(); });
+      var stars = '';
+      for (var i = 0; i < 46; i++) stars += '<circle class="star" cx="' + (i * 83 % 390) + '" cy="' + (30 + i * 59 % 560) + '" r="' + (1 + i % 3 * .7) + '" style="animation-delay:-' + (i * .37 % 3).toFixed(2) + 's"/>';
+      get('stars').innerHTML = stars;
+    </script>
   </body>
 </html>

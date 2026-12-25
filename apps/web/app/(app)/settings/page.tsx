@@ -17,6 +17,7 @@ import { AiBudgetCard } from './ai-budget';
 import { BackupCard } from './backup';
 import { DeleteAccount, ResetTwoStep } from './danger';
 import { EmailCard } from './email';
+import { KeepAllCard } from './keep-all';
 import { Studies } from './studies';
 import { TwoStep } from './two-step';
 
@@ -63,6 +64,7 @@ export default function SettingsPage() {
           <WidgetCard />
           {me.emailAvailable && <EmailCard email={me.user.email} on={me.user.emailDigest} />}
           {TUTOR_ON && me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}
+          {me.memberships[0] && <KeepAllCard uni={me.memberships[0].university.id} />}
           {me.memberships[0] && <BackupCard uni={me.memberships[0].university.id} email={me.user.email} onRestored={() => { setRestored((n) => n + 1); void load(true); }} />}
           {me.user.isPlatformOwner && <ResetTwoStep />}
           <DeleteAccount email={me.user.email} hasPersonalSpace={me.memberships.some((m) => m.university.kind === 'personal')} />

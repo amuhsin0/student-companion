@@ -3,8 +3,10 @@
 import { ArrowRight, type IconType } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { onBackOnline, useOffline } from '@/lib/network';
 import { useI18n } from './i18n-provider';
 import { Logo } from './logo';
+import { Sky } from './net-sky';
 
 /** Sets CSS custom properties (delays, durations) that the animations in globals.css read. */
 export const cssVars = (vars: Record<string, string | number>) => vars as CSSProperties;
@@ -274,9 +276,25 @@ export function EmptyState({ title, body, action, compact = false }: { title: st
   );
 }
 
-/** A red box that says something went wrong, with a way to try again. */
+/**
+ * A red box that says something went wrong, with a way to try again. What this device has not saved, offline, is nothing wrong: then
+ * it is a quiet word under a little moon, and it is tried again by itself when the internet is back.
+ */
 export function ErrorNote({ text, onRetry }: { text: string; onRetry?: () => void }) {
   const { t } = useI18n();
+  const offline = useOffline();
+  const again = useRef(onRetry);
+  again.current = onRetry;
+  const night = text === t.errors.offline;
+  useEffect(() => (night ? onBackOnline(() => again.current?.()) : undefined), [night]);
+  if (night && offline) {
+    return (
+      <div role="status" className="fade-in mx-auto flex max-w-xs flex-col items-center gap-3 py-8 text-center">
+        <span data-mode="night" className="net net-big"><span aria-hidden className="net-shoot" /><Sky className="h-14 w-20" /></span>
+        <p className="text-sm font-semibold text-muted">{t.offline.notHere}</p>
+      </div>
+    );
+  }
   return (
     <div role="alert" className="shake flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">
       <span className="flex-1">{text}</span>

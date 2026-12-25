@@ -14,6 +14,7 @@ import { useNavMini } from '@/lib/theme';
 import { useI18n } from './i18n-provider';
 import { Logo } from './logo';
 import { LanguageMenu } from './language-switcher';
+import { NetSign, useNet } from './net-sign';
 import { ThemeToggle } from './theme-toggle';
 import { UserMenu } from './user-menu';
 
@@ -44,7 +45,7 @@ function Brand({ small = false }: { small?: boolean }) {
   return (
     <Link href="/dashboard" className="group flex min-w-0 items-center gap-2.5" aria-label={t.nav.goHome}>
       <Logo className={`${small ? 'size-10' : 'size-12'} transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105`} />
-      <span className={`min-w-0 leading-tight ${small ? '' : 'nav-label'}`}>
+      <span className={`min-w-0 leading-tight ${small ? 'brand-name' : 'nav-label'}`}>
         <span className={`block font-extrabold tracking-[0.06em] text-ink ${small ? 'text-lg' : 'text-xl'}`}>ZANORA</span>
         {!small && <span className="block truncate text-2xs font-medium text-muted">{t.nav.studyCompanion}</span>}
       </span>
@@ -81,6 +82,7 @@ export function Sidebar() {
   const unread = useUnread();
   const { mini, toggle } = useNavMini();
   const { box, at } = useHighlight(usePathname());
+  const net = useNet();
   return (
     <div className="app-sidebar sticky top-0 hidden h-dvh shrink-0 p-3 md:block">
       <nav aria-label={t.nav.main} className="glass-panel flex h-full flex-col overflow-y-auto overflow-x-hidden rounded-[28px] p-3">
@@ -97,6 +99,7 @@ export function Sidebar() {
             <ChevronsLeft size={20} aria-hidden />
           </button>
         </div>
+        <NetSign net={net} />
         <p className="nav-label mb-2 px-3 text-2xs font-semibold uppercase tracking-wider text-muted/80">{t.nav.menu}</p>
         <div ref={box} className="relative flex flex-col gap-1">
           {/* The highlight glides to the chosen tab: a pill in the colour theme's gradient, with a soft glow. */}
@@ -213,12 +216,15 @@ export function TopBar() {
   const active = useActive();
   const unread = useUnread();
   const items = NAV.filter((i) => !i.mobile);
+  const net = useNet();
   return (
     <header className="sticky top-0 z-20 px-3 pt-3 md:hidden">
       <div className="glass-panel bar-forms relative isolate flex items-center gap-2 rounded-[24px] px-2.5 py-2">
       <span aria-hidden className="bar-glass glass-panel absolute inset-0 -z-10 rounded-[24px]" />
-      <span className="flex-1">
+      {/* While there is something to say about the connection, it takes the place of the name beside the logo. */}
+      <span data-net={net.mode ? '' : undefined} className="relative min-w-0 flex-1">
         <Brand small />
+        <NetSign net={net} bar />
       </span>
       {items.map((item) => {
         const Icon = NAV_ICONS[item.slug];

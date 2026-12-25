@@ -40,6 +40,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('offline', () => setOffline(true));
 }
 
+/** Asks the server whether it is back. What waits is then sent (onBackOnline). */
+export const probe = () => {
+  if (navigator.onLine !== false) void fetch(`${API_URL}/health`, { cache: 'no-store' }).then((r) => { if (r.ok) setOffline(false); }, () => {});
+};
+
 /** The error for a request that could not reach the server at all. */
 export const offlineError = (cause?: unknown) => Object.assign(new Error('offline'), { offline: true as const, cause });
 export const isOfflineError = (e: unknown) => (e as { offline?: boolean } | null)?.offline === true;

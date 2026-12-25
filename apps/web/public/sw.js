@@ -8,7 +8,7 @@
 // - zanora-data: the server's answers to reading requests (GET /api/...), for each university, so the app shows what it
 //   last loaded. Fetched fresh when online; the kept copy is used offline, after 8 seconds without an answer, or when the
 //   server fails, and is marked with the x-zanora-saved header so the app knows. Sign-ins, file contents, exports and the
-//   AI tutor are never kept. The oldest go past 500 answers.
+//   AI tutor are never kept. The oldest go past 2000 answers.
 // The app clears zanora-data, and the files it keeps itself (zanora-files), when the person signs out (lib/offline-store.ts).
 // It also asks, after each new version and once a day, for its main pages and their code to be kept ("warm").
 const SHELL = 'zanora-shell-v2';
@@ -18,7 +18,7 @@ const DATA = 'zanora-data-v1';
 const KEEP = [SHELL, STATIC, DATA, 'zanora-files', 'zanora-sounds-v1'];
 const OFFLINE = '/offline.html';
 // Fetched again whenever this file changes, so raise the number when one of them does. The kept pages stay.
-const FIRST = { version: 2, files: [OFFLINE, '/icon-192.png', '/badge.png'] };
+const FIRST = { version: 3, files: [OFFLINE, '/icon-192.png', '/badge.png'] };
 const SAVED_HEADER = 'x-zanora-saved';
 // Requests whose answers are never kept: signing in, file contents, downloads and exports, the AI tutor, live streams.
 const NOT_KEPT = [/^\/api\/auth\//, /^\/api\/push\//, /\/parts\//, /\/file$/, /\/export/, /\/tutor/, /\/health$/, /\/events/, /\/stream/];
@@ -107,13 +107,15 @@ function code(event) {
   })());
 }
 
-/** A reading request to the server: fresh when online, else the answer kept for it (marked). */
+/** A reading request to the server: fresh when online, else the answer kept for it (marked). With the same mark on it, the app asks for the kept one. */
 function data(event) {
   const req = event.request;
   const url = new URL(req.url);
   // The same address answers differently in each university.
   url.searchParams.set('__uni', req.headers.get('x-university-id') || '');
   const key = url.href;
+  const kept = async () => (await caches.open(DATA)).match(key, { ignoreVary: true });
+  if (req.headers.get(SAVED_HEADER)) return event.respondWith(kept().then((saved) => (saved ? marked(saved) : fetch(req))));
   const fresh = fetch(req);
   const copy = copyOf(fresh);
   event.waitUntil(
@@ -121,11 +123,11 @@ function data(event) {
       if (r.status !== 200 || !typeOf(r).includes('application/json')) return;
       const cache = await caches.open(DATA);
       await cache.put(key, r);
-      await trim(cache, 500);
+      await trim(cache, 2000);
     }).catch(() => {}),
   );
   event.respondWith((async () => {
-    const saved = await (await caches.open(DATA)).match(key, { ignoreVary: true });
+    const saved = await kept();
     if (!saved) return fresh;
     try {
       const r = await within(fresh, 8000);
@@ -167,30 +169,40 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/sounds/') || ['image', 'font', 'manifest', 'style', 'script'].includes(req.destination)) asset(event);
 });
 
-/** Keeps the given pages, and the code they load, for opening offline. */
+/** Keeps the given pages, and the code they load, for opening offline. True when all of it is kept. */
 async function warm(pages) {
+  let all = true;
   const shell = await caches.open(SHELL);
   const cache = await caches.open(STATIC);
   for (const path of pages) {
     try {
       const url = new URL(path, self.location.origin);
       const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
-      if (r.status !== 200 || r.redirected || !typeOf(r).includes('text/html')) continue;
+      if (r.status !== 200 || r.redirected || !typeOf(r).includes('text/html')) throw new Error('not the page');
       const html = await r.clone().text();
       await shell.put(url.origin + url.pathname, r);
       for (const file of new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g) || [])) {
         if (await cache.match(file)) continue;
         const got = await fetch(file).catch(() => null);
         if (got && got.status === 200) await cache.put(file, got);
+        else all = false;
       }
-    } catch { /* Kept next time. */ }
+    } catch {
+      // Kept next time.
+      all = false;
+    }
   }
   await trim(cache, 800);
+  return all;
 }
 
+// From the app (lib/worker.ts): to watch a page that was loading while this worker started, and to keep the main pages.
 self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'claim') event.waitUntil(self.clients.claim());
   const pages = event.data && event.data.type === 'warm' && Array.isArray(event.data.pages) ? event.data.pages : null;
-  if (pages) event.waitUntil(warm(pages.filter((p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//')).slice(0, 20)));
+  if (!pages) return;
+  const kept = warm(pages.filter((p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//')).slice(0, 20));
+  event.waitUntil(kept.catch(() => false).then((all) => event.ports[0] && event.ports[0].postMessage(all)));
 });
 
 // Push notifications from the API (see lib/push.ts). The payload is { ids, kind, lang, title, body,

@@ -3,7 +3,8 @@
 // What this device keeps so the app works without the internet. All of it belongs to the person signed in here, and all
 // of it is removed when they sign out:
 // - Files opened or added on this device (photos, recordings, course materials), so they open again offline. They are
-//   kept in the Cache Storage "zanora-files", up to 300 MB; past that, the ones opened longest ago make room.
+//   kept in the Cache Storage "zanora-files", up to 300 MB; past that, the ones opened longest ago make room. Once the person
+//   has asked for everything offline (lib/keep-all.ts), without a limit but the device's own. Course cover photos go with them.
 // - Files added while offline, waiting to be uploaded (the outbox), in IndexedDB until they are sent.
 // - Changes made while offline (a task, an exam, a note…), which wait in a queue of their own (lib/changes.ts).
 // - The pages and the server's answers, which the service worker (public/sw.js) keeps in its own caches.
@@ -18,6 +19,8 @@ import type { CourseDocument } from './tutor';
 const FILES = 'zanora-files';
 const INDEX = 'zanora-files-index';
 const LIMIT = 300 * 1024 * 1024;
+/** Set once the person has asked for everything on this device: { at: when all of it was last here, or null }. */
+const ALL = 'zanora-keep-all';
 type Index = Record<string, { size: number; used: number }>;
 
 let version = 0;
@@ -44,10 +47,27 @@ function writeIndex(i: Index) {
   } catch { /* Kept without the note: it is found again when opened. */ }
 }
 
-/** The name a file is kept under: one of the person's own ("file") or a course material ("doc"). */
-export const keepKey = (kind: 'file' | 'doc', id: string) => `${kind}:${id}`;
+/** Whether the person has asked for everything on this device, and when all of it was last here. */
+export function allKept(): { at: string | null } | null {
+  try {
+    return JSON.parse(localStorage.getItem(ALL) ?? 'null') as { at: string | null } | null;
+  } catch {
+    return null;
+  }
+}
+export function setAllKept(all: { at: string | null } | null) {
+  try {
+    if (all) localStorage.setItem(ALL, JSON.stringify(all));
+    else localStorage.removeItem(ALL);
+  } catch { /* The usual limit then holds. */ }
+  changed();
+}
+
+/** The name a file is kept under: one of the person's own ("file"), a course material ("doc") or a course's cover photo ("cover"). */
+export const keepKey = (kind: 'file' | 'doc' | 'cover', id: string) => `${kind}:${id}`;
+const PLACE = '/offline-files/';
 // A name in the cache, never fetched.
-const address = (key: string) => `/offline-files/${encodeURIComponent(key)}`;
+const address = (key: string) => PLACE + encodeURIComponent(key);
 const cacheOk = () => typeof caches !== 'undefined';
 
 /** A file kept on this device, or null. */
@@ -76,26 +96,56 @@ export async function keptFile(key: string): Promise<Blob | null> {
   }
 }
 
-/** Keeps a file on this device for offline. Quietly does nothing where the browser will not keep it. */
-export async function keepFile(key: string, blob: Blob): Promise<void> {
-  if (!cacheOk() || !blob.size || blob.size > LIMIT / 3) return;
+/** The names of the files that are really on this device. The notes of any the browser removed by itself go. */
+export async function keptNames(): Promise<Set<string>> {
+  if (!cacheOk()) return new Set();
+  const there = new Set((await (await caches.open(FILES)).keys()).map((r) => decodeURIComponent(new URL(r.url).pathname.slice(PLACE.length))));
+  const i = readIndex();
+  const lost = Object.keys(i).filter((k) => !there.has(k));
+  if (lost.length) {
+    for (const k of lost) delete i[k];
+    writeIndex(i);
+    changed();
+  }
+  return new Set(Object.keys(i));
+}
+
+/** Goes up each time what is kept is cleared, so a file still on its way then is not kept after all. */
+let cleared = 0;
+
+/** Keeps a file on this device for offline. False where the browser will not keep it (the device is full, or a private window). */
+export async function keepFile(key: string, blob: Blob): Promise<boolean> {
+  const limit = allKept() ? Infinity : LIMIT;
+  if (!cacheOk() || !blob.size || blob.size > limit / 3) return false;
+  const before = cleared;
   try {
     const cache = await caches.open(FILES);
     const i = readIndex();
     // Room first: the files opened longest ago go.
     let total = Object.entries(i).reduce((n, [k, x]) => n + (k === key ? 0 : x.size), 0) + blob.size;
     const oldest = Object.entries(i).filter(([k]) => k !== key).sort((a, b) => a[1].used - b[1].used);
-    while (total > LIMIT && oldest.length) {
+    const out: string[] = [];
+    while (total > limit && oldest.length) {
       const [k, x] = oldest.shift()!;
       await cache.delete(address(k));
-      delete i[k];
+      out.push(k);
       total -= x.size;
     }
     await cache.put(address(key), new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream' } }));
-    i[key] = { size: blob.size, used: Date.now() };
-    writeIndex(i);
+    if (before !== cleared) {
+      await cache.delete(address(key));
+      return false;
+    }
+    // Read again: other files may have been kept meanwhile.
+    const now = readIndex();
+    for (const k of out) delete now[k];
+    now[key] = { size: blob.size, used: Date.now() };
+    writeIndex(now);
     changed();
-  } catch { /* The device is full, or this is a private window: it is fetched again next time. */ }
+    return true;
+  } catch {
+    return false; // The device is full, or this is a private window: it is fetched again next time.
+  }
 }
 
 export async function forgetFile(key: string): Promise<void> {
@@ -112,6 +162,23 @@ export function useKept(): (key: string) => boolean {
   useSyncExternalStore(subscribe, () => version, () => 0);
   const i = typeof window === 'undefined' ? {} : readIndex();
   return (key) => !!i[key];
+}
+
+/** How many files are kept on this device, and how large they are together (with the covers). Re-renders when that changes. */
+export function useKeptTotals(): { files: number; size: number } {
+  useSyncExternalStore(subscribe, () => version, () => 0);
+  const all = typeof window === 'undefined' ? [] : Object.entries(readIndex());
+  return { files: all.filter(([k]) => !k.startsWith('cover:')).length, size: all.reduce((n, [, x]) => n + x.size, 0) };
+}
+
+/** Takes the kept files off this device, and the wish to have everything here. They stay in the person's account. */
+export async function dropKept(): Promise<void> {
+  cleared++;
+  try {
+    localStorage.removeItem(INDEX);
+  } catch { /* Nothing kept. */ }
+  setAllKept(null);
+  if (cacheOk()) await caches.delete(FILES).catch(() => false);
 }
 
 // ---- Files waiting to be uploaded (the outbox) ------------------------------------------------
@@ -334,13 +401,10 @@ export async function rememberUser(u: SavedUser): Promise<void> {
 
 /** The service worker's caches of pages and answers, and the files kept for offline. */
 async function clearKept() {
-  try {
-    localStorage.removeItem(INDEX);
-  } catch { /* Nothing kept. */ }
-  changed();
+  await dropKept();
   if (!cacheOk()) return;
   const names = await caches.keys().catch(() => [] as string[]);
-  await Promise.all(names.filter((n) => n === FILES || n.startsWith('zanora-data')).map((n) => caches.delete(n).catch(() => false)));
+  await Promise.all(names.filter((n) => n.startsWith('zanora-data')).map((n) => caches.delete(n).catch(() => false)));
 }
 
 /** On sign-out: everything this device kept for the person, the files still waiting to be uploaded included. */

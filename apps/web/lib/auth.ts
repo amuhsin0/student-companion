@@ -126,7 +126,7 @@ export async function api<T>(path: string, init: RequestInit & { universityId?: 
 
 /** As api(), but returns the response itself (for downloads). A FormData body is sent as multipart. */
 export async function apiResponse(path: string, init: RequestInit & { universityId?: string } = {}): Promise<Response> {
-  const send = async () => {
+  const send = async (more?: Record<string, string>) => {
     let r: Response;
     try {
       r = await fetch(`${API_URL}${path}`, {
@@ -136,6 +136,7 @@ export async function apiResponse(path: string, init: RequestInit & { university
           ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
           ...(init.universityId ? { 'x-university-id': init.universityId } : {}),
           ...init.headers,
+          ...more,
         },
       });
     } catch (e) {
@@ -149,7 +150,16 @@ export async function apiResponse(path: string, init: RequestInit & { university
     return r;
   };
   let r = await send();
-  if (r.status === 401 && (await refreshSession())) r = await send();
+  if (r.status === 401) {
+    try {
+      if (await refreshSession()) r = await send();
+    } catch (e) {
+      // The connection went while the sign-in was being renewed: what this device saved, if it did (public/sw.js).
+      const saved = (init.method ?? 'GET').toUpperCase() === 'GET' ? await send({ [SAVED_HEADER]: '1' }).catch(() => null) : null;
+      if (!saved?.headers.has(SAVED_HEADER)) throw e;
+      r = saved;
+    }
+  }
   if (r.status === 403 && mfaHandler && !path.startsWith('/me/mfa')) {
     const body = (await r.clone().json().catch(() => null)) as { code?: string } | null;
     if (body?.code === 'mfa_required') {

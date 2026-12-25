@@ -1,6 +1,6 @@
 // Calls to the API's /courses routes (My Courses) and the shapes they return.
 import { api, apiResponse } from './auth';
-import { isWaitingId, updateWaiting } from './offline-store';
+import { isWaitingId, keepFile, keepKey, keptFile, updateWaiting } from './offline-store';
 
 export type MyRole = 'admin' | 'lecturer' | 'student';
 export type TopicStatus = 'new' | 'studied' | 'mastered';
@@ -143,13 +143,23 @@ export function coursesApi(universityId: string) {
 }
 export type CoursesApi = ReturnType<typeof coursesApi>;
 
-/** Cover photos fetched in this visit, by course and version. They need the sign-in, so an <img> cannot load them by itself. */
+/** The name a course's cover photo is kept under on this device. A new photo has a new name. */
+export const coverName = (c: { id: string; coverAt: string | null }) => keepKey('cover', `${c.id}@${c.coverAt}`);
+export const fetchCover = (universityId: string, c: { id: string }) => apiResponse(`/courses/${c.id}/cover`, { universityId }).then((r) => r.blob());
+
+/** Cover photos opened in this visit, by course and version. They need the sign-in, so an <img> cannot load them by itself. */
 const covers = new Map<string, Promise<string>>();
 export function coverUrl(universityId: string, c: { id: string; coverAt: string | null }): Promise<string> {
-  const key = `${c.id}@${c.coverAt}`;
+  const key = coverName(c);
   let url = covers.get(key);
   if (!url) {
-    url = apiResponse(`/courses/${c.id}/cover`, { universityId }).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+    // From this device once it is here, so it also shows without the internet.
+    url = keptFile(key).then(async (kept) => {
+      if (kept) return kept;
+      const got = await fetchCover(universityId, c);
+      void keepFile(key, got);
+      return got;
+    }).then((b) => URL.createObjectURL(b));
     url.catch(() => covers.delete(key));
     covers.set(key, url);
   }

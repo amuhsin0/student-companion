@@ -1269,8 +1269,14 @@ export const en = {
   },
 
   offline: {
-    /** The pill at the top while the server cannot be reached. */
-    pill: 'Offline · showing what’s saved',
+    /** Beside the logo, when the server is within reach again. */
+    back: 'Back online',
+    /** Beside the logo, while what waited goes up. */
+    sending: 'Uploading',
+    /** On a tap on "Offline". */
+    about: 'You see what’s saved on this device. What you change now is sent when the internet is back.',
+    /** In place of what this device never saved. */
+    notHere: 'This isn’t saved on this device yet. It opens by itself when the internet is back.',
     waiting: forms({ one: '{n} file waiting to upload', other: '{n} files waiting to upload' }),
     off: 'Offline',
     /** Tasks, exams, notes and other changes made offline (with any files). */
@@ -1298,6 +1304,32 @@ export const en = {
       one: '{n} file hasn’t been uploaded yet, and it will be lost if you sign out now. Sign out anyway?',
       other: '{n} files haven’t been uploaded yet, and they will be lost if you sign out now. Sign out anyway?',
     }),
+  },
+
+  /** Settings › Everything offline. */
+  keepAll: {
+    title: 'Everything offline',
+    about: 'Download all your courses, notes, quizzes and files to this device, so they open without the internet.',
+    start: 'Download everything',
+    again: 'Check for new files',
+    goOn: 'Try again',
+    stop: 'Stop',
+    wifi: 'Best on Wi-Fi: files can be large.',
+    looking: 'Finding everything you have…',
+    files: '{done} of {total} files',
+    size: '{done} of {total}',
+    keepOpen: 'Keep ZANORA open until it’s done. You can use the other screens meanwhile.',
+    waiting: 'The internet dropped. It goes on by itself when it’s back.',
+    done: 'Everything is on this device',
+    checked: 'Last checked {date}',
+    here: forms({ one: '{n} file on this device · {size}', other: '{n} files on this device · {size}' }),
+    none: 'No files on this device yet',
+    missed: forms({ one: '{n} file couldn’t be downloaded. Try again in a while.', other: '{n} files couldn’t be downloaded. Try again in a while.' }),
+    room: 'This device has too little space. Free up about {size}, then try again.',
+    full: 'This device has no more space for files. Free up some, then try again.',
+    offline: 'Connect to the internet to download.',
+    remove: 'Remove downloads',
+    removeConfirm: 'Remove the downloaded files from this device? They stay in your account.',
   },
 
   /** Photos to one PDF. */
