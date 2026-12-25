@@ -8,6 +8,12 @@ export type TopicStatus = 'new' | 'studied' | 'mastered';
 /** The cover colours a course can have: each is a .tone-<name> gradient in globals.css. The API accepts the same list. */
 export const COURSE_COLORS = ['blue', 'indigo', 'violet', 'purple', 'pink', 'rose', 'red', 'orange', 'amber', 'lime', 'emerald', 'teal', 'cyan', 'brown', 'slate', 'black'] as const;
 export type CourseColor = (typeof COURSE_COLORS)[number];
+
+/** The academic year a day falls in, from September to August ("2026-2027"): what a student's first course starts with as its term. */
+export function academicYear(at = new Date()): string {
+  const from = at.getFullYear() - (at.getMonth() < 8 ? 1 : 0);
+  return `${from}-${from + 1}`;
+}
 /** The order new courses are offered colours in: neighbours look clearly different. */
 const OFFER: CourseColor[] = ['blue', 'emerald', 'orange', 'violet', 'rose', 'cyan', 'amber', 'indigo', 'pink', 'teal', 'red', 'purple', 'lime', 'brown', 'slate', 'black'];
 

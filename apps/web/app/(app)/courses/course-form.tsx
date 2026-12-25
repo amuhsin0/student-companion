@@ -109,7 +109,7 @@ export function CourseForm({ uni, course, start, personal, client, busy, onSave,
           {error && <p role="alert" className="mt-2 text-xs text-error">{error}</p>}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {all && (
             <Field id={`${id}-term`} label={co.term}>
               <input id={`${id}-term`} dir="auto" maxLength={32} placeholder={co.termPlaceholder} value={f.term} onChange={(e) => setF({ ...f, term: e.target.value })} className="input w-full" />

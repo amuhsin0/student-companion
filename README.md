@@ -72,7 +72,7 @@ How a session works once Google has signed someone in:
 1. The API starts a session and returns the browser to the page it came from.
 2. The web app calls `POST /auth/refresh` and gets a 15-minute access token, which it keeps in memory only.
 
-The refresh token is an httpOnly cookie. The database stores only its hash, and the token is replaced on every refresh. Reusing an old one ends every session that grew from that sign-in. `/auth/refresh` and `/auth/logout` accept only the web app's origin.
+The refresh token is an httpOnly cookie. The database stores only its hash, and the token is replaced on every refresh. Reusing an old one ends every session that grew from that sign-in. One case is let through: the last token used, while its replacement was never used. A phone that closes the app while it opens can lose the answer with the new token, and would be signed out for it. `/auth/refresh` and `/auth/logout` accept only the web app's origin.
 
 **Two-step sign-in for admins:** University Admin, Department Admin and Platform Owner routes need a session that passed a second step. Google does not say whether one was used, so the app has its own: a 6-digit code from an authenticator app (TOTP, RFC 6238), in `apps/api/src/auth/totp.ts` and `mfa.controller.ts`.
 
@@ -182,6 +182,14 @@ Each student's own notes, flashcards, quizzes and mistake notebook. The API code
   - A quiz on one topic scored at 80% or more marks the topic mastered, so the planner stops planning it.
   - Every change that alters those counts replans in the same transaction.
 
+## Search
+
+One search for everything in ZANORA, on phones and computers: the button in the top bar, or Ctrl K. It finds the person's courses, topics, files, photos, links, exams, classes, notes, cards, quizzes, mistakes and planned sessions, words inside course materials, and the app's own screens and settings. It never leaves the app: a link opens where it is kept in its course.
+
+- **API:** `GET /search` (`apps/api/src/search`) answers with a light list of all that is the person's, under the same row-level security as each screen. The web app keeps it, so the search answers while they type, and without the internet.
+- **Matching** is in `apps/web/lib/search.ts`: the start or the middle of a word, without accents and vowel marks, with Arabic and Kurdish letters that people type for one another taken as the same. When nothing fits, it shows what is close to it, for typing slips. Words inside materials come from `GET /documents/search`.
+- **Getting there:** the screen opens with the right tab, folder or day, scrolls to the thing and lights it up (`apps/web/lib/find.ts`). To make something findable, give it a `data-thing` and an entry in `search.ts`.
+
 ## Dashboard
 
 The first screen after sign-in (`apps/web/app/(app)/dashboard`). It needs no API of its own: it reads the planner, the Study Library and the courses.
@@ -256,8 +264,10 @@ In-app messages for one person. The API code is in `apps/api/src/notifications`,
 One box on the dashboard shows both: the timer (with the minutes used last, or running) and the next alarm. It opens one panel with two tabs, which the planner has buttons for too. The code is in `apps/web/lib/focus.ts`, `lib/alarm.ts`, `components/focus-box.tsx`, `components/focus-timer.tsx` and `components/alarm-panel.tsx`.
 
 - **Focus timer:** 1 to 300 minutes for a course or a planned session, with pause. It goes on while the app is closed, and time from 5 minutes up can be saved as studied.
+- **On the lock screen:** in the Android app (1.9.0 or later) the running timer is a silent notification with what is being studied and the time left, which Android itself counts down (`Countdown.java`). It comes back after a restart, and goes when the timer is paused, stopped or over. At the end it rings, and a dark screen lights up for a moment to show it.
 - **Quiet phone:** in the Android app (1.8.0 or later) the phone can be in Do Not Disturb while the timer runs (`android/native/Quiet.java`). It is a switch under the running timer, off until the student turns it on. Android asks once whether ZANORA may do this (`AllowQuietActivity.java` opens that page and comes back). It ends with the timer, also with the app closed or after a restart, and while the timer is paused. Alarms still ring. A Do Not Disturb the student turned on themselves is never changed.
 - **Alarms:** up to 20, once or on chosen days, with a name. Snooze is five minutes. They belong to the device (`localStorage`), are not in the account, and work offline.
+- **Whole screen:** a ringing alarm takes the whole screen of a locked phone. While the phone is in use Android shows only a banner, unless the person lets ZANORA appear on top of other apps; the alarm list asks for it and says what to do (1.9.0 or later, `Screen.java` and `AllowScreenActivity.java`). It is used for a ringing alarm and nothing else.
 - **Where they ring:** a website cannot ring on a locked phone, so in the Android app (1.2.0 or later) the phone's own alarm clock does it: with the screen locked, the app closed, in Do Not Disturb if the phone lets alarms through, and after a restart. It rings the end of a focus session too. Everywhere else they ring only while ZANORA is open, and the panel says so.
 - **How the page and the app talk:** the app opens the site with a note in the address (`#zanora=…`) that holds a key and what rang meanwhile. The page hands over its whole list with an `intent:` link for that key, just after a tap. The app takes no list without the key, so another website or app cannot set alarms.
 - **Sounds:** ZANORA has its own, made by `scripts/make-sounds.mjs` (needs ffmpeg; run it again to change one): eleven ringtones and ten notification sounds. The one with the app's name is in three parts, like Za-no-ra: a breath of air, a deep drop and a clear one. The others are sounds of nature, of studying and of everyday things (water, birds, thunder, a page, a pencil, knocking, plain beeps) and never music, instruments, bells or voices, so that Muslim students can use them too: keep new ones like that. They are kept as MP3 in `apps/web/public/sounds` for the page and as OGG in `android/native/res/raw` for the app. Each alarm has its ringtone, and the timer and the app's notifications have one each (`components/sound-picker.tsx`; the names are in `lib/sounds.ts` and `android/native/Sounds.java`, and `test/sounds.test.ts` checks that they agree). A new sound needs its name in both, in the script and in the four languages. An app has only the sounds it was built with, so it tells the page which set that is (`SET` in `Sounds.java`): when you add some, raise it and `SOUND_SET` in `apps/web/lib/sounds.ts`, and raise `MADE` there when you change one.
@@ -343,7 +353,7 @@ Play needs a release key of your own, kept safe and never committed (losing it m
 - Add to `ANDROID_CERT_SHA256` your key's fingerprint and the one Play Console shows under App signing (Play re-signs the app).
 - For each new version, raise `appVersionCode` (and `appVersionName`) in `twa-manifest.json`.
 - Play also asks for the privacy policy address (`/privacy`) and a data-safety form matching it.
-- The alarm uses `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT` and a `systemExempted` foreground service. Play allows these for apps with an alarm clock or calendar as a core feature, and asks you to declare them (Policy › App content). If it refuses, take the alarm out by dropping the `addAlarms` call in `build.mjs`.
+- The alarm uses `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `SYSTEM_ALERT_WINDOW` (off until the person allows it) and a `systemExempted` foreground service. Play allows these for apps with an alarm clock or calendar as a core feature, and asks you to declare them (Policy › App content). If it refuses, take the alarm out by dropping the `addAlarms` call in `build.mjs`.
 
 Bubblewrap's own helpers (unzip, tar and image libraries) have known security warnings in `npm audit`. They run only on your computer, on the app's own icons and Bubblewrap's own downloads, and none of them is in the app.
 

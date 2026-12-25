@@ -52,8 +52,8 @@ function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T> {
 /**
  * Gets a fresh access token from the refresh cookie. Null means signed out. Throws an offline error (see lib/network.ts)
  * when the server could not be reached or could not answer: that is not being signed out, and the app then opens with what
- * this device saved. The request is never cut short: an answer lost on the way would leave a used cookie, which the API takes
- * for a stolen one.
+ * this device saved. The request is never cut short: an answer lost on the way leaves a used cookie, which the API accepts only
+ * while its replacement was never used.
  */
 export function refreshSession(): Promise<SessionUser | null> {
   pending ??= oneTabAtATime(async () => {

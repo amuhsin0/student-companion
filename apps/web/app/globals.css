@@ -163,7 +163,17 @@ html {
 html, body {
   color: var(--text);
 }
-body { font-size: calc(1rem * var(--ts)); font-weight: 500; }
+/* A word, address or link longer than its line breaks, rather than running off the card. */
+body { font-size: calc(1rem * var(--ts)); font-weight: 500; overflow-wrap: break-word; }
+/* A title in the other direction (an English one on an Arabic screen, say) reads its own way, but stays on the same side as
+   what is around it. Longer texts of the student's own keep their own side. */
+@layer base {
+  :is([dir='auto'], bdi):not(input, textarea, pre, .whitespace-pre-wrap) { text-align: match-parent; }
+  /* Chrome and Samsung Internet know it by this name only. */
+  @supports (text-align: -webkit-match-parent) {
+    :is([dir='auto'], bdi):not(input, textarea, pre, .whitespace-pre-wrap) { text-align: -webkit-match-parent; }
+  }
+}
 
 /* ---------- Right-to-left languages (Arabic, Kurdish). ---------- */
 /* Latin text uses Figtree and Arabic-script text Speda (Noto Kufi Arabic behind it). The Arabic fonts come first in every
@@ -712,7 +722,7 @@ a.card:active, button.card:active, a.rounded-2xl:active, button.rounded-2xl:acti
 html[data-scrolled] .bar-forms > .bar-glass { opacity: 1; }
 
 /* The small endless movements hold still while the page is being scrolled: they are not missed, and scrolling stays smooth. */
-html[data-moving] :is(.net-moon path, .net-stars path, .net-stars circle, .net-rays, .net-cloud, .net-up, .net-down, .net-shoot, .fill-sheet, .fill-cloud, .fill-wave, .sparkle, .flame, .halo, .wave-x, .app-float, .app-tutor-glow, .orbit, .dash-flow,
+html[data-moving] :is(.search-glass, .search-eye, .net-moon path, .net-stars path, .net-stars circle, .net-rays, .net-cloud, .net-up, .net-down, .net-shoot, .fill-sheet, .fill-cloud, .fill-wave, .sparkle, .flame, .halo, .wave-x, .app-float, .app-tutor-glow, .orbit, .dash-flow,
   .welcome-drift, .welcome-bob, .welcome-twinkle, .welcome-wave, .welcome-tick, .welcome-check, .welcome-strike, .welcome-bar, .sound-bar),
 html[data-moving] :is(.glint, .pulse-dot)::after { animation-play-state: paused; }
 
@@ -880,7 +890,37 @@ html.js .reveal.is-in { opacity: 1; transform: none; }
 @keyframes fill-cloud { 0%, 100% { transform: translate(1px, 0); } 50% { transform: translate(5px, 1.5px); } }
 @keyframes fill-wave { from { transform: translateX(0); } to { transform: translateX(44px); } }
 
+/* ---------- The search: the whole screen on a phone, a pane of glass near the top on computers. ---------- */
+.search-panel { inset: 0; width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+.search-panel::before { border-radius: inherit; }
+@media (min-width: 768px) {
+  .search-panel { width: min(46rem, calc(100vw - 3rem)); height: min(80vh, 46rem); margin: 9vh auto auto; border-radius: 30px; }
+}
+/* The whole box shows that it is typed in, not the bare field inside it. */
+.search-box input:focus-visible { outline: none; }
+.search-box:focus-within { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.75); }
+.no-bar { scrollbar-width: none; }
+.search-block .block-mark { transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.search-block:hover .block-mark { transform: scale(1.18) rotate(-8deg); }
+/* The letters that were typed, in what was found. */
+.found-word { background: color-mix(in srgb, var(--sun) 48%, transparent); color: inherit; border-radius: 5px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sun) 48%, transparent); }
+/* What the search opened lights up where it is. Inside its own edge, as lists cut off what is outside theirs. */
+.found { outline: 3px solid transparent; animation: found 3.1s ease both; }
+@keyframes found {
+  0% { outline-color: transparent; outline-offset: 12px; }
+  14%, 40%, 70% { outline-color: rgb(var(--accent-rgb)); outline-offset: -3px; }
+  27%, 55% { outline-color: rgb(var(--accent-rgb) / 0.35); outline-offset: -3px; }
+  100% { outline-color: transparent; outline-offset: -3px; }
+}
+/* Nothing found: the glass goes on looking, and blinks. */
+.search-glass { animation: search-look 5.2s ease-in-out infinite; }
+.search-eye { transform-box: fill-box; transform-origin: center; animation: search-blink 3.4s linear infinite; }
+@keyframes search-look { 0%, 100% { transform: translate(-46px, 2px) rotate(-5deg); } 25% { transform: translate(2px, -8px); } 50% { transform: translate(48px, 4px) rotate(6deg); } 75% { transform: translate(4px, 10px); } }
+@keyframes search-blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .search-glass, .search-eye { animation: none; }
+  .found { animation: found-still 3.1s linear both; }
   .net *, .net-word, .fill-phone * { animation: none !important; }
   .net::before, .net-moon, .net-sun, .net-stars, .net-bar, .net-row, .brand-name, .fill-level { transition: none !important; }
   .splash-orbit, .menu-in, .sheet-up[open], .sheet-up::backdrop, .glint::after, .wave-x, .turn-to, .flame, .halo, .app-drop, .app-page > * > :not(svg), .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
@@ -946,3 +986,4 @@ html.js .reveal.is-in { opacity: 1; transform: none; }
     -webkit-touch-callout: none;
   }
 }
+@keyframes found-still { 0%, 85% { outline-color: rgb(var(--accent-rgb)); outline-offset: -3px; } 100% { outline-color: transparent; outline-offset: -3px; } }

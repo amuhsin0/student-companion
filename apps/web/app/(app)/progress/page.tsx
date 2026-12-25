@@ -3,6 +3,7 @@
 import { AlertTriangle, Brain, CalendarDays, CircleHelp, Clock, Flame, GraduationCap, LineChart, TrendingUp, type IconType } from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { ChartStart } from '@/components/chart-start';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, ProgressRing, Segmented, StatTile, Star, cssVars, type Tone } from '@/components/ui';
 import { currentUniversity } from '@/lib/me';
@@ -117,10 +118,10 @@ function Report({ uni }: { uni: string }) {
               {p.weakTopics.length ? (
                 <ul className="space-y-2 p-4">
                   {p.weakTopics.map((w, i) => (
-                    <li key={w.topicId} className="list-row msg-in relative block overflow-hidden ps-4" style={{ animationDelay: `${i * 50}ms` }}>
+                    <li key={w.topicId ?? w.courseId ?? 'none'} className="list-row msg-in relative block overflow-hidden ps-4 transition-colors hover:border-blue/40" style={{ animationDelay: `${i * 50}ms` }}>
                       <span aria-hidden className="tone-sun absolute inset-y-0 start-0 w-1" />
-                      <p className="text-sm font-semibold text-ink"><bdi>{w.title}</bdi></p>
-                      <p className="text-xs text-muted"><bdi>{w.courseTitle}</bdi></p>
+                      <Link href={`/library?tab=${w.openMistakes ? 'mistakes' : 'quizzes'}`} className="block text-sm font-semibold text-ink wrap-anywhere after:absolute after:inset-0"><bdi>{w.title ?? t.library.noCourse}</bdi></Link>
+                      {w.courseTitle && <p className="text-xs text-muted"><bdi>{w.courseTitle}</bdi></p>}
                       <p className="mt-1 flex items-center gap-1 text-xs font-medium text-warning">
                         <AlertTriangle size={15} aria-hidden />
                         {parts([w.openMistakes ? plural(pr.mistakesToFix, w.openMistakes) : null, w.lastQuizPercent !== null ? fill(pr.lastQuiz, { n: w.lastQuizPercent }) : null])}
@@ -134,7 +135,7 @@ function Report({ uni }: { uni: string }) {
             </section>
 
             <section className="card overflow-hidden">
-              <Header icon={CircleHelp} tone="violet" title={pr.recentQuizzes} href="/library" link={pr.allQuizzes} />
+              <Header icon={CircleHelp} tone="violet" title={pr.recentQuizzes} href="/library?tab=quizzes" link={pr.allQuizzes} />
               <ul className="space-y-2 p-4">
                 {p.recentQuizzes.map((q) => {
                   const [from, to] = RING[scoreTone(q.percent)]!;
@@ -207,6 +208,7 @@ function WeeklyChart({ p }: { p: Progress }) {
   const top = Math.max(p.weeklyTarget, ...p.weekly.map((w) => w.minutes), 60) * 1.1;
   const every = Math.ceil(p.weekly.length / 8);
   const last = p.weekly.length - 1;
+  const empty = p.weekly.every((w) => !w.minutes);
   return (
     <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
@@ -217,7 +219,7 @@ function WeeklyChart({ p }: { p: Progress }) {
         </span>
       </div>
       <div className="px-5 pb-3 pt-6">
-        <div className="relative h-44" role="img" aria-label={fill(pr.chartAria, { time: dur(p.weekly[last]!.minutes), target: dur(p.weeklyTarget) })}>
+        {empty ? <ChartStart className="mb-2" /> : <><div className="relative h-44" role="img" aria-label={fill(pr.chartAria, { time: dur(p.weekly[last]!.minutes), target: dur(p.weeklyTarget) })}>
           {[0.25, 0.5, 0.75].map((g) => <div key={g} aria-hidden className="absolute inset-x-0 border-t border-line/70" style={{ bottom: `${g * 100}%` }} />)}
           <div className="absolute inset-x-0 z-[1] border-t-2 border-dashed border-gold/80" style={{ bottom: `${(p.weeklyTarget / top) * 100}%` }} aria-hidden />
           <div className="absolute inset-0 flex items-end gap-1 border-b border-line sm:gap-2">
@@ -261,7 +263,7 @@ function WeeklyChart({ p }: { p: Progress }) {
         <p className="mt-2 flex flex-wrap gap-3 text-2xs text-muted" aria-hidden>
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-[#34d399]" />{pr.legendMet}</span>
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-blue-fill/60" />{pr.legendBelow}</span>
-        </p>
+        </p></>}
         {/* In a box of its own: a hidden table still takes the width of its words, which would widen the page. */}
         <div className="sr-only"><table>
           <caption>{pr.chartTitle}</caption>
@@ -286,7 +288,7 @@ function Activity({ p }: { p: Progress }) {
   return (
     <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
-        <PanelHead icon={CalendarDays} tone="emerald" title={pr.studyDays} className="flex-1" />
+        <PanelHead icon={CalendarDays} tone="emerald" title={pr.studyDays} className="grow" />
         <span className="flex items-center gap-1 text-xs text-muted">
           {pr.less}{LEVELS.map((c) => <span key={c} className={`h-2.5 w-2.5 rounded-sm ${c}`} aria-hidden />)}{pr.more}
         </span>
@@ -326,7 +328,7 @@ function CourseRow({ c, i }: { c: ProgressCourse; i: number }) {
   return (
     <li className="list-row msg-in block py-3" style={{ animationDelay: `${i * 50}ms` }}>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <bdi className="min-w-0 text-sm font-semibold text-ink">{c.title}</bdi>
+        <bdi className="min-w-0 text-sm font-semibold text-ink wrap-anywhere">{c.title}</bdi>
         <span className="shrink-0 text-xs font-medium text-muted">{n ? fill(pr.masteredOf, { m, n }) : pr.noTopics}</span>
       </div>
       {n > 0 && (

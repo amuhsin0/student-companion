@@ -81,6 +81,9 @@ export interface FixedEvent {
 /** Said in the page after a change to the plan, its courses, exams or classes. */
 export const PLAN_CHANGED = 'zanora-plan';
 
+/** Whether what was asked for is no longer there. */
+export const isMissing = (e: unknown) => (e as { status?: number } | null)?.status === 404;
+
 /** Calls the planner API in one university. */
 export function plannerApi(universityId: string) {
   const call = async <T>(path: string, method = 'GET', body?: unknown) => {
@@ -94,11 +97,26 @@ export function plannerApi(universityId: string) {
       announceUnreadChange();
       return r;
     });
+  const updateItem = (id: string, patch: Partial<Pick<PlanItem, 'done' | 'locked' | 'date' | 'start' | 'minutes' | 'title'>>) => settles<Plan>(`/items/${id}`, 'PATCH', patch);
   return {
     plan: (from?: string, to?: string) => call<Plan>(from && to ? `?from=${from}&to=${to}` : ''),
     replan: () => call<Plan>('/replan', 'POST'),
     settings: (s: Partial<PlanSettings>) => call<Plan>('/settings', 'PATCH', s),
-    updateItem: (id: string, patch: Partial<Pick<PlanItem, 'done' | 'locked' | 'date' | 'start' | 'minutes' | 'title'>>) => settles<Plan>(`/items/${id}`, 'PATCH', patch),
+    updateItem,
+    /**
+     * Ticks a session done, or not after all. The plan may have been made again since it was read (on another device, or
+     * overnight), with the session under a new id: then it is found by its day and name.
+     */
+    tick: async (it: Pick<PlanItem, 'id' | 'title' | 'date'>, done: boolean): Promise<Plan> => {
+      try {
+        return await updateItem(it.id, { done });
+      } catch (e) {
+        if (!isMissing(e)) throw e;
+        const again = (await call<Plan>(`?from=${it.date}&to=${it.date}`)).items.find((x) => x.date === it.date && x.title === it.title && x.done !== done);
+        if (!again) throw e;
+        return updateItem(again.id, { done });
+      }
+    },
     addItem: (item: { date: string; start: string; minutes: number; title: string; courseId?: string }) => call<Plan>('/items', 'POST', item),
     removeItem: (id: string) => settles<Plan>(`/items/${id}`, 'DELETE'),
     courses: () => call<Course[]>('/courses'),

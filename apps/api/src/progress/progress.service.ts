@@ -121,23 +121,23 @@ export class ProgressService {
         };
       });
 
-      const weakTopics = courses
-        .flatMap((c) =>
-          c.topics.map((t) => {
-            const qs = quizzes.filter((q) => q.quiz.topicId === t.id);
-            const last = qs.at(-1)?.percent ?? null;
-            return {
-              topicId: t.id,
-              title: t.title,
-              courseId: c.id,
-              courseTitle: c.title,
-              status: t.status,
-              openMistakes: mistakes.filter((m) => m.topicId === t.id && !m.resolved).length,
-              lastQuizPercent: last,
-            };
-          }),
-        )
-        .filter((t) => t.status !== 'mastered' && (t.openMistakes > 0 || (t.lastQuizPercent !== null && t.lastQuizPercent < WEAK_BELOW * 100)))
+      // Open mistakes and failed quizzes, by the topic they were saved under; those saved for a course as a whole, or for no
+      // course at all, count too.
+      const weakSpot = (at: { topicId: string | null; title: string | null; courseId: string | null; courseTitle: string | null; status: Status | null }, here: (x: { courseId: string | null; topicId: string | null }) => boolean) => ({
+        ...at,
+        openMistakes: mistakes.filter((m) => !m.resolved && here(m)).length,
+        lastQuizPercent: quizzes.filter((q) => here(q.quiz)).at(-1)?.percent ?? null,
+      });
+      const topicIds = new Set(courses.flatMap((c) => c.topics.map((t) => t.id)));
+      const noTopic = (x: { topicId: string | null }) => !x.topicId || !topicIds.has(x.topicId);
+      const weakTopics = [
+        ...courses.flatMap((c) => [
+          ...c.topics.map((t) => weakSpot({ topicId: t.id, title: t.title, courseId: c.id, courseTitle: c.title, status: t.status }, (x) => x.topicId === t.id)),
+          weakSpot({ topicId: null, title: c.title, courseId: c.id, courseTitle: null, status: null }, (x) => x.courseId === c.id && noTopic(x)),
+        ]),
+        weakSpot({ topicId: null, title: null, courseId: null, courseTitle: null, status: null }, (x) => noTopic(x) && (!x.courseId || !courseTitle.has(x.courseId))),
+      ]
+        .filter((t) => t.openMistakes > 0 || (t.status !== 'mastered' && t.lastQuizPercent !== null && t.lastQuizPercent < WEAK_BELOW * 100))
         .sort((a, b) => b.openMistakes - a.openMistakes || (a.lastQuizPercent ?? 101) - (b.lastQuizPercent ?? 101))
         .slice(0, 6);
 
@@ -167,6 +167,7 @@ export class ProgressService {
           sessions: items.length,
           activeDays: days.filter((d) => active.has(d.date)).length,
           streak,
+          activeToday: active.has(today),
           quizzes: rangeQuizzes.length,
           quizPercent: pct(rangeQuizzes.reduce((n, q) => n + q.score, 0), rangeQuizzes.reduce((n, q) => n + q.total, 0)),
           mistakesFixed: mistakes.filter((m) => m.resolved && m.resolvedAt && inRange(localDay(m.resolvedAt))).length,

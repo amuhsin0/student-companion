@@ -9,6 +9,7 @@ import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, IconTile, LoadingBlock, LoadingLine, PageHeader, ProgressRing, Segmented, Star, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { useSynced } from '@/lib/changes';
+import { useFound } from '@/lib/find';
 import { latinDigits } from '@/lib/i18n/format';
 import { currentUniversity } from '@/lib/me';
 import {
@@ -64,6 +65,13 @@ function Library({ uni }: { uni: string }) {
   const lib = useMemo(() => libraryApi(uni), [uni]);
   const planner = useMemo(() => plannerApi(uni), [uni]);
   const [tab, setTab] = useState<Tab>('review');
+  // Another screen can ask for a tab ("?tab=quizzes").
+  useEffect(() => {
+    const asked = TABS.find((x) => x.id === new URLSearchParams(window.location.search).get('tab'));
+    if (!asked) return;
+    setTab(asked.id);
+    window.history.replaceState(null, '', '/library');
+  }, []);
   const [summary, setSummary] = useState<LibrarySummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [busy, setBusy] = useState(false);
@@ -119,6 +127,11 @@ function Library({ uni }: { uni: string }) {
     setError(null);
     setTab(next);
   };
+  // Something found with the search is in one of the tabs, which then shows it.
+  useFound('library', true, (to) => {
+    if (to.page !== 'library' || !to.tab) return false;
+    go(to.tab);
+  });
 
   return (
     <>
@@ -348,6 +361,8 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
 
   const { list: cards, failed, retry } = useList<Card>(() => ctx.lib.cards(), [ctx.lib, tick]);
 
+  useFound('cards', true, (to) => { if (to.tab !== 'cards') return false; setQuery(''); });
+
   const l = { courseId: labels.courseId || null, topicId: labels.topicId || null };
   const q = query.trim().toLowerCase();
   const shown = (cards ?? []).filter((c) => !q || (c.front + ' ' + c.back).toLowerCase().includes(q));
@@ -412,7 +427,7 @@ function Cards({ ctx, tick }: { ctx: Ctx; tick: number }) {
         ) : (
           <ul className="space-y-2 p-4">
             {shown.map((c, i) => (
-              <li key={c.id} className="list-row msg-in items-start" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
+              <li key={c.id} data-thing={`card-${c.id}`} className="list-row msg-in items-start" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
                 <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-ai/10 text-ai"><Layers size={18} /></span>
                 <div className="min-w-0 flex-1">
                   <p dir="auto" className="text-sm font-semibold text-ink">{c.front}</p>
@@ -468,12 +483,12 @@ function Quizzes({ ctx, tick }: { ctx: Ctx; tick: number }) {
       ) : list.length === 0 ? (
         <EmptyState compact title={tl.noQuizzesTitle} body={tl.noQuizzesBody} action={newQuiz} />
       ) : (
-        <ul className="grid gap-3 p-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
           {list.map((q, i) => {
             const pct = q.last && q.last.total ? Math.round((q.last.score / q.last.total) * 100) : null;
             const tone: Tone = pct === null ? 'slate' : pct >= 80 ? 'emerald' : pct >= 50 ? 'amber' : 'rose';
             return (
-              <li key={q.id} className="msg-in app-lift flex flex-col rounded-2xl border border-line bg-surface p-4 hover:border-blue/30 hover:shadow-md" style={{ animationDelay: `${i * 40}ms` }}>
+              <li key={q.id} data-thing={`quiz-${q.id}`} className="msg-in app-lift flex flex-col rounded-2xl border border-line bg-surface p-4 hover:border-blue/30 hover:shadow-md" style={{ animationDelay: `${i * 40}ms` }}>
                 <div className="flex items-start gap-3">
                   <IconTile icon={CircleHelp} tone={tone} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -754,6 +769,7 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
   const [form, setForm] = useState({ question: '', wrongAnswer: '', rightAnswer: '', note: '' });
   const [labels, setLabels] = useState({ courseId: '', topicId: '' });
 
+  useFound('mistakes', true, (to) => { if (to.tab !== 'mistakes') return false; if (to.resolved !== undefined) setResolved(to.resolved); });
   const { list, setList, failed, retry } = useList<Mistake>(() => ctx.lib.mistakes(resolved), [ctx.lib, resolved, tick]);
 
   return (
@@ -807,25 +823,25 @@ function Mistakes({ ctx, tick }: { ctx: Ctx; tick: number }) {
         ) : (
           <ul className="space-y-2 p-4">
             {list.map((m, i) => (
-              <li key={m.id} className="list-row msg-in flex-wrap items-start py-3.5 sm:flex-nowrap" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
-                <div className="min-w-0 flex-1">
+              <li key={m.id} data-thing={`mistake-${m.id}`} className="list-row msg-in flex-wrap items-start py-3.5 sm:flex-nowrap" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
+                <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                   <p dir="auto" className="text-sm font-semibold text-ink">{m.question}</p>
-                  <div className="mt-2 grid gap-1.5 text-sm">
+                  <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">
                     {m.wrongAnswer && (
                       <p className="flex items-start gap-2 rounded-lg bg-error/5 px-2.5 py-1.5">
                         <X size={17} className="mt-0.5 shrink-0 text-error" aria-hidden />
-                        <span><span className="text-muted">{tl.youSaid}</span><bdi className="text-ink">{m.wrongAnswer}</bdi></span>
+                        <span className="min-w-0"><span className="text-muted">{tl.youSaid}</span><bdi className="text-ink">{m.wrongAnswer}</bdi></span>
                       </p>
                     )}
                     <p className="flex items-start gap-2 rounded-lg bg-success/5 px-2.5 py-1.5">
                       <Check size={17} className="mt-0.5 shrink-0 text-success" aria-hidden />
-                      <span><span className="text-muted">{tl.right}</span><bdi className="font-medium text-ink">{m.rightAnswer}</bdi></span>
+                      <span className="min-w-0"><span className="text-muted">{tl.right}</span><bdi className="font-medium text-ink">{m.rightAnswer}</bdi></span>
                     </p>
                   </div>
                   {m.note && <p dir="auto" className="mt-2 text-sm italic text-muted rtl:not-italic">{fill(tl.quoted, { text: m.note })}</p>}
                   <p className="mt-2 text-xs text-muted">{parts([ctx.courseName(m.courseId), m.source === 'quiz_question' ? tl.fromQuiz : tl.addedByYou, day(m.createdAt.slice(0, 10))])}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex w-full shrink-0 items-center justify-between gap-1 sm:w-auto">
                   <button
                     disabled={ctx.busy}
                     onClick={(e) => {
@@ -880,6 +896,14 @@ function Notes({ ctx, tick }: { ctx: Ctx; tick: number }) {
     setDraft(n === 'new' ? { title: '', body: '', courseId: '' } : { title: n.title, body: n.body, courseId: n.courseId ?? '' });
   };
   const mayLeave = () => !dirty || window.confirm(tl.discard);
+  // A note found with the search.
+  useFound('note', true, (to) => {
+    if (to.tab !== 'notes' || !to.note) return false;
+    if (open !== null && open !== 'new' && realId(open.id) === realId(to.note)) return;
+    if (!mayLeave()) return;
+    setQuery('');
+    void ctx.run(() => ctx.lib.note(to.note!)).then((full) => full && edit(full));
+  });
   /** A photo or recording needs a saved note to go on: a new one is saved first, with the time as its title when it has none. */
   const saveFirst = async () => {
     const title = draft.title.trim() || fill(tl.untitledNote, { date: date(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });

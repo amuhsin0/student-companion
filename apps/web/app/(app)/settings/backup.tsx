@@ -60,11 +60,11 @@ export function BackupCard({ uni, email, onRestored }: { uni: string; email: str
 
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={Archive} tone="blue" title={ts.backupTitle} className="px-5 pt-5" />
+      <PanelHead thing="set-backup" icon={Archive} tone="blue" title={ts.backupTitle} className="px-5 pt-5" />
       <div className="space-y-4 px-5 pb-5 pt-4">
         <p className="flex items-start gap-2.5 rounded-2xl bg-success/10 p-3 text-sm text-ink">
           <ShieldCheck size={21} aria-hidden className="mt-0.5 shrink-0 text-success" />
-          <span>{rich(ts.backupAccount, { email: <bdi className="font-medium">{email}</bdi> })}</span>
+          <span className="min-w-0">{rich(ts.backupAccount, { email: <bdi className="font-medium">{email}</bdi> })}</span>
         </p>
         <div>
           <button type="button" disabled={!!doing} onClick={() => void make()} className="btn-primary"><Download size={18} aria-hidden />{ts.backupMake}</button>

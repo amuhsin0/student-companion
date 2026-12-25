@@ -37,11 +37,17 @@ public class RingService extends Service {
     /** The timer's stays after it rang. An alarm has its own: Android opens the ringing screen only for a new notification. */
     private static final int TIMER = 7001;
     private static final int ALARM = 7003;
+    /** The alarm's while its screen is open over other apps: only in the list, as a banner would cover the screen. */
+    private static final int ALARM_SEEN = 7005;
     private static final int LEFT_BEHIND = 7002;
+    /** Longer than any phone takes to open the ring screen. */
+    private static final long SEEN_BY = 2_000L;
     private static final long ALARM_MOST = 10 * 60_000L;
     /** With notifications not allowed there is nothing on screen to stop it with, so it stops by itself much sooner. */
     private static final long UNSEEN_MOST = 60_000L;
     private static final long TIMER_MOST = 15_000L;
+    /** How long the timer's end lights a dark screen. */
+    private static final long LIGHT = 10_000L;
 
     /** The one that is ringing, or null. */
     private static RingService live;
@@ -57,6 +63,11 @@ public class RingService extends Service {
     private String ringtone = Sounds.OWN;
     private long since;
     private boolean alarm;
+    /** The ring screen was opened over the app in use, so the notification shows no banner. */
+    private boolean seen;
+    private final Runnable check = () -> {
+        if (!RingActivity.showing) banner();
+    };
 
     static void start(Context c, String label, String sound) {
         run(c, new Intent(c, RingService.class).putExtra("label", label).putExtra("sound", sound));
@@ -77,6 +88,38 @@ public class RingService extends Service {
 
     static void stop() {
         if (live != null) live.end(true);
+    }
+
+    /** The ring screen is no longer on top, and the alarm still rings: a banner has its buttons from now on. */
+    static void leftScreen() {
+        if (live != null) live.banner();
+    }
+
+    private void banner() {
+        if (live != this || !alarm || !seen) return;
+        seen = false;
+        foreground(alarmNotification());
+    }
+
+    /** Opens the ring screen itself, where the person lets ZANORA appear on top. Else Android opens it, from the notification, over a locked screen. */
+    private void openScreen() {
+        try {
+            startActivity(new Intent(this, RingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            // The notification is there.
+        }
+    }
+
+    /** The timer has no screen of its own: a phone that lies there dark lights up, so that its notification is seen. */
+    @SuppressWarnings("deprecation")
+    private void light() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        if (power.isInteractive() || !Alarms.mayNotify(this)) return;
+        try {
+            power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "zanora:timer").acquire(LIGHT);
+        } catch (RuntimeException e) {
+            // It is heard.
+        }
     }
 
     static void snooze() {
@@ -118,7 +161,14 @@ public class RingService extends Service {
         ringtone = Sounds.knownRingtone(this, chosen == null ? Sounds.OWN : chosen);
         since = System.currentTimeMillis();
         live = this;
+        boolean onTop = alarm && Screen.overApps(this);
+        seen = onTop && Screen.inUse(this);
         foreground(alarm ? alarmNotification() : timerNotification(intent));
+        handler.removeCallbacks(check);
+        if (onTop) openScreen();
+        if (!alarm) light();
+        // Some phones have a switch of their own for this: then the banner comes after all.
+        if (seen) handler.postDelayed(check, SEEN_BY);
         handler.removeCallbacks(tooLong);
         handler.postDelayed(tooLong, !alarm ? TIMER_MOST : Alarms.mayNotify(this) ? ALARM_MOST : UNSEEN_MOST);
         if (awake == null) {
@@ -130,7 +180,7 @@ public class RingService extends Service {
     }
 
     private void foreground(Notification n) {
-        int id = alarm ? ALARM : TIMER;
+        int id = !alarm ? TIMER : seen ? ALARM_SEEN : ALARM;
         if (Build.VERSION.SDK_INT >= 34) startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
         else startForeground(id, n);
     }
@@ -169,14 +219,19 @@ public class RingService extends Service {
         return PendingIntent.getActivity(this, 2, new Intent(this, LauncherActivity.class), PendingIntent.FLAG_IMMUTABLE);
     }
 
+    @SuppressWarnings("deprecation")
     private Notification alarmNotification() {
         String name = Alarms.text(this, "alarm", "Alarm");
         PendingIntent screen = PendingIntent.getActivity(this, 3,
                 new Intent(this, RingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        return builder(label.isEmpty() ? name : label, DateFormat.getTimeFormat(this).format(new Date(since)))
+        Notification.Builder b = builder(label.isEmpty() ? name : label, DateFormat.getTimeFormat(this).format(new Date(since)))
                 .setOngoing(true)
-                .setContentIntent(screen)
-                .setFullScreenIntent(screen, true)
+                .setContentIntent(screen);
+        if (!seen) b.setFullScreenIntent(screen, true);
+        // Of a group whose alerts come from its summary, and there is none: so no banner.
+        else if (Build.VERSION.SDK_INT >= 26) b.setGroup("ringing").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+        else b.setPriority(Notification.PRIORITY_LOW);
+        return b
                 // Newer phones let even this be swiped away: then it is stopped, not left ringing with nothing to stop it.
                 .setDeleteIntent(tell(STOP))
                 .addAction(new Notification.Action.Builder(null, Alarms.text(this, "snooze", "Snooze"), tell(SNOOZE)).build())
@@ -258,6 +313,7 @@ public class RingService extends Service {
 
     private void end(boolean removeNotification) {
         handler.removeCallbacks(tooLong);
+        handler.removeCallbacks(check);
         silence();
         live = null;
         stopForeground(removeNotification ? STOP_FOREGROUND_REMOVE : STOP_FOREGROUND_DETACH);
@@ -268,6 +324,7 @@ public class RingService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(tooLong);
+        handler.removeCallbacks(check);
         silence();
         if (awake != null && awake.isHeld()) awake.release();
         if (live == this) live = null;

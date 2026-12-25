@@ -1,11 +1,12 @@
 'use client';
 
-import { Bell, CornerDownLeft, Moon, Search, Sun, X } from '@/components/icons';
+import { Bell, Moon, Search, Sun } from '@/components/icons';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { NAV, type NavSlug } from '@/lib/nav';
 import { useUnread } from '@/lib/notifications';
+import { openSearch } from '@/lib/search-state';
 import { useTheme } from '@/lib/theme';
 import { useAuth } from './auth-provider';
 import { useI18n } from './i18n-provider';
@@ -18,28 +19,16 @@ function useSlug(): NavSlug | undefined {
 }
 
 /**
- * Computers only: a bar of glass above every signed-in screen. The screen's name and today's date, a search that jumps to
- * any screen (also Ctrl K or ⌘K), the language, light or dark, notifications and the account.
+ * Computers only: a bar of glass above every signed-in screen. The screen's name and today's date, the search
+ * (components/search.tsx; also Ctrl K or ⌘K), the language, light or dark, notifications and the account.
  */
 export function DesktopTopBar() {
   const { t, fill, date } = useI18n();
   const { user } = useAuth();
   const slug = useSlug();
   const unread = useUnread();
-  const [open, setOpen] = useState(false);
   const name = user.displayName ?? user.email;
   const Icon = slug ? NAV_ICONS[slug] : undefined;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setOpen((o) => !o);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   return (
     <header className="glass-panel mb-6 hidden items-center gap-3 rounded-[22px] py-2.5 pe-3 ps-5 md:flex">
@@ -54,15 +43,15 @@ export function DesktopTopBar() {
       </div>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openSearch}
         aria-haspopup="dialog"
         className="ms-auto hidden min-w-64 items-center gap-2 rounded-full border border-line bg-bg-subtle px-4 py-2 text-sm text-muted transition-colors hover:border-blue/40 hover:text-ink lg:flex"
       >
         <Search size={19} aria-hidden />
-        <span className="flex-1 text-start">{t.nav.searchPlaceholder}</span>
+        <span className="flex-1 text-start">{t.search.placeholder}</span>
         <kbd dir="ltr" className="rounded-md border border-line px-1.5 py-px font-sans text-2xs">Ctrl K</kbd>
       </button>
-      <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.searchLabel} className="ms-auto grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink lg:hidden">
+      <button type="button" onClick={openSearch} aria-haspopup="dialog" aria-label={t.search.title} className="ms-auto grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink lg:hidden">
         <Search size={21} aria-hidden />
       </button>
       <LanguageMenu iconOnly className="!size-10 !rounded-[13px]" />
@@ -78,7 +67,6 @@ export function DesktopTopBar() {
       <Link href="/settings" aria-label={t.nav.items.settings.label} title={name} className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-fill-2 to-blue-fill text-sm font-bold text-white shadow-sm">
         {name.slice(0, 1).toUpperCase()}
       </Link>
-      {open && <CommandMenu onClose={() => setOpen(false)} />}
     </header>
   );
 }
@@ -105,86 +93,5 @@ function ModeButton() {
     >
       <span key={dark ? 'd' : 'l'} className="app-pop">{dark ? <Sun size={21} aria-hidden /> : <Moon size={21} aria-hidden />}</span>
     </button>
-  );
-}
-
-/** A search box over the screen that jumps to any page: type, move with the arrow keys, Enter to go, Escape to close. */
-function CommandMenu({ onClose }: { onClose: () => void }) {
-  const { t, fill } = useI18n();
-  const router = useRouter();
-  const [q, setQ] = useState('');
-  const [at, setAt] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
-  const items = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return NAV.filter((i) => {
-      if (!needle) return true;
-      const label = t.nav.items[i.slug].label.toLowerCase();
-      return label.includes(needle) || i.slug.includes(needle);
-    });
-  }, [q, t]);
-  useEffect(() => input.current?.focus(), []);
-  useEffect(() => setAt(0), [q]);
-  const go = (slug: NavSlug) => {
-    onClose();
-    router.push(`/${slug}`);
-  };
-  return (
-    <div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-[#060914]/30 px-4 pt-[14vh]" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.nav.searchLabel}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose();
-          else if (e.key === 'ArrowDown') { e.preventDefault(); setAt((a) => Math.min(items.length - 1, a + 1)); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((a) => Math.max(0, a - 1)); }
-          else if (e.key === 'Enter' && items[at]) { e.preventDefault(); go(items[at].slug); }
-        }}
-        className="glass-float menu-in relative w-full max-w-lg overflow-hidden rounded-3xl"
-      >
-        <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search size={21} aria-hidden className="shrink-0 text-muted" />
-          <input
-            ref={input}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t.nav.searchPlaceholder}
-            aria-label={t.nav.searchLabel}
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="command-list"
-            aria-activedescendant={items[at] ? `command-${items[at].slug}` : undefined}
-            className="h-14 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted focus-visible:outline-none"
-          />
-          <button type="button" onClick={onClose} aria-label={t.nav.closeSearch} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg-subtle hover:text-ink">
-            <X size={19} aria-hidden />
-          </button>
-        </div>
-        <ul id="command-list" role="listbox" className="max-h-80 overflow-y-auto p-2">
-          {items.map((i, n) => {
-            const Icon = NAV_ICONS[i.slug];
-            const on = n === at;
-            return (
-              <li key={i.slug} id={`command-${i.slug}`} role="option" aria-selected={on}>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onMouseEnter={() => setAt(n)}
-                  onClick={() => go(i.slug)}
-                  className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start text-sm font-medium transition-colors ${on ? 'bg-blue-pale text-ink' : 'text-muted'}`}
-                >
-                  <span aria-hidden className={`grid size-8 place-items-center rounded-xl ${on ? 'tone-navy text-white' : 'bg-bg-subtle'}`}><Icon size={19} /></span>
-                  <span className="flex-1">{t.nav.items[i.slug].label}</span>
-                  {on && <CornerDownLeft size={17} aria-hidden className="text-muted rtl:-scale-x-100" />}
-                </button>
-              </li>
-            );
-          })}
-          {!items.length && <li className="px-3 py-6 text-center text-sm text-muted">{fill(t.nav.noMatch, { q: q.trim() })}</li>}
-        </ul>
-      </div>
-    </div>
   );
 }

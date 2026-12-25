@@ -10,6 +10,7 @@ import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
 import { folderColor, freeFolderColor, type CoursesApi, type Folder } from '@/lib/courses';
 import { clock, filesApi, openDocument, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type OwnKind, type Storage, type StudyFile } from '@/lib/files';
+import { useFound } from '@/lib/find';
 import { isOfflineError, useOffline } from '@/lib/network';
 import { keepKey, useKept, useWaiting, type Waiting } from '@/lib/offline-store';
 import { onSent, retryWaiting } from '@/lib/outbox';
@@ -175,8 +176,9 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const [papers, setPapers] = useState<CourseDocument[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  // The course material, or the person's own PDF, open in the reader.
+  // The course material, or the person's own PDF, open in the reader (`at`: the page to open it at).
   const [reading, setReading] = useState<CourseDocument | StudyFile | null>(null);
+  const [readAt, setReadAt] = useState<number | undefined>(undefined);
   // Making a PDF from photos: those it starts with, and the folder it goes in.
   const [scanning, setScanning] = useState<{ from: FromPhoto[]; into: string | null } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -488,12 +490,22 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
     }
   };
 
-  const openItem = (item: Item) => {
+  const openItem = (item: Item, page?: number) => {
     if (faded(item)) return setError(tn.notKept);
     if (item.kind === 'photo') setViewing(item.file.id);
     else if (item.kind === 'audio') void player.toggle(item.file);
-    else setReading(item.kind === 'doc' ? item.doc : item.file);
+    else {
+      setReadAt(page);
+      setReading(item.kind === 'doc' ? item.doc : item.file);
+    }
   };
+  // A folder or file found with the search. A recording is only shown: nothing starts to play by itself.
+  useFound('files', !!items && !!folders, (to) => {
+    if (to.page !== 'courses' || to.course !== courseId || (!to.folder && !to.item)) return false;
+    const item = items?.find((i) => i.key === to.item);
+    if (to.folder || item) go(to.folder ?? item!.folderId);
+    if (item && item.kind !== 'audio') openItem(item, to.at);
+  });
   // A course with PDFs: the reader's code is fetched while the person looks around, so the first PDF opens at once.
   const hasPdf = !!papers?.some(isPdf) || !!mine?.some((f) => f.kind === 'pdf');
   useEffect(() => {
@@ -589,7 +601,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   useEffect(() => { if (gone) player.stop(); }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div onKeyDown={(e) => { if (e.key === 'Escape' && picking && !bulk) { e.stopPropagation(); stopPicking(); } }}>
+    <div data-thing="files" className="rounded-[inherit]" onKeyDown={(e) => { if (e.key === 'Escape' && picking && !bulk) { e.stopPropagation(); stopPicking(); } }}>
       <input ref={photoInput} type="file" accept="image/*,.heic,.heif" multiple aria-label={tf.addPhotos} className="sr-only" tabIndex={-1} onChange={chosen(addPhotos)} />
       <input ref={soundInput} type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac" multiple aria-label={tf.addSound} className="sr-only" tabIndex={-1} onChange={chosen(addSounds)} />
       {course.canEdit && <input ref={paperInput} type="file" accept={PAPERS} multiple aria-label={ts.uploadMaterial} className="sr-only" tabIndex={-1} onChange={chosen(addPapers)} />}
@@ -744,8 +756,8 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
       {player.element}
       {reading && (
         'kind' in reading
-          ? <Reader id={reading.id} title={reading.title} filename={saveName(reading)} pdf load={(progress) => openFile(store, reading, progress)} onClose={() => setReading(null)} />
-          : <Reader id={reading.id} title={reading.title} filename={reading.filename} pdf={isPdf(reading)} load={(progress) => openDocument(store, reading, progress)} onClose={() => setReading(null)} />
+          ? <Reader id={reading.id} title={reading.title} filename={saveName(reading)} pdf at={readAt} load={(progress) => openFile(store, reading, progress)} onClose={() => setReading(null)} />
+          : <Reader id={reading.id} title={reading.title} filename={reading.filename} pdf={isPdf(reading)} at={readAt} load={(progress) => openDocument(store, reading, progress)} onClose={() => setReading(null)} />
       )}
       {scanning && (
         <PdfMaker
@@ -848,7 +860,7 @@ function FileTile({ item, label, meta, play, saving, up, faded, renaming, onOpen
     </span>
   );
   return (
-    <li className="relative">
+    <li data-thing={`file-${item.key}`} className="relative rounded-[18px]">
       <button
         type="button" {...press.handlers} onClick={() => { if (!press.ended()) (choosing ? onChoose : onOpen)(); }}
         aria-label={choosing ? item.title : label} aria-pressed={choosing ? chosen : undefined} title={item.title}
@@ -949,7 +961,7 @@ function FileRow({ item, label, meta, play, saving, up, faded, kept, renaming, o
     );
   }
   return (
-    <li className={`relative ${chosen || play.current ? 'bg-blue-pale/60' : ''}`}>
+    <li data-thing={`file-${item.key}`} className={`relative ${chosen || play.current ? 'bg-blue-pale/60' : ''}`}>
       <button
         type="button" {...press.handlers} onClick={() => { if (!press.ended()) (choosing ? onChoose : onOpen)(); }}
         aria-label={choosing ? item.title : label} aria-pressed={choosing ? chosen : undefined} title={item.title}

@@ -69,12 +69,14 @@ function rememberPage(id: string, page: number) {
   } catch { /* Not remembered. */ }
 }
 
-export function Reader({ id, title, filename, pdf, load, onClose }: {
+export function Reader({ id, title, filename, pdf, at, load, onClose }: {
   /** The material's id, to remember the page. */
   id: string;
   title: string;
   filename: string;
   pdf: boolean;
+  /** The page to open it at; the one read last when not given. */
+  at?: number;
   /** Gets the file, telling how far the download is (0 to 1). */
   load: (onProgress: (share: number) => void) => Promise<Blob>;
   onClose: () => void;
@@ -156,7 +158,7 @@ export function Reader({ id, title, filename, pdf, load, onClose }: {
             </div>
           </div>
         ) : doc ? (
-          <Pages doc={doc} id={id} label={tr.page} zoom={zoom} onZoom={setZoom} control={zoomTo} jump={jump} onPage={setPage} />
+          <Pages doc={doc} id={id} at={at} label={tr.page} zoom={zoom} onZoom={setZoom} control={zoomTo} jump={jump} onPage={setPage} />
         ) : text !== null ? (
           <div tabIndex={0} className="min-h-0 flex-1 overflow-auto overscroll-contain p-3 outline-none sm:p-6">
             <pre dir="auto" className="mx-auto max-w-3xl whitespace-pre-wrap break-words rounded-xl bg-white p-5 font-sans text-[15px] leading-relaxed text-[#1c1d21] shadow-lg sm:p-8">{text}</pre>
@@ -214,9 +216,10 @@ interface Anchor { page: number; fx: number; fy: number; x: number; y: number }
  * at stays under the fingers (or the middle of the screen), and otherwise the top of the screen stays on the same line of
  * the same page. `jump`: a page typed in, to go to.
  */
-function Pages({ doc, id, label, zoom, onZoom, control, jump, onPage }: {
+function Pages({ doc, id, at, label, zoom, onZoom, control, jump, onPage }: {
   doc: PDFDocumentProxy;
   id: string;
+  at?: number;
   label: string;
   zoom: number;
   onZoom: (z: number) => void;
@@ -230,8 +233,8 @@ function Pages({ doc, id, label, zoom, onZoom, control, jump, onPage }: {
   const [ratios, setRatios] = useState<number[] | null>(null);
   const [near, setNear] = useState<ReadonlySet<number>>(new Set([1]));
   const pages = useRef<(HTMLDivElement | null)[]>([]);
-  // The top of the screen: a page, and how far down it (0 to 1). Starts at the page read last time.
-  const place = useRef({ page: Math.min(lastPage(id), doc.numPages), part: 0 });
+  // The top of the screen: a page, and how far down it (0 to 1). Starts at the page asked for, or the one read last time.
+  const place = useRef({ page: Math.min(at ?? lastPage(id), doc.numPages), part: 0 });
   // The page shown in "3 / 25".
   const shown = useRef(0);
   // Where to be after the next change of size, when zooming.

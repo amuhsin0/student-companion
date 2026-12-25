@@ -20,7 +20,7 @@ export function DeleteAccount({ email, hasPersonalSpace }: { email: string; hasP
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
   return (
-    <section className="card overflow-hidden outline outline-1 -outline-offset-1 outline-error/40 lg:col-span-2">
+    <section data-thing="set-delete" className="card overflow-hidden outline outline-1 -outline-offset-1 outline-error/40 lg:col-span-2">
       <div className="flex items-start gap-3 px-5 pt-5">
         <IconTile icon={Trash2} tone="rose" size="sm" />
         <div>
@@ -81,7 +81,7 @@ export function ResetTwoStep() {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   return (
     <section className="overflow-hidden card">
-      <PanelHead icon={KeyRound} tone="rose" title={ts.resetTitle} hint={ts.resetHint} className="px-5 pt-5" />
+      <PanelHead thing="set-reset" icon={KeyRound} tone="rose" title={ts.resetTitle} hint={ts.resetHint} className="px-5 pt-5" />
       <form
         className="space-y-3 px-5 pb-5 pt-4"
         onSubmit={async (e) => {

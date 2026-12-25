@@ -14,11 +14,12 @@ import { DoneBox, EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Sk
 import { celebrate } from '@/lib/celebrate';
 import { useSynced } from '@/lib/changes';
 import { TUTOR_ON } from '@/lib/features';
+import { useFound } from '@/lib/find';
 import { getMe } from '@/lib/me';
 import { plannerApi } from '@/lib/planner';
 import { startRecording, useRecorder } from '@/lib/recorder';
 import {
-  colorOf, coursesApi, freeColor,
+  academicYear, colorOf, coursesApi, freeColor,
   type CourseDetail, type CoursesApi, type CourseSummary, type EnrollResult,
 } from '@/lib/courses';
 import { documentsApi, type DocumentsApi } from '@/lib/tutor';
@@ -57,7 +58,7 @@ export default function CoursesPage() {
 function CoursesLoading() {
   const { t } = useI18n();
   return (
-    <div role="status" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div role="status" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <span className="sr-only">{t.courses.loading}</span>
       {[0, 1, 2].map((i) => (
         <div key={i} className="card overflow-hidden">
@@ -86,6 +87,13 @@ function Courses({ uni, admin, personal }: { uni: string; admin: boolean; person
       window.history.replaceState(null, '', '/courses');
     }
   }, []);
+
+  // One found with the search.
+  useFound('courses', true, (to) => {
+    if (to.page !== 'courses') return false;
+    setError(null);
+    setOpen(to.course ?? null);
+  });
 
   useSynced(() => setTick((n) => n + 1));
 
@@ -125,6 +133,12 @@ function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: 
   const co = t.courses;
   const [archived, setArchived] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Sent here to add one (Home's first steps).
+  useEffect(() => {
+    if (!admin || !new URLSearchParams(window.location.search).has('new')) return;
+    setCreating(true);
+    window.history.replaceState(null, '', '/courses');
+  }, [admin]);
 
   const { list: courses, setList: setCourses, failed, retry } = useList<CourseSummary>(() => client.list(archived), [client, archived, tick]);
 
@@ -145,7 +159,7 @@ function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: 
       {creating && (
         <CourseForm
           uni={uni} client={client} personal={personal} busy={busy}
-          start={{ color: freeColor(courses ?? []), term: courses?.find((c) => c.myRole === 'admin')?.term ?? '' }}
+          start={{ color: freeColor(courses ?? []), term: courses?.find((c) => c.myRole === 'admin')?.term ?? (personal ? academicYear() : '') }}
           onCancel={() => setCreating(false)}
           onSave={async (f, cover) => {
             const c = await run(() => client.create(f as Parameters<CoursesApi['create']>[0]));
@@ -166,7 +180,7 @@ function List({ uni, client, admin, personal, run, busy, tick, onOpen }: { uni: 
           action={admin && !creating && !archived ? newCourse : undefined}
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {courses.map((c, i) => (
             <CourseCard key={c.id} uni={uni} c={c} personal={personal} delay={Math.min(i, 9) * 55} onOpen={() => onOpen(c.id)} />
           ))}
@@ -304,14 +318,14 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
           <Topics c={c} client={client} run={run} busy={busy} />
         </Section>
 
-        <Section icon={CalendarClock} tone="sun" title={co.examsTitle} hint={student ? co.examsHintStudent : co.examsHintStaff}>
+        <Section thing="exams" icon={CalendarClock} tone="sun" title={co.examsTitle} hint={student ? co.examsHintStudent : co.examsHintStaff}>
           <ul className="space-y-2 p-4">
             {c.assessments.map((a) => {
               const d = daysUntil(a.date);
               const tone: Tone = d < 0 || a.done ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'sun' : 'blue';
               const at = new Date(a.date + 'T00:00:00');
               return (
-                <li key={a.id} className="list-row">
+                <li key={a.id} data-thing={`exam-${a.id}`} className="list-row">
                   {c.studying && d >= 0 && (
                     <DoneBox
                       done={!!a.done} disabled={busy}
@@ -353,7 +367,7 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
         <Section icon={Clock} tone="indigo" title={co.timetable} hint={co.timetableHint}>
           <ul className="space-y-2 p-4">
             {c.sessions.map((s) => (
-              <li key={s.id} className="list-row text-sm">
+              <li key={s.id} data-thing={`class-${s.id}`} className="list-row text-sm">
                 <b className="min-w-11 shrink-0 rounded-lg bg-bg-subtle px-1.5 py-1 text-center text-xs font-semibold text-ink ring-1 ring-line">{names.daysShort[s.weekday]}</b>
                 <span className="font-mono text-xs text-muted">{s.start}–{s.end}</span>
                 <span className="flex-1 text-ink">{kindName(s.kind)}{s.location ? <span className="text-muted">{t.common.dot}{s.location}</span> : null}</span>
@@ -426,10 +440,10 @@ function Announce({ c, client, run, busy }: { c: CourseDetail; client: CoursesAp
   );
 }
 
-function Section({ icon, tone, title, hint, children }: { icon: IconType; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
+function Section({ icon, tone, title, hint, thing, children }: { icon: IconType; tone?: Tone; title: string; hint?: string; thing?: string; children: React.ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={icon} tone={tone} title={title} hint={hint} className="px-5 pt-5" />
+      <PanelHead thing={thing} icon={icon} tone={tone} title={title} hint={hint} className="px-5 pt-5" />
       <div className="mt-1">{children}</div>
     </section>
   );

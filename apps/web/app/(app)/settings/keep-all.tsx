@@ -33,7 +33,7 @@ export function KeepAllCard({ uni }: { uni: string }) {
 
   return (
     <section className="card h-fit min-w-0 overflow-hidden" aria-label={tk.title}>
-      <PanelHead icon={CloudDownload} tone="indigo" title={tk.title} hint={tk.about} className="px-5 pt-5" />
+      <PanelHead thing="set-keepAll" icon={CloudDownload} tone="indigo" title={tk.title} hint={tk.about} className="px-5 pt-5" />
       <div className="space-y-4 px-5 pb-5 pt-4">
         <div className="color-block tone-indigo flex min-h-[10.5rem] items-center gap-3 overflow-hidden p-4">
           <FillingPhone share={share} going={going && !waiting} done={complete} />

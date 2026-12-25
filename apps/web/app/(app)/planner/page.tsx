@@ -10,11 +10,12 @@ import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, EmptyState, ErrorNote, IconTile, LoadingBlock, PageHeader, Segmented, StatRow, StatTile, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { useSynced } from '@/lib/changes';
+import { useFound } from '@/lib/find';
 import { lastMinutes, onFocusSaved, openAlarms, openFocus, startNow } from '@/lib/focus';
 import { kindTone } from '@/lib/kind-style';
 import { currentUniversity } from '@/lib/me';
 import {
-  addDays, fromMin, plannerApi, toMin, weekday, weekStart,
+  addDays, fromMin, isMissing, plannerApi, toMin, weekday, weekStart,
   type Assessment, type Course, type FixedEvent, type Plan, type PlanItem, type PlannerApi,
 } from '@/lib/planner';
 import { rich } from '@/lib/i18n/rich';
@@ -76,6 +77,13 @@ function Planner({ uni }: { uni: string }) {
     void refresh();
   }, [refresh]);
 
+  // Found with the search: a day, or a part of the plan's settings, which show beside a day.
+  useFound('planner', !!anchor, (to) => {
+    if (to.page !== 'planner') return false;
+    if (to.day) setAnchor(to.day);
+    if (to.day || to.setup) setView('day');
+  });
+
   // Changes made offline have reached the server (which may have planned around them).
   useSynced(() => void refresh());
   // A focus timer that has just been saved is a session done.
@@ -98,6 +106,8 @@ function Planner({ uni }: { uni: string }) {
         await fn();
         await refresh();
       } catch (e) {
+        // Changed somewhere else since this screen read it: it shows what is there now.
+        if (isMissing(e)) await refresh();
         setError(err(e));
       } finally {
         setBusy(false);
@@ -162,11 +172,11 @@ function Planner({ uni }: { uni: string }) {
       {error && <div className="mb-4"><ErrorNote text={error} /></div>}
 
       {plan.atRisk.length > 0 && (
-        <div className="mb-4 flex gap-3 rounded-2xl border border-warning/30 bg-gold-soft/60 p-4 text-sm text-ink" role="alert">
+        <div className="mb-4 flex gap-3 rounded-2xl border border-warning/40 bg-gold-soft p-4 text-sm text-ink" role="alert">
           <IconTile icon={AlertTriangle} tone="sun" size="sm" />
-          <div>
+          <div className="min-w-0">
             <p className="font-semibold">{p.notEnoughTime}</p>
-            <ul className="mt-1 space-y-0.5">
+            <ul className="mt-1.5 space-y-2">
               {plan.atRisk.map((r) => <li key={r.assessmentId}>{rich(p.riskLine, { title: <b><bdi>{r.title}</bdi></b>, date: day(r.date) })} <span className="text-muted">{r.reason}</span></li>)}
             </ul>
           </div>
@@ -203,7 +213,7 @@ function Planner({ uni }: { uni: string }) {
               fixed={fixed}
               courseName={courseName}
               busy={busy}
-              onToggle={(it) => act(() => client.updateItem(it.id, { done: !it.done }))}
+              onToggle={(it) => act(() => client.tick(it, !it.done))}
               onUnlock={(it) => act(() => client.updateItem(it.id, { locked: false }))}
               onMove={(it, to) => act(() => client.updateItem(it.id, to))}
               onRemove={(it) => act(() => client.removeItem(it.id))}
@@ -353,7 +363,7 @@ function Session({ it, index, past, now, startable, courseName, busy, onToggle, 
     </button>
   );
   return (
-    <li className={`list-row msg-in block ${now && !it.done ? 'list-row-now' : ''} ${it.done ? 'opacity-60' : ''}`} style={{ animationDelay: `${80 + index * 40}ms` }}>
+    <li data-thing={`session-${it.id}`} className={`list-row msg-in block ${now && !it.done ? 'list-row-now' : ''} ${it.done ? 'opacity-60' : ''}`} style={{ animationDelay: `${80 + index * 40}ms` }}>
       <div className="flex items-start gap-3 @2xl:gap-4">
         <span className="hidden w-24 shrink-0 pt-1 font-mono text-xs font-bold text-muted @2xl:block">{it.start}–{end}</span>
         <span aria-hidden className={`w-1 self-stretch rounded-full ${it.done ? 'bg-success-fill' : now ? 'tone-navy' : 'bg-spark'}`} />
@@ -476,7 +486,7 @@ function Week({ days, plan, fixed, onPick, onMove }: {
   return (
     <>
       <p className="mb-3 flex items-center gap-1.5 text-xs text-muted"><GripVertical size={16} aria-hidden className="shrink-0" /> {p.dragHint}</p>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-7">
         {days.map((d, i) => {
           const items = plan.items.filter((x) => x.date === d);
           const blocks = fixedOn(fixed, d);

@@ -2,14 +2,17 @@
 
 import {
   AlertTriangle, ArrowUp, BarChart3, BookOpen, CalendarDays, Check, Clock, Exam, Flame, GraduationCap, Layers, ListChecks,
-  MessageCircle, Moon, Play, Sparkles, Sun, Sunrise, Timer, Trophy, type IconType,
+  MessageCircle, Moon, Play, Plus, Sparkles, Sun, Sunrise, Timer, Trophy, type IconType,
 } from '@/components/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { ChartStart } from '@/components/chart-start';
+import { FirstSteps } from '@/components/first-steps';
 import { FocusBox } from '@/components/focus-box';
 import { useI18n } from '@/components/i18n-provider';
+import { NOTIFICATION_LOOK } from '@/components/notification-look';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { EmptyState, ErrorNote, Panel, ProgressRing, Skeleton, StatTile, cssVars } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
@@ -19,7 +22,7 @@ import { onFocusSaved, openFocus } from '@/lib/focus';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
 import { currentUniversity, getMe } from '@/lib/me';
 import {
-  addDays, fromMin, plannerApi, toMin, weekday,
+  addDays, fromMin, isMissing, plannerApi, toMin, weekday,
   type Assessment, type Course, type FixedEvent, type Plan, type PlanItem,
 } from '@/lib/planner';
 import { loadProgress, useProgress, type Progress } from '@/lib/progress';
@@ -75,8 +78,8 @@ export default function Dashboard() {
 const go = 'glass-btn flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1.5 py-2.5 text-center text-xs font-bold leading-tight text-white transition-transform hover:-translate-y-0.5 active:scale-95 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm';
 
 /** The greeting banner: the date, a greeting, their school and today's ring; a line about today; the next session with its Start button; and the ways on. */
-function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className = '' }: {
-  first: string; summary: React.ReactNode; done?: number; planned?: number; next?: Row; now?: number; className?: string;
+function Hero({ first, summary, done = 0, planned = 0, next, now = 0, begin = false, className = '' }: {
+  first: string; summary: React.ReactNode; done?: number; planned?: number; next?: Row; now?: number; begin?: boolean; className?: string;
 }) {
   const { t, fill, date, dur } = useI18n();
   const { word, icon: Icon, light } = greeting();
@@ -123,6 +126,8 @@ function Hero({ first, summary, done = 0, planned = 0, next, now = 0, className 
             </button>
           )}
         </div>
+      ) : begin ? (
+        <Link href="/courses?new" className="btn-sun relative mt-4 self-stretch sm:self-start"><Plus size={21} aria-hidden /> {t.dashboard.addFirst}</Link>
       ) : (
         <Link href="/planner" className="btn-sun relative mt-4 self-stretch sm:self-start"><CalendarDays size={21} aria-hidden /> {t.dashboard.openPlanner}</Link>
       )}
@@ -160,6 +165,9 @@ function Today({ uni, first }: { uni: string; first: string }) {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // In a space of their own, students add their courses themselves.
+  const [personal, setPersonal] = useState(false);
+  useEffect(() => { getMe<{ memberships: { university: { kind: string } }[] }>().then((m) => setPersonal(m.memberships[0]?.university.kind === 'personal')).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -182,13 +190,14 @@ function Today({ uni, first }: { uni: string; first: string }) {
   const toggle = async (it: PlanItem, button: HTMLElement) => {
     setBusy(true);
     try {
-      const plan = await planner.updateItem(it.id, { done: !it.done });
+      const plan = await planner.tick(it, !it.done);
       setD((x) => (x ? { ...x, plan } : x));
       if (!it.done) celebrate(button, { count: 18, power: 0.7 });
       library.summary().then((lib) => setD((x) => (x ? { ...x, library: lib } : x))).catch(() => {});
       // Ticking a session off adds to today's study time, the chart and the streak.
       loadProgress(uni, true).catch(() => {});
     } catch (e) {
+      if (isMissing(e)) await load();
       setError(err(e));
     } finally {
       setBusy(false);
@@ -230,13 +239,18 @@ function Today({ uni, first }: { uni: string; first: string }) {
           thisWeek ? plural(d0.dueThisWeek, thisWeek) : '',
         ].filter(Boolean).join(' ');
 
+  // Someone who has not studied here yet, with nothing to count down to: the first steps, in place of the next exam.
+  const begin = personal && !upcoming.length && !!progress && !progress.days.some((x) => x.minutes);
+
   const last8 = progress?.days.slice(-8).map((x) => x.minutes);
   const quizSpark = progress?.recentQuizzes.slice(0, 8).reverse().map((q) => q.percent);
 
   return (
     <div className="grid grid-cols-12 gap-3.5 sm:gap-4 lg:gap-5">
-      <Hero first={first} summary={summary} done={done} planned={planned} next={next} now={plan.nowMinutes} className="col-span-12 lg:col-span-8" />
-      <NextExam upcoming={upcoming} courses={courses} plan={plan} risk={risk} className="col-span-12 lg:col-span-4" />
+      <Hero first={first} summary={summary} done={done} planned={planned} next={next} now={plan.nowMinutes} begin={begin && !courses.length} className="col-span-12 lg:col-span-8" />
+      {begin ? (
+        <FirstSteps course={courses.at(-1)?.id} exam={assessments.length > 0} className="col-span-12 lg:col-span-4" />
+      ) : <NextExam upcoming={upcoming} courses={courses} plan={plan} risk={risk} className="col-span-12 lg:col-span-4" />}
 
       {error && <div className="col-span-12"><ErrorNote text={error} /></div>}
       <ReminderPrompt className="col-span-12" />
@@ -249,7 +263,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
         icon={Flame}
         label={t.progress.dayStreak}
         display={progress ? plural(t.progress.days, progress.totals.streak) : '–'}
-        hint={progress ? (progress.totals.streak ? d0.streakKeep : d0.streakStart) : undefined}
+        hint={progress ? (progress.totals.activeToday ? d0.streakDone : progress.totals.streak ? d0.streakKeep : d0.streakStart) : undefined}
         spark={last8}
         href="/progress"
       />
@@ -342,7 +356,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
 
       {hasTopics && (
         <Panel icon={GraduationCap} tone="violet" title={d0.topicsByCourse} aside={d0.courses} href="/courses" className={TUTOR_ON ? 'col-span-12' : 'col-span-12 lg:col-span-7'}>
-          <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             {courses.filter((c) => c.topics.length).map((c, i) => {
               const n = c.topics.length;
               const m = c.topics.filter((x) => x.status === 'mastered').length;
@@ -367,6 +381,9 @@ function Today({ uni, first }: { uni: string; first: string }) {
     </div>
   );
 }
+
+/** Kinds of deadline that are handed in rather than sat. */
+const HAND_IN = new Set(['assignment', 'project', 'report']);
 
 /** The next exam or deadline: how long until it, how ready you are (its topics mastered or studied), and what follows it. */
 function NextExam({ upcoming, courses, plan, risk, className }: {
@@ -393,13 +410,14 @@ function NextExam({ upcoming, courses, plan, risk, className }: {
   const hours = Math.floor((left % 1440) / 60);
   const why = risk.get(a.id);
   const urgent = days <= 2;
+  const exam = !HAND_IN.has(a.type);
   return (
-    <Panel icon={Exam} tone="rose" title={d0.nextExam} aside={d0.all} href="/planner" className={className}>
+    <Panel {...(exam ? { icon: Exam, tone: 'rose' as const } : NOTIFICATION_LOOK.assignment)} title={exam ? d0.nextExam : d0.nextDeadline} aside={d0.all} href="/planner" className={className}>
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className={`text-4xl font-extrabold leading-none tracking-tight ${urgent ? 'text-error' : 'text-ink'}`}>{days ? plural(t.progress.days, days) : fill(d0.hoursShort, { n: hours })}</span>
         {days > 0 && <span className="text-base font-semibold text-muted">{fill(d0.hoursShort, { n: hours })}</span>}
       </p>
-      <p dir="auto" className="mt-3 truncate text-lg font-extrabold text-ink">{a.title}</p>
+      <p dir="auto" className="mt-3 line-clamp-2 text-lg font-extrabold leading-snug text-ink wrap-anywhere">{a.title}</p>
       <p className="text-xs text-muted">{parts([t.planner.types[a.type] ?? a.type, a.weightPercent != null ? `${a.weightPercent}%` : '', course?.title, `${day(a.date)}${a.time ? ` · ${a.time}` : ''}`])}</p>
       {ready !== null ? (
         <>
@@ -449,7 +467,7 @@ function WeekChart({ progress, className }: { progress: Progress | null; classNa
   const top = Math.max(daily, ...week.map((x) => x.minutes), 30);
   return (
     <Panel icon={BarChart3} tone="blue" title={d0.studyWeek} aside={fill(d0.ofTarget, { done: dur(total), target: dur(progress.weeklyTarget) })} href="/progress" className={className}>
-      <div role="img" aria-label={week.map((x) => fill(t.progress.dayTitle, { date: day(x.date, { weekday: 'long' }), time: x.minutes ? dur(x.minutes) : t.progress.noStudy })).join('. ')}>
+      {total === 0 ? <ChartStart className="mt-4 flex-1" /> : <div role="img" aria-label={week.map((x) => fill(t.progress.dayTitle, { date: day(x.date, { weekday: 'long' }), time: x.minutes ? dur(x.minutes) : t.progress.noStudy })).join('. ')}>
         <div className="relative mt-6 flex h-40 items-end gap-2 sm:gap-3.5">
           {daily > 0 && <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-blue/40" style={{ bottom: `${(daily / top) * 100}%` }} />}
           {week.map((x, i) => {
@@ -480,7 +498,7 @@ function WeekChart({ progress, className }: { progress: Progress | null; classNa
             </span>
           ))}
         </div>
-      </div>
+      </div>}
     </Panel>
   );
 }

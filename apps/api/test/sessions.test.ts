@@ -66,9 +66,45 @@ describe('sessions', () => {
     const second = cookies(r1).sc_refresh;
     expect(second).toBeTruthy();
     expect(second).not.toBe(first);
+    const third = cookies(await refresh(second)).sc_refresh;
+    expect(third).toBeTruthy();
 
-    expect((await refresh(first)).status).toBe(401); // a copied, already-used token
-    expect((await refresh(second)).status).toBe(401); // so the newer one is ended too
+    expect((await refresh(first)).status).toBe(401); // a copied token: its replacement has been used
+    expect((await refresh(third)).status).toBe(401); // so the newest one is ended too
+  });
+
+  it('a phone that never got the new cookie can come back with the old one, more than once', async () => {
+    const first = await devSignIn('lost@a.example.edu');
+    const lost = cookies(await refresh(first)).sc_refresh; // the app was closed before this arrived
+    const again = await refresh(first);
+    expect(again.status).toBe(200);
+    const lostToo = cookies(again).sc_refresh;
+    const r = await refresh(first);
+    expect(r.status).toBe(200);
+    expect(r.body.user.email).toBe('lost@a.example.edu');
+    const kept = cookies(r).sc_refresh;
+    expect(new Set([first, lost, lostToo, kept]).size).toBe(4);
+
+    const next = await refresh(kept);
+    expect(next.status).toBe(200);
+    expect((await refresh(first)).status).toBe(401); // the new one was used by now, so this is a copy
+    expect((await refresh(cookies(next).sc_refresh)).status).toBe(401);
+  });
+
+  it('a replaced cookie that turns up after all ends the session everywhere', async () => {
+    const first = await devSignIn('twocopies@a.example.edu');
+    const second = cookies(await refresh(first)).sc_refresh;
+    const third = cookies(await refresh(first)).sc_refresh;
+    expect(third).toBeTruthy();
+    expect((await refresh(second)).status).toBe(401); // two copies are in use
+    expect((await refresh(third)).status).toBe(401);
+  });
+
+  it('signing out ends the cookies from before too', async () => {
+    const first = await devSignIn('outafter@a.example.edu');
+    const second = cookies(await refresh(first)).sc_refresh;
+    await http.post('/auth/logout').set('Origin', WEB).set('Cookie', `sc_refresh=${second}`);
+    expect((await refresh(first)).status).toBe(401);
   });
 
   it('refresh and logout only accept the web app as origin', async () => {

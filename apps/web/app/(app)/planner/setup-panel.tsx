@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, PanelHead } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
+import { useFound } from '@/lib/find';
 import { type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
 
 type Tab = 'courses' | 'deadlines' | 'timetable' | 'hours';
@@ -29,6 +30,7 @@ export function SetupPanel(props: Props) {
   const { t } = useI18n();
   const u = t.setup;
   const [tab, setTab] = useState<Tab>(props.courses.length ? 'deadlines' : 'courses');
+  useFound('plan-setup', true, (to) => { if (to.page !== 'planner' || !to.setup) return false; setTab(to.setup); });
   return (
     <aside className="h-fit card overflow-hidden" aria-label={u.aria}>
       <PanelHead icon={SlidersHorizontal} tone="blue" title={u.title} hint={u.sub} className="px-5 pt-5" />
@@ -90,7 +92,7 @@ function CourseCard({ c, client, busy, act }: { c: Course; client: PlannerApi; b
   const u = t.setup;
   const [topic, setTopic] = useState('');
   return (
-    <div className="rounded-xl border border-line p-3 transition-colors hover:border-blue/30">
+    <div data-thing={`plan-${c.id}`} className="rounded-xl border border-line p-3 transition-colors hover:border-blue/30">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-ink"><bdi>{c.title}</bdi></p>
@@ -200,7 +202,7 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
       </form>}
       <ul className="space-y-2">
         {upcoming.map((a) => (
-          <li key={a.id} className="flex items-start gap-3 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
+          <li key={a.id} data-thing={`due-${a.id}`} className="flex items-start gap-3 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <span className="mt-0.5">
               <DoneBox
                 size="sm" done={a.done} disabled={busy}
@@ -265,7 +267,7 @@ function Timetable({ client, fixed, busy, act }: Props) {
       </form>
       <ul className="space-y-2">
         {weekly.map((f) => (
-          <li key={f.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
+          <li key={f.id} data-thing={`event-${f.id}`} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <span><b className="font-medium text-ink">{names.daysShort[f.weekday!]}</b> <span className="font-mono text-xs text-muted">{f.start}–{f.end}</span> {f.title}{f.travelMinutes ? <span className="text-xs text-muted">{t.common.dot}{fill(u.travelLine, { n: f.travelMinutes })}</span> : null}</span>
             {f.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: f.title })} onClick={() => act(() => client.removeFixedEvent(f.id))} className="text-muted hover:text-error"><X size={18} /></button>}
           </li>

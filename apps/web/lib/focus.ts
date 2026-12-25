@@ -5,7 +5,7 @@
 // the tab was closed or the page was reloaded.
 import { useSyncExternalStore } from 'react';
 import { phoneKnowsTimer, phoneRings, tellPhone, tellPhoneOnTap } from './alarm';
-import { addDays, plannerApi, type PlanItem } from './planner';
+import { addDays, isMissing, plannerApi, type PlanItem } from './planner';
 import { loadProgress } from './progress';
 import { readySound } from './sounds';
 
@@ -67,7 +67,7 @@ function set(next: FocusState, keep = true) {
 const needsScreen = () => state.phase === 'running' && !phoneRings();
 
 /** When the running timer ends, and what it is, for the phone's alarm clock. */
-export const runningTimer = () => (state.phase === 'running' ? { at: state.endsAt, kind: state.kind } : null);
+export const runningTimer = () => (state.phase === 'running' ? { at: state.endsAt, kind: state.kind, title: state.target.title } : null);
 
 /** Milliseconds left on the clock. */
 export const leftOf = (s: FocusState) => (s.phase === 'running' ? Math.max(0, s.endsAt - Date.now()) : s.phase === 'paused' ? s.leftMs : 0);
@@ -195,7 +195,6 @@ function clockIn(timeZone: string, at: number) {
   return { date: `${get('year')}-${get('month')}-${get('day')}`, start: `${get('hour')}:${get('minute')}` };
 }
 
-const missing = (e: unknown) => (e as { status?: number } | null)?.status === 404;
 
 /**
  * Puts the finished timer in the plan as time studied: the session is marked done, or, when it was not one of the plan's, a
@@ -229,7 +228,7 @@ export async function saveFocus(): Promise<void> {
       await planner.updateItem(id, { done: true });
       return true;
     } catch (e) {
-      if (!missing(e)) throw e;
+      if (!isMissing(e)) throw e;
       const p = await planner.plan();
       const again = p.items.find((x) => x.date === p.today && !x.done && x.title === title);
       if (!again) return false;

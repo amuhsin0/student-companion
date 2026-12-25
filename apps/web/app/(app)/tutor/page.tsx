@@ -185,7 +185,7 @@ function Tutor({ uni }: { uni: string }) {
               <p className="relative mt-5 text-xl font-extrabold text-white">{tu.emptyTitle}</p>
               <p className="relative mx-auto mt-1 max-w-md text-sm text-white/80">{tu.emptyBody}</p>
               <div className="@container relative mt-6">
-              <div className="grid gap-2 text-start @2xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 text-start @2xl:grid-cols-3">
                 {tu.suggestions.map((text, i) => {
                   const Icon = SUGGESTION_ICONS[i % SUGGESTION_ICONS.length]!;
                   return (

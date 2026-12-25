@@ -16,6 +16,7 @@ import { Logo } from './logo';
 import { LanguageMenu } from './language-switcher';
 import { NetSign, useNet } from './net-sign';
 import { ThemeToggle } from './theme-toggle';
+import { SearchButton } from './search';
 import { UserMenu } from './user-menu';
 
 export const NAV_ICONS: Record<NavSlug, IconType> = {
@@ -43,10 +44,10 @@ function Badge({ n, className = '' }: { n: number; className?: string }) {
 function Brand({ small = false }: { small?: boolean }) {
   const { t } = useI18n();
   return (
-    <Link href="/dashboard" className="group flex min-w-0 items-center gap-2.5" aria-label={t.nav.goHome}>
+    <Link href="/dashboard" className={`group flex min-w-0 items-center gap-2.5 ${small ? 'max-[359px]:gap-2' : ''}`} aria-label={t.nav.goHome}>
       <Logo className={`${small ? 'size-10' : 'size-12'} transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105`} />
       <span className={`min-w-0 leading-tight ${small ? 'brand-name' : 'nav-label'}`}>
-        <span className={`block font-extrabold tracking-[0.06em] text-ink ${small ? 'text-lg' : 'text-xl'}`}>ZANORA</span>
+        <span className={`block font-extrabold tracking-[0.06em] text-ink ${small ? 'text-lg max-[359px]:text-base' : 'text-xl'}`}>ZANORA</span>
         {!small && <span className="block truncate text-2xs font-medium text-muted">{t.nav.studyCompanion}</span>}
       </span>
     </Link>
@@ -168,7 +169,7 @@ function StreakCard() {
       </span>
       <span className="nav-label min-w-0 flex-1 leading-tight">
         <span className="block text-sm font-bold text-ink">{n ? plural(t.progress.streak, n) : t.progress.dayStreak}</span>
-        <span className="block truncate text-xs text-muted">{n ? t.dashboard.streakKeep : t.dashboard.streakStart}</span>
+        <span className="block truncate text-xs text-muted">{p.totals.activeToday ? t.dashboard.streakDone : n ? t.dashboard.streakKeep : t.dashboard.streakStart}</span>
       </span>
     </Link>
   );
@@ -179,13 +180,32 @@ export function BottomBar() {
   const active = useActive();
   const items = NAV.filter((i) => i.mobile);
   const at = items.findIndex((i) => active(i.slug));
+  // The columns are equal while every word fits; on a narrow phone a long word takes a little from its neighbours, and the
+  // pill goes where its column really is.
+  const bar = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    const root = bar.current;
+    if (!root) return;
+    const measure = () => {
+      const on = root.querySelector<HTMLElement>('[aria-current="page"]');
+      if (on?.offsetWidth) setBox({ left: on.offsetLeft, width: on.offsetWidth });
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    root.querySelectorAll('a').forEach((a) => watch.observe(a));
+    return () => watch.disconnect();
+  }, [at, dir]);
   return (
-    <nav aria-label={t.nav.main} className="glass-panel fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-5 rounded-[26px] px-1 md:hidden">
+    <nav ref={bar} aria-label={t.nav.main} className="glass-panel fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-[repeat(5,minmax(max-content,1fr))] rounded-[26px] px-1 md:hidden">
       {/* A pill in the colour theme's gradient glides to the chosen tab (leftwards in right-to-left languages). */}
       <span
+        key={box ? 'measured' : 'first'}
         aria-hidden
-        className="app-indicator pointer-events-none absolute start-1 top-0 flex h-full w-[calc((100%-0.5rem)/5)] justify-center"
-        style={{ transform: `translateX(${Math.max(at, 0) * 100 * (dir === 'rtl' ? -1 : 1)}%)`, opacity: at < 0 ? 0 : 1 }}
+        className={`app-indicator pointer-events-none absolute top-0 flex h-full w-[calc((100%-0.5rem)/5)] justify-center ${box ? 'left-0' : 'start-1'}`}
+        style={box
+          ? { transform: `translateX(${box.left}px)`, width: box.width, opacity: at < 0 ? 0 : 1 }
+          : { transform: `translateX(${Math.max(at, 0) * 100 * (dir === 'rtl' ? -1 : 1)}%)`, opacity: at < 0 ? 0 : 1 }}
       >
         <span key={at} className="app-drop tone-navy mt-2 h-9 w-15 rounded-[14px] shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_8px_20px_-8px_rgb(var(--accent-rgb))]" />
       </span>
@@ -197,12 +217,12 @@ export function BottomBar() {
             key={item.slug}
             href={`/${item.slug}`}
             aria-current={on ? 'page' : undefined}
-            className={`relative flex flex-col items-center gap-1 pb-2 pt-2 text-[length:min(var(--text-2xs),0.84rem,3.55vw)] font-bold rtl:text-[length:min(var(--text-2xs),0.76rem,3.2vw)] transition-colors active:scale-95 ${on ? 'text-ink' : 'text-muted'}`}
+            className={`relative flex flex-col items-center gap-1 px-1 pb-2 pt-2 text-[length:max(12px,min(var(--text-2xs),0.84rem,3.55vw))] font-bold rtl:text-[length:max(12px,min(var(--text-2xs),0.76rem,3.2vw))] transition-colors active:scale-95 ${on ? 'text-ink' : 'text-muted'}`}
           >
             <span key={on ? 'on' : 'off'} className={`grid h-9 place-items-center ${on ? 'app-hop text-white' : ''}`}>
               <Icon size={27} aria-hidden />
             </span>
-            <span className="max-w-full truncate px-0.5">{t.nav.items[item.slug].short}</span>
+            <span className="whitespace-nowrap">{t.nav.items[item.slug].short}</span>
           </Link>
         );
       })}
@@ -219,20 +239,21 @@ export function TopBar() {
   const net = useNet();
   return (
     <header className="sticky top-0 z-20 px-3 pt-3 md:hidden">
-      <div className="glass-panel bar-forms relative isolate flex items-center gap-2 rounded-[24px] px-2.5 py-2">
+      <div className="glass-panel bar-forms relative isolate flex items-center gap-2 rounded-[24px] px-2.5 py-2 max-[359px]:gap-1.5 max-[359px]:px-2">
       <span aria-hidden className="bar-glass glass-panel absolute inset-0 -z-10 rounded-[24px]" />
       {/* While there is something to say about the connection, it takes the place of the name beside the logo. */}
       <span data-net={net.mode ? '' : undefined} className="relative min-w-0 flex-1">
         <Brand small />
         <NetSign net={net} bar />
       </span>
+      <SearchButton className="grid size-11 shrink-0 max-[359px]:size-10 place-items-center rounded-2xl bg-surface text-ink ring-1 ring-line transition-transform active:scale-90" />
       {items.map((item) => {
         const Icon = NAV_ICONS[item.slug];
         const on = active(item.slug);
         const name = t.nav.items[item.slug].label;
         const label = item.slug === 'notifications' && unread ? fill(t.nav.labelUnread, { label: name, n: unread }) : name;
         return (
-          <Link key={item.slug} href={`/${item.slug}`} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative grid size-11 place-items-center rounded-2xl transition-colors ${on ? 'tone-navy tone-shadow text-white' : 'bg-surface text-ink ring-1 ring-line'}`}>
+          <Link key={item.slug} href={`/${item.slug}`} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative grid size-11 shrink-0 place-items-center rounded-2xl transition-colors max-[359px]:size-10 ${on ? 'tone-navy tone-shadow text-white' : 'bg-surface text-ink ring-1 ring-line'}`}>
             <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}>
               <Icon size={25} aria-hidden />
             </span>

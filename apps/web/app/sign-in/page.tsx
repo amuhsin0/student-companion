@@ -30,17 +30,12 @@ export default async function SignIn() {
   const s = t.signIn;
   const p = t.landing.preview;
   return (
-    <main className="app-shell grid min-h-dvh overflow-x-hidden lg:grid-cols-[1.1fr_1fr]">
+    <main className="app-shell grid grid-cols-1 min-h-dvh overflow-x-hidden lg:grid-cols-[1.1fr_1fr]">
       <section className="relative overflow-hidden bg-[linear-gradient(135deg,#0b1433_0%,var(--fill-1)_58%,var(--fill-2)_118%)] brand-card m-2 rounded-[28px] px-6 py-8 text-white sm:m-3 sm:rounded-[32px] sm:px-12 sm:py-10 lg:flex lg:flex-col lg:justify-between lg:py-14">
         {/* Slowly drifting coloured light */}
         <div aria-hidden className="welcome-drift pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-[#7c3aed]/35 blur-3xl" style={v({ '--t': '24s' })} />
         <div aria-hidden className="welcome-drift pointer-events-none absolute left-1/3 top-1/2 size-72 rounded-full bg-[#06b6d4]/20 blur-3xl" style={v({ '--t': '30s' })} />
-        {/* A faint dotted grid, fading out towards the bottom */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.15] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"
-        />
         {/* Rising sparks */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3">
           {SPARKS.map(([left, d, t, size], i) => (

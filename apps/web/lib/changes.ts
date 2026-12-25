@@ -370,7 +370,7 @@ export async function save(method: string, path: string, uni: string | undefined
       const out = await now(p, b);
       // Every change to a session answers with the plan as it now is.
       if (kind.startsWith('item') && out) note(user, uni, '/planner', out);
-      void refreshLater(user, uni, { kind, method, path: p, row: out && typeof out === 'object' && 'id' in out ? (out as Row) : undefined }, ids);
+      void refreshLater(user, uni, { kind, method, path: p, body: parsed, row: out && typeof out === 'object' && 'id' in out ? (out as Row) : undefined }, ids);
       return out;
     } catch (e) {
       // Out of reach, or the server is down: it waits, and is sent again.
@@ -418,7 +418,7 @@ const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
 
 /** After a change saved straight away: the other screens' answers are read again a little later, so offline they have it too. */
 let later: { uni: string; paths: Set<string>; timer: number } | null = null;
-async function refreshLater(user: string, uni: string, c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 'was'>, ids: string[]) {
+async function refreshLater(user: string, uni: string, c: Pick<Change, 'kind' | 'method' | 'path' | 'body' | 'row' | 'was'>, ids: string[]) {
   // Which course a link, file or folder is on, when the answer does not say.
   if (!c.row?.courseId && /^(link|folder|place|doc|file)/.test(c.kind)) c.was = await rowNow(user, uni, c.kind, ids).catch(() => undefined);
   if (later && later.uni !== uni) return;

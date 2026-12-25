@@ -40,7 +40,7 @@ export function FocusTimer() {
   /** The end of the timer, as the phone is told of it. */
   const phoneTimer = useCallback(() => {
     const r = runningTimer();
-    return r && (r.kind === 'focus' ? { at: r.at, title: tf.timeUp, body: tf.timeUpNotice, quiet: true } : { at: r.at, title: tf.breakOver, body: tf.breakOverBody });
+    return r && (r.kind === 'focus' ? { at: r.at, title: tf.timeUp, body: tf.timeUpNotice, quiet: true, what: r.title, label: tf.title } : { at: r.at, title: tf.breakOver, body: tf.breakOverBody, what: tf.breakName, label: tf.breakName });
   }, [tf]);
   useEffect(
     () =>
@@ -360,7 +360,7 @@ function Clock({ s }: { s: Going }) {
       <p dir="auto" className="mb-4 mt-4 line-clamp-2 font-semibold text-ink">{nameOf(s, tf.breakName)}</p>
       <Controls s={s} />
       {s.kind === 'focus' && <QuietPhone className="mt-3" />}
-      <p className="mt-3 text-xs text-muted">{tf.goesOn}{phone ? ` ${t.alarm.timerRings}` : canHoldScreen() ? ` ${tf.screenOn}` : ''}</p>
+      <p className="mt-3 text-xs text-muted">{tf.goesOn}{phone ? ` ${t.alarm.timerRings}${phone.screen && phone.shows ? ` ${t.alarm.timerShown}` : ''}` : canHoldScreen() ? ` ${tf.screenOn}` : ''}</p>
     </div>
   );
 }

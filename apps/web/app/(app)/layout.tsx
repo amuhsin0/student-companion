@@ -5,6 +5,7 @@ import { FocusTimer } from '@/components/focus-timer';
 import { BottomBar, Sidebar, TopBar } from '@/components/nav';
 import { PageTransition } from '@/components/page-transition';
 import { RecorderBar } from '@/components/recorder-bar';
+import { SearchPanel } from '@/components/search';
 import { DesktopTopBar } from '@/components/top-bar';
 import { WidgetWatch } from '@/components/widget-card';
 
@@ -29,6 +30,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <RecorderBar />
         <FocusTimer />
         <BottomBar />
+        <SearchPanel />
       </div>
     </AuthProvider>
   );

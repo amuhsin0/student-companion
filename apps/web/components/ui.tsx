@@ -157,11 +157,13 @@ export function StatRow({ children, className = '' }: { children: ReactNode; cla
 }
 
 /** The head of a glass panel: its icon on a tile of colour (the theme's own, unless a tone is given), a bold title, a line under it, and a link or note on the far side. */
-export function PanelHead({ icon: Icon, tone = 'navy', title, hint, aside, href, as: H = 'h2', className = '' }: {
+export function PanelHead({ icon: Icon, tone = 'navy', title, hint, aside, href, as: H = 'h2', className = '', thing }: {
   icon: IconType; tone?: Tone; title: ReactNode; hint?: ReactNode; aside?: ReactNode; href?: string; as?: 'h2' | 'h3'; className?: string;
+  /** What the search calls this card, to light the whole of it up (lib/find.ts). */
+  thing?: string;
 }) {
   return (
-    <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${className}`}>
+    <div data-thing={thing} data-wide={thing ? '' : undefined} className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${className}`}>
       <span aria-hidden className={`tone-${tone} on-tone tone-shadow grid size-11 shrink-0 place-items-center rounded-[15px]`}>
         <Icon size={26} />
       </span>
@@ -316,15 +318,27 @@ export function Segmented<T extends string>({ options, value, onChange, label, t
   useEffect(() => {
     const root = box.current;
     if (!root) return;
+    let held = false; // The student is sliding the row themselves: leave it where they put it.
     const measure = () => {
       const el = root.querySelector<HTMLElement>('[data-on="true"]');
       setAt(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+      // Chosen elsewhere (a tile, a link), it may be past the edge of a row that is wider than the screen.
+      const on = el?.getBoundingClientRect();
+      const row = root.getBoundingClientRect();
+      if (on && !held && (on.left < row.left || on.right > row.right)) root.scrollBy({ left: on.left + on.width / 2 - row.left - row.width / 2, behavior: 'smooth' });
     };
+    const hold = () => { held = true; };
+    root.addEventListener('touchstart', hold, { passive: true });
+    root.addEventListener('wheel', hold, { passive: true });
     measure();
     // Counts arrive after the first paint and fonts can load late: follow every button's size.
     const watch = new ResizeObserver(measure);
     root.querySelectorAll('button').forEach((button) => watch.observe(button));
-    return () => watch.disconnect();
+    return () => {
+      watch.disconnect();
+      root.removeEventListener('touchstart', hold);
+      root.removeEventListener('wheel', hold);
+    };
   }, [value, options.length]);
   return (
     <div ref={box} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} className="relative inline-flex max-w-full overflow-x-auto rounded-2xl border border-line bg-surface p-1 shadow-sm">

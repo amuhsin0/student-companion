@@ -8,12 +8,13 @@ export interface ProgressCourse {
   minutes: number; quizzes: number; quizPercent: number | null; lastQuizPercent: number | null;
   openMistakes: number; fixedMistakes: number; cards: number; learnedCards: number;
 }
-export interface WeakTopic { topicId: string; title: string; courseId: string; courseTitle: string; status: 'new' | 'studied' | 'mastered'; openMistakes: number; lastQuizPercent: number | null }
+/** A topic with open mistakes or a failed quiz; without a topicId, what was saved for a course as a whole (or, without a title, for none). */
+export interface WeakTopic { topicId: string | null; title: string | null; courseId: string | null; courseTitle: string | null; openMistakes: number; lastQuizPercent: number | null }
 export interface RecentQuiz { id: string; quizId: string; title: string; courseTitle: string | null; score: number; total: number; percent: number; date: string }
 export interface Progress {
   today: string; from: string; weeks: number; weeklyTarget: number;
   totals: {
-    minutes: number; sessions: number; activeDays: number; streak: number; quizzes: number; quizPercent: number | null;
+    minutes: number; sessions: number; activeDays: number; streak: number; activeToday: boolean; quizzes: number; quizPercent: number | null;
     mistakesFixed: number; openMistakes: number; topics: number; studied: number; mastered: number;
   };
   weekly: { weekStart: string; minutes: number; quizzes: number; quizPercent: number | null }[];

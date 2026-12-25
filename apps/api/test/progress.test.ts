@@ -131,6 +131,22 @@ describe('My Progress API', () => {
     expect(after.recentQuizzes.map((q: { percent: number }) => q.percent)).toEqual([100, 50]);
   });
 
+  it('counts mistakes and quizzes saved for a whole course, or for none, as weak spots', async () => {
+    const who = SEED.emails.studentA3;
+    const courseId = (await call('post', '/planner/courses', { title: 'Circuits', difficulty: 3 }, who)).body.id;
+    for (const labels of [{ courseId }, { courseId }, {}]) expect((await call('post', '/library/mistakes', { question: 'Q', rightAnswer: 'A', ...labels }, who)).status).toBe(201);
+    const quiz = await call('post', '/library/quizzes', { title: 'Check', courseId, questions: [{ prompt: 'P', choices: ['a', 'b'], answerIndex: 0 }] }, who);
+    await call('post', `/library/quizzes/${quiz.body.id}/attempts`, { answers: [1] }, who);
+    const r = (await call('get', '/progress', undefined, who)).body;
+    expect(r.totals.openMistakes).toBeGreaterThanOrEqual(3);
+    expect(r.totals.activeToday).toBe(true);
+    // The failed quiz saved a mistake of its own for the course.
+    expect(r.weakTopics).toEqual([
+      expect.objectContaining({ topicId: null, title: 'Circuits', courseId, courseTitle: null, openMistakes: r.totals.openMistakes - 1, lastQuizPercent: 0 }),
+      expect.objectContaining({ topicId: null, title: null, courseId: null, openMistakes: 1, lastQuizPercent: null }),
+    ]);
+  });
+
   it('shows enrolled official courses beside the student’s own', async () => {
     // The seed enrols adminA as a student on SEED101 and marks its topic studied.
     const r = (await call('get', '/progress', undefined, SEED.emails.adminA)).body;

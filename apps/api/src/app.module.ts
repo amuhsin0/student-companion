@@ -22,6 +22,8 @@ import { CoursesController } from './courses/courses.controller.js';
 import { CoursesService } from './courses/courses.service.js';
 import { LinksController } from './courses/links.controller.js';
 import { LinksService } from './courses/links.service.js';
+import { SearchController } from './search/search.controller.js';
+import { SearchService } from './search/search.service.js';
 import { LibraryController } from './library/library.controller.js';
 import { LibraryService } from './library/library.service.js';
 import { GoogleService } from './auth/google.service.js';
@@ -75,6 +77,7 @@ export class AppModule implements NestModule {
         PlatformUsersController,
         PlannerController,
         LibraryController,
+        SearchController,
         CoursesController,
         ProgressController,
         NotificationsController,
@@ -98,6 +101,7 @@ export class AppModule implements NestModule {
         GoogleService,
         PlannerService,
         LibraryService,
+        SearchService,
         CoursesService,
         ProgressService,
         NotificationsService,

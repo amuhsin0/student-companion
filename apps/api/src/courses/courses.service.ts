@@ -330,8 +330,7 @@ export class CoursesService {
     if (clash) throw new ConflictException(`${code} already exists for ${term}`);
   }
 
-  /** The course and the caller's role on it; 404 when they have none (so its existence is not revealed). */
-  private visible(tx: Tx, id: string) {
+    private visible(tx: Tx, id: string) {
     return visibleCourse(tx, id);
   }
 
@@ -404,6 +403,14 @@ const topicDto = (t: { id: string; title: string; position: number; kind: string
 const sessionDto = (s: { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }) => ({
   id: s.id, kind: s.kind, weekday: s.weekday, start: s.start, end: s.end, location: s.location,
 });
+
+/** The course and the caller's role on it; 404 when they have none (so its existence is not revealed). */
+/** The courses the caller sees in My Courses, as a filter: those they are on, and those an admin runs. */
+export async function reachableCourses(tx: Tx) {
+  if (isUniAdmin()) return {};
+  const mine = await tx.enrollment.findMany({ where: { userId: me() }, select: { courseId: true } });
+  return { OR: [{ id: { in: mine.map((e) => e.courseId) } }, { departmentId: { in: adminDepartments() } }] };
+}
 
 /** The course and the caller's role on it; 404 when they have none (so its existence is not revealed). */
 export async function visibleCourse(tx: Tx, id: string) {

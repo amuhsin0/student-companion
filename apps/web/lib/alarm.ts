@@ -12,6 +12,8 @@
 // the page again with a note that has "picked" in it. From version 1.8 it can also keep the phone quiet while the focus timer runs:
 // that is said with the timer, and zanora://quiet opens the place where Android asks the person to allow it. That version has a
 // widget for the Home screen as well: what it shows (lib/glance.ts) goes with the list, and zanora://widget puts one there.
+// From version 1.9 the running timer is a notification, with the time left, and its note says whether a ringing alarm may take the
+// whole screen: zanora://screen opens the place where the person allows that.
 // Browsers follow such a link only just after a tap, so a change that comes without one waits for the next tap.
 //
 // Anywhere else an alarm rings from the page, so only while ZANORA is open; the alarm panel says so.
@@ -34,7 +36,8 @@ export interface Alarm {
 }
 /** The words the phone shows, and the end of the focus timer, which rings from the phone too. */
 export interface PhoneWords { alarm: string; stop: string; snooze: string; missed: string }
-export interface PhoneTimer { at: number; title: string; body: string; quiet?: boolean }
+/** title and body are for when it is over; what and label (what is studied, and that it is the focus timer) for while it runs. */
+export interface PhoneTimer { at: number; title: string; body: string; quiet?: boolean; what: string; label: string }
 
 interface Store {
   /** Counts the changes, so that the page and the phone can see whether they hold the same list. */
@@ -59,6 +62,10 @@ interface Phone {
   timerQuiet?: boolean;
   /** Android does not let the app show notifications: an alarm would sound with nothing on screen to stop it. */
   blocked: boolean;
+  /** Whether Android lets it show notifications, when it last said so. */
+  shows?: boolean;
+  /** Whether a ringing alarm may take the whole screen: over a locked phone, and over the app in use. Unknown to an app from before 1.9. */
+  screen?: WholeScreen;
   /** Which set of ZANORA's sounds the app has (1.6 and newer have one). */
   sounds?: number;
   /** Whether Android lets the app keep the phone quiet. Unknown to an app from before 1.8, which cannot. */
@@ -68,6 +75,7 @@ interface Phone {
   /** The app has notifications of its own: its name for this phone, and whether Android lets it show them. */
   push?: { device: string; shows: boolean };
 }
+export interface WholeScreen { lock: boolean; apps: boolean }
 export interface PushAddress { endpoint: string; keys: { p256dh: string; auth: string } }
 
 export const MAX_ALARMS = 20;
@@ -96,12 +104,14 @@ export interface Picked { what: SoundUse; name?: SoundName; error?: 'big' | 'bad
 /** What a sound is for. */
 export type SoundUse = 'alarm' | 'timer' | 'notice';
 let picked: Picked | null = null;
+/** They have just come back from Android's page about the whole screen. */
+let askedScreen = false;
 /** waiting: something is set to ring, an alarm or one put off. */
-interface View { quiet: boolean; own: OwnSound[]; picked: Picked | null; alarms: Alarm[]; phone: Phone | null; ringing: Ringing | null; sounds: NonNullable<Store['sounds']>; waiting: boolean }
-const NOTHING: View = { quiet: false, own: [], picked: null, alarms: [], phone: null, ringing: null, sounds: {}, waiting: false };
+interface View { askedScreen: boolean; quiet: boolean; own: OwnSound[]; picked: Picked | null; alarms: Alarm[]; phone: Phone | null; ringing: Ringing | null; sounds: NonNullable<Store['sounds']>; waiting: boolean }
+const NOTHING: View = { askedScreen: false, quiet: false, own: [], picked: null, alarms: [], phone: null, ringing: null, sounds: {}, waiting: false };
 let view = NOTHING;
 const listeners = new Set<() => void>();
-const look = (): View => ({ quiet: !!store.quiet && !!phone?.quiet, own: store.own ?? [], picked, alarms: store.alarms, phone, ringing, sounds: store.sounds ?? {}, waiting: !!store.snooze || store.alarms.some((a) => a.on) });
+const look = (): View => ({ askedScreen, quiet: !!store.quiet && !!phone?.quiet, own: store.own ?? [], picked, alarms: store.alarms, phone, ringing, sounds: store.sounds ?? {}, waiting: !!store.snooze || store.alarms.some((a) => a.on) });
 const show = () => {
   view = look();
   listeners.forEach((l) => l());
@@ -145,7 +155,8 @@ interface Note {
   own?: OwnSound[];
   quiet?: boolean;
   glance?: { placed: number; pin: boolean; made: number };
-  picked?: { what: SoundUse; id?: string; error?: 'big' | 'bad' };
+  screen?: WholeScreen;
+  picked?: { what: SoundUse; id?: string; error?: 'big' | 'bad' } | { what: 'screen' };
   push?: { device?: string; shows: boolean; sub?: PushAddress };
 }
 /** Where the app gets its notifications now. Known from its opening until the page closes. */
@@ -176,8 +187,9 @@ export function readAppNote(): boolean {
   const push = note.push?.device && DEVICE.test(note.push.device) ? { device: note.push.device, shows: note.push.shows } : undefined;
   const before = read<Phone>(PHONE_KEY);
   phone = {
-    key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, timerAt: before?.timerAt ?? 0, timerQuiet: before?.timerQuiet,
+    key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, shows: !!note.shows, timerAt: before?.timerAt ?? 0, timerQuiet: before?.timerQuiet,
     ...(typeof note.quiet === 'boolean' ? { quiet: note.quiet } : {}),
+    ...(note.screen ? { screen: { lock: !!note.screen.lock, apps: !!note.screen.apps } } : {}),
     ...(note.glance ? { glance: { placed: Number(note.glance.placed) || 0, pin: !!note.glance.pin, made: Number(note.glance.made) || 0 } } : {}),
     ...(note.sounds ? { sounds: Number(note.sounds.set) || 1 } : {}), ...(push ? { push } : {}),
   };
@@ -199,7 +211,8 @@ export function readAppNote(): boolean {
     store = { ...store, own: note.own.filter((o) => isOwn(o?.id)).map((o) => ({ id: o.id, title: String(o.title ?? '').slice(0, 60), kind: o.kind === 'notice' ? 'notice' : 'ring' })) };
     write(LIST_KEY, store);
   }
-  if (note.picked) {
+  askedScreen = note.picked?.what === 'screen';
+  if (note.picked && note.picked.what !== 'screen') {
     const { what, id, error } = note.picked;
     picked = { what, ...(isOwn(id) ? { name: id } : { error: error ?? 'bad' }) };
     if (picked.name) takeSound(what, picked.name);
@@ -304,7 +317,7 @@ function handOver(ends: PhoneTimer | null, again = !phone?.sounds, widget: Glanc
 export const askAppAgain = () => handOver(timer(), true);
 
 /** Opens the app with something to do. Browsers follow such a link only just after a tap. */
-function openApp(what: 'alarms' | 'notifications' | 'sound' | 'quiet' | 'widget', data: unknown) {
+function openApp(what: 'alarms' | 'notifications' | 'sound' | 'quiet' | 'widget' | 'screen', data: unknown) {
   if (!phone) return;
   // When the app is no longer on the phone, the browser goes to this address instead, and the page does without it again.
   const without = new URL(window.location.href);
@@ -336,6 +349,12 @@ export function allowQuiet() {
   openApp('quiet', { back: window.location.pathname + window.location.search, timer: !!timer()?.quiet });
 }
 
+/**
+ * Opens the place in Android's settings where a ringing alarm is allowed the whole screen: over a locked phone (`lock`) or over
+ * the app in use (`apps`). `info` is the app's own page there, for phones that hold this back from apps that are not from a store.
+ */
+export const allowScreen = (what: 'lock' | 'apps' | 'info') => openApp('screen', { what, back: window.location.pathname + window.location.search });
+
 /** The app on this phone, if its notifications are its own. */
 export const appPush = () => {
   load();
@@ -346,7 +365,7 @@ export const askAppForPush = (data: { api: string; server: string; ticket: strin
 /** The app did it, so Android lets it show notifications now. */
 export function appShowsNow() {
   if (!phone?.push || (phone.push.shows && !phone.blocked)) return;
-  phone = { ...phone, blocked: false, push: { ...phone.push, shows: true } };
+  phone = { ...phone, blocked: false, shows: true, push: { ...phone.push, shows: true } };
   write(PHONE_KEY, phone);
   show();
 }

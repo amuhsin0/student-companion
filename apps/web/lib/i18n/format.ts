@@ -117,10 +117,10 @@ export function formatDate(lang: Lang, value: Date | string | number, opts: Intl
   return [head, time].filter(Boolean).join(head && time ? '، ' : '') || date;
 }
 
-/** A clock time ("14:30"; in English, as the device writes times). */
+/** A clock time on the 24-hour clock, as everywhere in the app ("14:30"), whatever language or clock the device is set to. */
 export function formatTime(lang: Lang, value: Date | string | number, timeZone?: string): string {
   const d = new Date(value);
-  if (lang === 'en') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone });
+  if (lang === 'en') return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
   return formatDate(lang, d, { hour: '2-digit', minute: '2-digit', timeZone });
 }
 

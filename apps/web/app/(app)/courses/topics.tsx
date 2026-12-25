@@ -3,6 +3,7 @@
 import { BookOpen, Check, CheckCheck, ChevronDown, PencilLine, Plus, X } from '@/components/icons';
 import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
+import { useFound } from '@/lib/find';
 import type { CourseDetail, CoursesApi, CourseTopic, TopicStatus } from '@/lib/courses';
 
 type Run = <T>(fn: () => Promise<T>) => Promise<T | undefined>;
@@ -27,6 +28,12 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
   const co = t.courses;
   const [arranging, setArranging] = useState(false);
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  // A topic found with the search: the lecture it is in opens.
+  useFound('topics', true, (to) => {
+    const lecture = to.course === c.id && c.topics.find((x) => `topic-${x.id}` === to.thing)?.parentId;
+    if (!lecture) return false;
+    setClosed((all) => new Set([...all].filter((x) => x !== lecture)));
+  });
   const top = c.topics.filter((x) => !x.parentId).sort(byPosition);
   const partsOf = (id: string) => c.topics.filter((x) => x.parentId === id).sort(byPosition);
   const lectures = top.filter((x) => x.kind === 'lecture');
@@ -57,13 +64,13 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
     <>
       <ul className="space-y-1 p-3">
         {top.map((x) => {
-          if (x.kind !== 'lecture') return <li key={x.id} className="rounded-xl px-2 hover:bg-bg-subtle/60">{row(x)}</li>;
+          if (x.kind !== 'lecture') return <li key={x.id} data-thing={`topic-${x.id}`} className="rounded-xl px-2 hover:bg-bg-subtle/60">{row(x)}</li>;
           const parts = partsOf(x.id);
           const open = !closed.has(x.id);
           const done = parts.filter((p) => p.status && p.status !== 'new').length;
           return (
             <li key={x.id} className="rounded-2xl border border-line bg-bg-subtle/40">
-              <div className="flex min-h-12 items-center gap-2.5 px-2">
+              <div data-thing={`topic-${x.id}`} className="flex min-h-12 items-center gap-2.5 rounded-2xl px-2">
                 {c.studying && <Tick x={x} onChange={(s) => run(() => client.setStatus(x.id, s))} busy={busy} />}
                 <button type="button" aria-expanded={open} aria-label={fill(open ? ts.hideParts : ts.showParts, { title: x.title })} disabled={!parts.length && !c.canEdit}
                   onClick={() => setClosed((all) => { const next = new Set(all); if (next.has(x.id)) next.delete(x.id); else next.add(x.id); return next; })}
@@ -77,7 +84,7 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
               </div>
               {open && (parts.length > 0 || c.canEdit) && (
                 <ul className="ms-6 space-y-0.5 border-s border-line pb-2 ps-3 pe-2">
-                  {parts.map((p) => <li key={p.id}>{row(p)}</li>)}
+                  {parts.map((p) => <li key={p.id} data-thing={`topic-${p.id}`} className="rounded-xl">{row(p)}</li>)}
                   {c.canEdit && <li><AddInline label={fill(ts.addTopicTo, { title: x.title })} busy={busy} onAdd={(title) => run(() => client.addTopic(c.id, title, 'topic', x.id))} /></li>}
                 </ul>
               )}

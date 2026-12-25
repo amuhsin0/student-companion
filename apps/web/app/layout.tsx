@@ -46,6 +46,8 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: 'summary_large_image', title, description },
     // Proves to Google Search Console that we own the site, which Google's sign-in brand check needs. Keep it.
     verification: { google: 'Poq3QB0KCosXrtklPMmIjpe3YHN_RgFQlF3y_wW2jZU' },
+    // As translate="no" below, for browsers that go by this.
+    other: { google: 'notranslate' },
   };
 }
 
@@ -60,7 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const info = LANG_INFO[lang];
   return (
     // The theme script sets data-theme and a class before React loads, so React is told not to mind the difference.
-    <html lang={info.html} dir={info.dir} className={`${latin.variable} ${mono.variable} ${speda.variable} ${arabic.variable}`} suppressHydrationWarning>
+    // The app speaks its own four languages: the browser's translation is not offered over it (and would break its screens).
+    <html lang={info.html} dir={info.dir} translate="no" className={`${latin.variable} ${mono.variable} ${speda.variable} ${arabic.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

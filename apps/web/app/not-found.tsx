@@ -11,7 +11,6 @@ export default async function NotFound() {
   return (
     <main className="brand-panel relative grid min-h-dvh place-items-center overflow-hidden px-6 py-16 text-center">
       <div aria-hidden className="welcome-drift pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(circle_at_center,black,transparent_75%)]" />
       <Star className="sparkle absolute left-[18%] top-[22%] size-6 text-gold" />
       <Star className="sparkle absolute right-[20%] top-[30%] size-4 text-[#fde68a]" style={{ animationDelay: '-1.2s' }} />
       <Star className="sparkle absolute bottom-[24%] left-[28%] size-3 text-[#93c5fd]" style={{ animationDelay: '-2s' }} />

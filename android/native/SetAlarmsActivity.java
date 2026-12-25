@@ -42,6 +42,7 @@ public class SetAlarmsActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        Alarms.showTimer(this);
         leave();
     }
 

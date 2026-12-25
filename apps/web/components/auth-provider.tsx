@@ -9,6 +9,7 @@ import { chosenLang, rememberLang, saveLangOnAccount } from '@/lib/i18n/choose';
 import { forgetMe } from '@/lib/me';
 import { isOffline, isOfflineError, onBackOnline, setOffline } from '@/lib/network';
 import { forgetEverything, loadWaiting, rememberUser, savedUser, waitingFor } from '@/lib/offline-store';
+import { forgetSearches } from '@/lib/search-state';
 import { useI18n } from './i18n-provider';
 import { MfaPrompt } from './mfa-prompt';
 import { OfflineSupport } from './offline';
@@ -125,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await forgetChanges();
           await forgetEverything();
           forgetMe();
+          forgetSearches();
           router.replace('/sign-in');
         },
       }}

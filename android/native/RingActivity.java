@@ -20,6 +20,9 @@ import android.widget.TextView;
 
 /** The ring screen: over the lock screen, with the time, the alarm's name, and two buttons that are easy to hit half asleep. */
 public class RingActivity extends Activity {
+    /** Whether it is on the screen now. */
+    static boolean showing;
+
     private TextView name;
     private final Runnable close = this::finish;
 
@@ -51,16 +54,34 @@ public class RingActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        showing = true;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        showing = false;
+        // Left with Home or Back while it rings. (Not when the screen was only turned off.)
+        if (Screen.inUse(this)) RingService.leftScreen();
+    }
+
+    @Override
     protected void onDestroy() {
         if (RingService.onSilent == close) RingService.onSilent = null;
         super.onDestroy();
     }
 
+    @SuppressWarnings("deprecation")
     private void draw() {
         // ZANORA's own blue to violet.
         getWindow().setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF0B1A4A, 0xFF2F5BEA, 0xFF6D3BEB}));
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        // Its colours go to the very edges, behind the phone's own bars.
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -74,13 +95,16 @@ public class RingActivity extends Activity {
         inner.setPadding(dp(28), dp(24), dp(28), dp(36));
         page.addView(inner, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
-        space(inner, 2);
+        space(inner, 1);
+        // As large as there is room for, so that the buttons are always on the screen.
+        inner.addView(new Pulse(this), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 5));
         TextClock clock = new TextClock(this);
         clock.setTextColor(Color.WHITE);
         clock.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 72);
-        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        clock.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         clock.setIncludeFontPadding(false);
         clock.setGravity(Gravity.CENTER);
+        clock.setPadding(0, dp(10), 0, 0);
         inner.addView(clock);
 
         name = new TextView(this);
@@ -89,10 +113,11 @@ public class RingActivity extends Activity {
         name.setTextColor(0xF2FFFFFF);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         name.setGravity(Gravity.CENTER);
-        name.setMaxLines(4);
+        name.setMaxLines(3);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setPadding(0, dp(18), 0, 0);
         inner.addView(name);
-        space(inner, 3);
+        space(inner, 2);
 
         inner.addView(button(Alarms.text(this, "stop", "Stop"), Color.WHITE, 0xFF1D3FBF, v -> RingService.stop()), wide(76, 0));
         inner.addView(button(Alarms.text(this, "snooze", "Snooze"), 0x33FFFFFF, Color.WHITE, v -> RingService.snooze()), wide(64, 14));
@@ -111,6 +136,8 @@ public class RingActivity extends Activity {
         shape.setCornerRadius(dp(26));
         b.setBackground(shape);
         b.setStateListAnimator(null);
+        // Android's own mark for the chosen button is a pale square, which shows behind the round corners.
+        if (Build.VERSION.SDK_INT >= 26) b.setDefaultFocusHighlightEnabled(false);
         b.setOnClickListener(onClick);
         return b;
     }

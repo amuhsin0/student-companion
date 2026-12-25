@@ -53,7 +53,7 @@ export function CourseLinks({ courseId, client, personal, busy, tick, run }: {
               // One added offline gets its real id when it reaches the server; what is being typed stays.
               const id = realId(l.id);
               return (
-                <li key={id}>
+                <li key={id} data-thing={`link-${id}`}>
                   {editing === id
                     ? <LinkForm link={l} busy={busy} onSave={(b) => run(() => client.updateLink(id, b))} onClose={() => setEditing(null)} />
                     : <LinkRow l={l} onEdit={() => setEditing(id)} onDelete={() => run(() => client.removeLink(id))} />}

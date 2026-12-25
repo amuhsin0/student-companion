@@ -39,6 +39,20 @@
                 <data android:scheme="zanora" android:host="quiet"/>
             </intent-filter>
         </activity>
+        <!-- Where the person lets a ringing alarm take the whole screen (android/native/Screen.java). -->
+        <activity android:name=".AllowScreenActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="zanora" android:host="screen"/>
+            </intent-filter>
+        </activity>
         <!-- The widget on the Home screen (android/native/Glance.java), and the page's way to put one there. -->
         <receiver android:name=".GlanceWidget"
             android:exported="false"
@@ -75,7 +89,7 @@
             android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.Black.NoTitleBar"
+            android:theme="@android:style/Theme.Material.NoActionBar"
             android:turnScreenOn="true"/>
         <service android:name=".RingService"
             android:directBootAware="true"

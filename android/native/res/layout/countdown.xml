@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The running focus timer as it first shows, on the lock screen too (Countdown.java). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/countdown"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/countdown_what" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="15sp" android:textColor="@color/notice_ink" android:maxLines="1" android:ellipsize="end"
+            android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold"/>
+        <TextView android:id="@+id/countdown_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="13.5sp" android:textColor="@color/notice_soft" android:maxLines="1" android:ellipsize="end"
+            android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:layout_marginTop="3dp"/>
+    </LinearLayout>
+    <Chronometer android:id="@+id/countdown_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+        android:textSize="27sp" android:textColor="@color/notice_zanora" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:textDirection="ltr" android:includeFontPadding="false"/>
+</LinearLayout>

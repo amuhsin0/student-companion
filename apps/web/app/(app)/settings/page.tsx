@@ -102,10 +102,10 @@ function Hero({ me }: { me: Me }) {
   );
 }
 
-function Card({ icon, tone, title, hint, children }: { icon: IconType; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
+function Card({ thing, icon, tone, title, hint, children }: { thing: string; icon: IconType; tone?: Tone; title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={icon} tone={tone} title={title} hint={hint} className="px-5 pt-5" />
+      <PanelHead thing={thing} icon={icon} tone={tone} title={title} hint={hint} className="px-5 pt-5" />
       <div className="px-5 pb-5 pt-4">{children}</div>
     </section>
   );
@@ -118,7 +118,7 @@ function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | string>('idle');
   const changed = name.trim() !== (me.user.displayName ?? '') && name.trim().length > 0;
   return (
-    <Card icon={User} tone="navy" title={ts.profile}>
+    <Card thing="set-profile" icon={User} tone="navy" title={ts.profile}>
       <div className="mb-4 flex items-center gap-3">
         <span aria-hidden className="tone-navy grid size-12 shrink-0 place-items-center rounded-2xl text-lg font-bold text-white shadow-md">
           {(me.user.displayName || me.user.email).slice(0, 1).toUpperCase()}
@@ -163,7 +163,7 @@ function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
 function Language() {
   const { t } = useI18n();
   return (
-    <Card icon={Languages} tone="indigo" title={t.language.label} hint={t.language.hint}>
+    <Card thing="set-language" icon={Languages} tone="indigo" title={t.language.label} hint={t.language.hint}>
       <LanguageCards />
     </Card>
   );
@@ -172,7 +172,7 @@ function Language() {
 function Appearance() {
   const { t } = useI18n();
   return (
-    <Card icon={SunMoon} tone="sun" title={t.theme.label} hint={t.settings.appearanceHint}>
+    <Card thing="set-theme" icon={SunMoon} tone="sun" title={t.theme.label} hint={t.settings.appearanceHint}>
       <ThemeToggle wide />
       <h3 className="mt-5 text-sm font-semibold text-ink">{t.theme.textSize}</h3>
       <p className="mb-2.5 mt-0.5 text-xs text-muted">{t.theme.textSizeHint}</p>
@@ -195,13 +195,15 @@ function SignIn({ me }: { me: Me }) {
     ...(me.signIn.dev ? [{ on: true, label: ts.devSignIn, about: ts.devOnly }] : []),
   ];
   return (
-    <Card icon={MonitorSmartphone} tone="blue" title={ts.signIn} hint={ts.signInHint}>
+    <Card thing="set-signIn" icon={MonitorSmartphone} tone="blue" title={ts.signIn} hint={ts.signInHint}>
       <ul className="mb-4 space-y-2">
         {methods.map((m) => (
-          <li key={m.label} className="flex items-center gap-3 text-sm">
-            <span className={`grid size-6 place-items-center rounded-full ${m.on ? 'bg-success-fill text-white' : 'bg-bg-subtle text-muted'}`} aria-hidden>{m.on ? <Check size={16} /> : null}</span>
-            <span className="text-ink">{m.label}</span>
-            <span className="text-muted">· {m.about}</span>
+          <li key={m.label} className="flex items-start gap-3 text-sm">
+            <span className={`grid size-6 shrink-0 place-items-center rounded-full ${m.on ? 'bg-success-fill text-white' : 'bg-bg-subtle text-muted'}`} aria-hidden>{m.on ? <Check size={16} /> : null}</span>
+            <span className="min-w-0 pt-0.5">
+              <span className="block font-semibold text-ink">{m.label}</span>
+              <span className="block text-muted wrap-anywhere">{m.about}</span>
+            </span>
           </li>
         ))}
       </ul>
@@ -230,7 +232,7 @@ function Spaces({ me }: { me: Me }) {
   const { t, fill } = useI18n();
   const ts = t.settings;
   return (
-    <Card icon={GraduationCap} tone="emerald" title={ts.spaces} hint={ts.spacesHint}>
+    <Card thing="set-spaces" icon={GraduationCap} tone="emerald" title={ts.spaces} hint={ts.spacesHint}>
       <ul className="space-y-3">
         {me.memberships.map((m) => (
           <li key={m.university.id + m.role} className="flex items-start gap-3 text-sm">

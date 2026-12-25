@@ -90,7 +90,7 @@ final class Alarms {
         return uri.buildUpon().encodedFragment("zanora=" + forPage(c, null)).build();
     }
 
-    /** A page of the app with such a note, which also says what came of picking a sound. */
+    /** A page of the app with such a note, which also says what came of picking a sound, or of asking for the whole screen. */
     static Uri page(Context c, String path, JSONObject picked) {
         Uri home = Uri.parse(c.getString(R.string.launchUrl));
         String link = path.startsWith("/") && !path.startsWith("//") ? path : home.getEncodedPath();
@@ -111,7 +111,8 @@ final class Alarms {
             }
             out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms)
                     .put("sounds", new JSONObject().put("timer", timerSound(state)).put("notice", noticeSound(c)).put("set", Sounds.SET))
-                    .put(PICKED, own(state)).put("push", AppPush.forPage(c)).put(QUIET, Quiet.allowed(c)).put(Glance.GLANCE, Glance.forPage(c));
+                    .put(PICKED, own(state)).put("push", AppPush.forPage(c)).put(QUIET, Quiet.allowed(c))
+                    .put("screen", Screen.forPage(c)).put(Glance.GLANCE, Glance.forPage(c));
             if (picked != null) out.put("picked", picked);
         } catch (JSONException e) {
             return "";
@@ -199,14 +200,15 @@ final class Alarms {
         JSONObject timer = in.optJSONObject("timer");
         long end = timer == null ? 0 : timer.optLong("at");
         if (end > now && end < now + 24 * 60 * MINUTE) {
-            state.put("timer", new JSONObject().put("at", end).put("title", cut(timer.optString("title"), 120)).put("body", cut(timer.optString("body"), 200)).put(QUIET, timer.optBoolean(QUIET)));
+            state.put("timer", new JSONObject().put("at", end).put("title", cut(timer.optString("title"), 120)).put("body", cut(timer.optString("body"), 200)).put(QUIET, timer.optBoolean(QUIET))
+                    .put("what", cut(timer.optString("what"), 160)).put("label", cut(timer.optString("label", "ZANORA"), 60)));
         } else {
             state.remove("timer");
         }
         keepOwn(c, state, in.optJSONArray(PICKED));
         save(c, state);
         schedule(c, state);
-        Quiet.follow(c, wantsQuiet(state));
+        followTimer(c, state);
         Glance.take(c, in);
         Notices.useSound(c);
     }
@@ -223,6 +225,17 @@ final class Alarms {
         }
         save(c, state);
         Quiet.follow(c, wantsQuiet(state));
+    }
+
+    /** What goes with a running timer: a quiet phone, for those who chose that, and the time left on the lock screen. */
+    private static void followTimer(Context c, JSONObject state) {
+        Quiet.follow(c, wantsQuiet(state));
+        Countdown.follow(c, state.optJSONObject("timer"), state.optBoolean("rtl"));
+    }
+
+    /** The person has just let ZANORA show notifications: a timer that is running shows from now on. */
+    static void showTimer(Context c) {
+        followTimer(c, load(c));
     }
 
     /** Whether a timer is running that the phone is to be quiet for. */
@@ -283,7 +296,7 @@ final class Alarms {
             }
         }
         schedule(c, state);
-        Quiet.follow(c, wantsQuiet(state));
+        followTimer(c, state);
     }
 
     /** Asks Android for the first one; when it rings, the next is asked for. */
@@ -359,7 +372,7 @@ final class Alarms {
         save(c, state);
         schedule(c, state);
         // Before the bell: the phone is itself again when it rings.
-        Quiet.follow(c, wantsQuiet(state));
+        followTimer(c, state);
         // An alarm wins over the end of the timer: it rings until it is stopped.
         if (label != null) RingService.start(c, label, sound);
         else if (timer != null) RingService.startTimer(c, timer.optString("title"), timer.optString("body"), timerSound(state));

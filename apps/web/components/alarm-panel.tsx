@@ -1,9 +1,9 @@
 'use client';
 
-import { AlarmClock, BellOff, Plus, Smartphone, Trash2 } from '@/components/icons';
+import { AlarmClock, BellOff, Expand, Plus, Smartphone, Trash2 } from '@/components/icons';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  MAX_ALARMS, describeToPhone, followAlarms, onRing, putAlarm, removeAlarm, snoozeRinging, soundFor, stopRinging, switchAlarm, useAlarms, type Alarm, type PhoneTimer,
+  MAX_ALARMS, allowScreen, askAppAgain, describeToPhone, followAlarms, onRing, putAlarm, removeAlarm, snoozeRinging, soundFor, stopRinging, switchAlarm, useAlarms, type Alarm, type PhoneTimer,
 } from '@/lib/alarm';
 import { isPlaying, knownSound, playSound, readySound, stopSound, stopTrying } from '@/lib/sounds';
 import { useI18n } from './i18n-provider';
@@ -108,10 +108,47 @@ export function AlarmPanel({ adding = false }: { adding?: boolean }) {
       {alarms.length < MAX_ALARMS && (
         <button type="button" onClick={() => setEditing('new')} className="btn-primary mt-4 w-full py-3"><Plus size={20} aria-hidden /> {ta.add}</button>
       )}
+      {alarms.length > 0 && !phone?.blocked && <WholeScreen />}
       <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted">
         {phone?.blocked ? <BellOff size={17} className="mt-0.5 shrink-0" aria-hidden /> : <Smartphone size={17} className="mt-0.5 shrink-0" aria-hidden />}
-        <span>{phone ? (phone.blocked ? ta.blocked : ta.inPhone) : ta.onlyOpen}</span>
+        <span>{phone ? (phone.blocked ? ta.blocked : phone.screen?.lock && phone.screen.apps ? ta.screen.on : ta.inPhone) : ta.onlyOpen}</span>
       </p>
+    </div>
+  );
+}
+
+/**
+ * Over a locked phone a ringing alarm opens by itself. While the phone is in use Android shows a banner, unless the person lets
+ * ZANORA appear on top. That is a page of Android's settings, so it says what to do there.
+ */
+function WholeScreen() {
+  const { t } = useI18n();
+  const ts = t.alarm.screen;
+  const { phone, askedScreen } = useAlarms();
+  if (!phone?.sounds) return null;
+  const box = 'mt-3 rounded-2xl border border-line bg-surface p-3 text-start text-xs';
+  if (!phone.screen) {
+    return <p className={`${box} text-muted`}>{ts.newerApp} <button type="button" onClick={askAppAgain} className="font-bold text-blue underline underline-offset-2">{t.sounds.haveIt}</button></p>;
+  }
+  const { lock, apps } = phone.screen;
+  if (lock && apps) return null;
+  return (
+    <div className={box}>
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="tone-amber on-tone grid size-10 shrink-0 place-items-center rounded-xl"><Expand size={21} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-ink">{ts.title}</p>
+          <p className="mt-0.5 leading-relaxed text-muted">{lock ? ts.about : ts.lockOff}</p>
+          <p className="mt-1.5 leading-relaxed text-ink">{ts.how}</p>
+        </div>
+      </div>
+      <button type="button" onClick={() => allowScreen(lock ? 'apps' : 'lock')} className="btn-primary mt-3 w-full py-2.5 text-sm">{ts.allow}</button>
+      {askedScreen && lock && (
+        <div className="fade-in mt-3 border-t border-line pt-3">
+          <p className="leading-relaxed text-ink">{ts.restricted}</p>
+          <button type="button" onClick={() => allowScreen('info')} className="btn-ghost mt-2 px-3 py-2 text-xs">{ts.info}</button>
+        </div>
+      )}
     </div>
   );
 }

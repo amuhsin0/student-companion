@@ -8,6 +8,7 @@ import type { StudyFile, Storage } from './files';
 import type { Card, Grade, LibrarySummary, Mistake, Note, NoteListItem, Quiz, QuizListItem } from './library';
 import type { AppNotification } from './notifications';
 import type { Assessment, Course, FixedEvent, Plan, PlanItem } from './planner';
+import type { SearchIndex } from './search';
 import type { CourseDocument } from './tutor';
 
 export type Kind =
@@ -395,8 +396,17 @@ export function sameSession(was: Row, plan: Plan): string | null {
   return found[0]?.id ?? null;
 }
 
+/** Changes that make nothing the search looks through different. */
+const UNSEARCHED: Kind[] = ['tick', 'review', 'readAll', 'read', 'notice-'];
+
 /** The answers a change makes old: read again once it is saved, so this device has the new ones if the connection goes. */
-export function readsAfter(c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 'was'>, now: Date): string[] {
+export function readsAfter(c: Pick<Change, 'kind' | 'method' | 'path' | 'body' | 'row' | 'was'>, now: Date): string[] {
+  // Finishing something (`done`) changes no name in it either.
+  const searched = !UNSEARCHED.includes(c.kind) && !Object.keys(c.body ?? { x: 1 }).every((k) => k === 'done' || k === 'locked');
+  return [...screensAfter(c, now), ...(searched ? ['/search'] : [])];
+}
+
+function screensAfter(c: Pick<Change, 'kind' | 'method' | 'path' | 'row' | 'was'>, now: Date): string[] {
   const ids = idsOf(c);
   const plan = widePlan(now);
   const planner = [plan, '/planner/courses', '/planner/assessments', '/planner/fixed-events'];
@@ -431,7 +441,7 @@ export type Look = (path: string) => Promise<unknown>;
 
 const SHOWN = [
   /^\/planner$/, /^\/planner\/(courses|assessments|fixed-events)$/, /^\/courses$/, /^\/courses\/[^/]+$/, /^\/courses\/[^/]+\/(links|folders|documents)$/,
-  /^\/files$/, /^\/library$/, /^\/library\/(notes|cards|mistakes|quizzes)$/, /^\/library\/(notes|quizzes)\/[^/]+$/, /^\/notifications$/, /^\/notifications\/count$/,
+  /^\/files$/, /^\/library$/, /^\/library\/(notes|cards|mistakes|quizzes)$/, /^\/library\/(notes|quizzes)\/[^/]+$/, /^\/notifications$/, /^\/notifications\/count$/, /^\/search$/,
 ];
 /** Whether waiting changes can alter this answer. */
 export const isShown = (path: string) => {
@@ -764,6 +774,55 @@ function showNotices(list: AppNotification[], q: URLSearchParams, cs: Change[]):
   return unreadOnly && out !== list ? out.filter((x) => !x.read) : out;
 }
 
+/** What the search looks through (apps/web/lib/search.ts), with the waiting changes in it. */
+function showIndex(ix: SearchIndex, cs: Change[]): SearchIndex {
+  const out = { ...ix };
+  /** Adds, changes or takes away a row of one of the lists. */
+  const put = <K extends keyof SearchIndex>(k: K, how: '+' | '-' | '', id: string | undefined, row: unknown) => {
+    const list = out[k] as HasId[];
+    out[k] = (how === '+' ? add(list, row, true) : how === '-' ? drop(list, id) : patch(list, id, (row ?? {}) as object)) as SearchIndex[K];
+  };
+  for (const c of cs) {
+    const [a, b] = idsOf(c);
+    const how = isCreate(c.kind) ? '+' : isRemoval(c.kind) ? '-' : '';
+    switch (c.kind) {
+      case 'course': put('courses', '', a, courseChange(c.body)); break;
+      case 'topic+': case 'topic': case 'topic-':
+        put('topics', how, b, how ? c.row && { ...c.row, courseId: a } : given(c.body, 'title', 'parentId'));
+        if (how === '-') out.topics = out.topics.filter((x) => x.parentId !== b);
+        break;
+      case 'exam+': case 'exam': case 'exam-': put('exams', how, b, how ? c.row && { ...c.row, courseId: a } : given(c.body, 'title', 'type', 'date', 'time')); break;
+      case 'class+': case 'class-': put('classes', how, b, c.row && { ...c.row, courseId: a }); break;
+      case 'link+': case 'link': case 'link-': put('links', how, a, how ? c.row : given(c.body, 'name', 'url')); break;
+      case 'folder+': case 'folder': case 'folder-':
+        put('folders', how, a, how ? c.row : given(c.body, 'name', 'color'));
+        if (how === '-') {
+          out.files = out.files.map((x) => (x.folderId === a ? { ...x, folderId: null } : x));
+          out.documents = out.documents.map((x) => (x.folderId === a ? { ...x, folderId: null } : x));
+        }
+        break;
+      case 'doc': case 'doc-': case 'place': put('documents', how, a, given(c.body, 'title', 'folderId')); break;
+      case 'file': case 'file-': put('files', how, a, given(c.body, 'title', 'folderId')); break;
+      case 'note+': case 'note': case 'note-': put('notes', how, a, how ? c.row : given(c.body, 'title', 'body', 'courseId')); break;
+      case 'card+': case 'card-': put('cards', how, a, c.row); break;
+      case 'quiz+': case 'quiz-': put('quizzes', how, a, c.row && { ...c.row, questions: ((c.row.questions ?? []) as { prompt: string }[]).map((q) => q.prompt).join('\n') }); break;
+      case 'mistake+': case 'mistake': case 'mistake-': put('mistakes', how, a, how ? c.row : given(c.body, 'resolved', 'note')); break;
+      case 'own+': case 'own-':
+        put('plans', how, a, c.row);
+        if (how === '-') {
+          out.dues = out.dues.filter((x) => x.courseId !== a);
+          out.planTopics = out.planTopics.filter((x) => x.courseId !== a);
+        }
+        break;
+      case 'ownTopic+': put('planTopics', how, a, c.row); break;
+      case 'due+': case 'due': case 'due-': put('dues', how, a, how ? c.row : given(c.body, 'title', 'type', 'date', 'time')); break;
+      case 'event+': case 'event-': put('events', how, a, c.row); break;
+      case 'item+': case 'item': case 'item-': put('sessions', how, a, how ? c.row : given(c.body, 'title', 'date', 'start')); break;
+    }
+  }
+  return out;
+}
+
 function showUnread(n: { unread: number }, cs: Change[]): { unread: number } {
   let { unread } = n;
   for (const c of cs) {
@@ -802,6 +861,7 @@ export async function show(path: string, data: unknown, cs: Change[], look: Look
       return out;
     }
     case '/notifications': return showNotices(data as AppNotification[], q, cs);
+    case '/search': return showIndex(data as SearchIndex, cs);
     case '/notifications/count': return showUnread(data as { unread: number }, cs);
   }
   if (part[1] === 'courses' && part[3] === 'links') return showLinks(data as CourseLink[], part[2]!, cs);

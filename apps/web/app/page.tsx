@@ -42,7 +42,6 @@ export default async function Home() {
         <div aria-hidden className="welcome-drift pointer-events-none absolute -right-32 -top-32 size-[30rem] rounded-full bg-spark/10 blur-3xl" />
         <div aria-hidden className="welcome-drift pointer-events-none absolute -bottom-40 -left-24 size-[32rem] rounded-full bg-[#7c3aed]/30 blur-3xl" style={v({ '--t': '26s' })} />
         <div aria-hidden className="welcome-drift pointer-events-none absolute left-1/2 top-1/3 size-80 rounded-full bg-[#f59e0b]/10 blur-3xl" style={v({ '--t': '32s' })} />
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3">
           {SPARKS.map(([left, d, dur, size], i) => (
             <span
@@ -57,7 +56,7 @@ export default async function Home() {
 
         <SiteHeader dark />
 
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
+        <div className="relative mx-auto grid grid-cols-1 max-w-6xl items-center gap-14 px-5 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
           <div>
             <p className="welcome-rise inline-flex items-center gap-2 glass-btn rounded-full px-3 py-1.5 text-xs font-semibold text-white" style={v({ '--d': '80ms' })}>
               <Star className="size-3.5 text-gold" /> {l.badge}
@@ -97,7 +96,7 @@ export default async function Home() {
           <h2 className="mt-4 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{l.featuresTitle}</h2>
           <p className="mt-3 text-muted">{l.featuresIntro}</p>
         </div>
-        <div className="mt-12 grid gap-5 sm:grid-cols-2">
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2">
           {l.features.map((f, i) => {
             const look = FEATURE_LOOKS[i]!;
             return (
@@ -121,7 +120,7 @@ export default async function Home() {
             <p className="chip mx-auto bg-gold-soft text-gold-ink"><Flame size={16} aria-hidden /> {l.howChip}</p>
             <h2 className="mt-4 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{l.howTitle}</h2>
           </div>
-          <ol className="relative mt-14 grid gap-10 md:grid-cols-3 md:gap-6">
+          <ol className="relative mt-14 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-6">
             <svg aria-hidden className="absolute left-[16%] right-[16%] top-7 hidden h-2 w-[68%] md:block" preserveAspectRatio="none" viewBox="0 0 100 2">
               <line x1="0" y1="1" x2="100" y2="1" stroke="var(--blue)" strokeOpacity=".35" strokeWidth="2" vectorEffect="non-scaling-stroke" className="dash-flow" />
             </svg>
@@ -140,7 +139,7 @@ export default async function Home() {
 
       {/* ---------------- Why students like it ---------------- */}
       <section className="mx-auto max-w-6xl px-5 py-20">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {l.pillars.map((p, i) => {
             const Icon = PILLAR_ICONS[i]!;
             return (

@@ -174,7 +174,7 @@ function Inbox({ uni }: { uni: string }) {
                           {tn.kinds[n.kind]}{t.common.dot}{ago(n.createdAt)}
                         </p>
                       </button>
-                      <div className="-me-1 flex shrink-0 items-center">
+                      <div className="-me-1 flex shrink-0 items-center max-[359px]:-me-2 max-[359px]:flex-col">
                         <button type="button" onClick={() => setRead(n, !n.read)} title={n.read ? tn.markUnread : tn.markRead} aria-label={fill(n.read ? tn.markUnreadAria : tn.markReadAria, { title: n.title })} className="rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-ink">
                           {n.read ? <Mail size={18} aria-hidden /> : <MailOpen size={18} aria-hidden />}
                         </button>

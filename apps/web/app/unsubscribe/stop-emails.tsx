@@ -26,7 +26,6 @@ export function StopEmails({ u, t: token }: { u: string; t: string }) {
   const Icon = state === 'done' ? CircleCheck : state === 'bad' ? TriangleAlert : MailX;
   return (
     <main className="brand-panel relative grid min-h-dvh place-items-center overflow-hidden px-6 py-16 text-center">
-      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(circle_at_center,black,transparent_75%)]" />
       <div className="welcome-rise relative max-w-md">
         <span className="mx-auto grid size-20 place-items-center rounded-3xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
           <Icon size={38} aria-hidden className="text-[#fde68a]" />

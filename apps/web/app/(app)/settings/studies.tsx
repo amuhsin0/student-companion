@@ -20,7 +20,7 @@ export function Studies({ school, space, version, onSaved }: { school: string | 
   const changed = name.trim() !== (school ?? '');
   return (
     <section className="card overflow-hidden">
-      <PanelHead icon={University} tone="emerald" title={ts.studiesTitle} hint={ts.studiesHint} className="px-5 pt-5" />
+      <PanelHead thing="set-studies" icon={University} tone="emerald" title={ts.studiesTitle} hint={ts.studiesHint} className="px-5 pt-5" />
       <div className="space-y-5 px-5 pb-5 pt-4">
         <form
           onSubmit={async (e) => {

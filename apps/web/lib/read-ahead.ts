@@ -80,6 +80,8 @@ export async function readAhead(uni: string, all: boolean, step: (share: number)
       ...[6, 8, ...(all ? [4, 12, 26] : [])].map((weeks) => () => progress.get(weeks)),
       library.summary, () => library.cards(), () => library.cards(true), () => library.mistakes(false), () => library.mistakes(true),
       () => notificationsApi(uni).list({ limit: 30 }),
+      // The search, which then finds things without the internet too.
+      () => api('/search', { universityId: uni }),
       // Settings.
       ...['/notifications/count', '/notifications/preferences', '/departments', '/me/mfa'].map((path) => () => api(path, path === '/me/mfa' ? {} : { universityId: uni })),
     ]),

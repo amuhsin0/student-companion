@@ -85,7 +85,7 @@ export function WidgetCard() {
   if (!phone) return null;
   return (
     <section className="card h-fit min-w-0 overflow-hidden" aria-label={g.title}>
-      <PanelHead icon={LayoutGrid} tone="violet" title={g.title} hint={g.about} className="px-5 pt-5" />
+      <PanelHead thing="set-widget" icon={LayoutGrid} tone="violet" title={g.title} hint={g.about} className="px-5 pt-5" />
       <div className="px-5 pb-5 pt-4">
       {!widget ? (
         <p className="text-sm text-muted">{g.newerApp} <button type="button" onClick={askAppAgain} className="font-bold text-blue underline underline-offset-2">{i18n.t.sounds.haveIt}</button></p>

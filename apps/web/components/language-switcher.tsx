@@ -74,7 +74,7 @@ export function LanguageCards() {
   const { t, lang } = useI18n();
   const [picked, setPicked] = useState<Lang | null>(null);
   return (
-    <div role="radiogroup" aria-label={t.language.label} className="grid gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label={t.language.label} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {LANGS.map((l) => {
         const on = l === lang;
         return (

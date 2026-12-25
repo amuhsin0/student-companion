@@ -43,7 +43,10 @@ export class SessionsService {
     return this.issue(userId, mfa, sid);
   }
 
-  /** Swaps the refresh cookie for a new one. Null means signed out (unknown, expired or reused token). */
+  /**
+   * Swaps the refresh cookie for a new one. Null means signed out (unknown, expired or reused token). The last one used
+   * works again while its replacement was never used: the answer with it was lost (a phone closed the app).
+   */
   async rotate(res: Response, req: Request, refresh: string): Promise<IssuedSession | null> {
     const next = randomToken();
     const rows = await this.db.client.$queryRaw<{ user_id: string; mfa: boolean; session_id: string }[]>`
