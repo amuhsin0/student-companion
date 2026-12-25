@@ -47,14 +47,14 @@ export async function enrolledCourses(tx: Tx, who: Who) {
   const topicIds = courses.flatMap((c) => c.topics.map((t) => t.id));
   const progress = topicIds.length ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: topicIds } } }) : [];
   const status = new Map(progress.map((p) => [p.topicId, p.status as Status]));
-  const finished = courses.some((c) => c.assessments.length) ? new Set((await tx.courseAssessmentDone.findMany({ select: { assessmentId: true } })).map((d) => d.assessmentId)) : new Set<string>();
+  const finished = new Map(courses.some((c) => c.assessments.length) ? (await tx.courseAssessmentDone.findMany({ select: { assessmentId: true, ...RESULT } })).map(({ assessmentId, ...how }) => [assessmentId, how]) : []);
   return courses.map((c) => {
     const { units, partsOf } = studyUnits(c.topics);
     return {
       ...c,
       topics: units.map((t) => ({ ...t, status: status.get(t.id) ?? ('new' as Status) })),
       // An exam that covers a lecture covers the topics in it.
-      assessments: c.assessments.map((a) => ({ ...a, done: finished.has(a.id), topicIds: [...new Set(a.topicIds.flatMap((id) => partsOf.get(id) ?? [id]))] })),
+      assessments: c.assessments.map((a) => ({ ...a, done: finished.has(a.id), ...(finished.get(a.id) ?? NO_RESULT), topicIds: [...new Set(a.topicIds.flatMap((id) => partsOf.get(id) ?? [id]))] })),
     };
   });
 }
@@ -107,13 +107,24 @@ export function officialInputs(courses: EnrolledCourse[], today: string, lang: L
   };
 }
 
-/** Marks an exam or assignment on an enrolled course as finished by this student, or not. Null when it is not on one of their courses. */
-export async function setOfficialDone(tx: Tx, who: Who, id: string, done: boolean) {
+/** How a finished exam or assignment went: a rating from 1 (bad) to 5 (excellent), and the mark. */
+export const RESULT = { rating: true, mark: true, markOf: true } as const;
+export const NO_RESULT = { rating: null, mark: null, markOf: null };
+export type Result = { rating?: number | null; mark?: number | null; markOf?: number | null };
+/** Only what was said of it. */
+export const given = ({ rating, mark, markOf }: Result) => ({ ...(rating !== undefined ? { rating } : {}), ...(mark !== undefined ? { mark, markOf: markOf ?? null } : {}) });
+
+/** Marks an exam or assignment on an enrolled course as finished by this student or not (or leaves that), and says how it went. Null when it is not on one of their courses. */
+export async function setOfficialDone(tx: Tx, who: Who, id: string, done: boolean | undefined, how: Result = {}) {
   const a = await tx.courseAssessment.findFirst({ where: { id } });
   if (!a || !(await tx.enrollment.findFirst({ where: { userId: who.userId, courseId: a.courseId, role: 'STUDENT' }, select: { id: true } }))) return null;
-  if (done) await tx.courseAssessmentDone.createMany({ data: [{ ...who, assessmentId: id }], skipDuplicates: true });
-  else await tx.courseAssessmentDone.deleteMany({ where: { assessmentId: id } });
-  return { id: a.id, courseId: a.courseId, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done, weightPercent: a.weightPercent, official: true };
+  const at = { userId_assessmentId: { userId: who.userId, assessmentId: id } };
+  if (done !== false) {
+    if (done) await tx.courseAssessmentDone.createMany({ data: [{ ...who, assessmentId: id }], skipDuplicates: true });
+    if (Object.keys(given(how)).length) await tx.courseAssessmentDone.updateMany({ where: { userId: who.userId, assessmentId: id }, data: given(how) });
+  } else await tx.courseAssessmentDone.deleteMany({ where: { assessmentId: id } });
+  const now = await tx.courseAssessmentDone.findUnique({ where: at, select: RESULT });
+  return { id: a.id, courseId: a.courseId, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: !!now, ...(now ?? NO_RESULT), weightPercent: a.weightPercent, official: true };
 }
 
 /** Is this one of the student's courses, their own or an enrolled official one? */

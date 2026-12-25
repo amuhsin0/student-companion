@@ -1,4 +1,5 @@
 // What a photo, a recording or a PDF really is, from its first bytes. The name and type a browser sends are not trusted.
+import { UnsupportedMediaTypeException } from '@nestjs/common';
 
 export interface Sniffed {
   kind: 'photo' | 'audio' | 'pdf';
@@ -17,6 +18,13 @@ export function typeOf(mime: string): Sniffed | null {
   if (SOUNDS[mime]) return { kind: 'audio', mime, ext: SOUNDS[mime] };
   if (mime === 'application/pdf') return { kind: 'pdf', mime, ext: 'pdf' };
   return null;
+}
+
+/** A photo every browser can show, ready to be kept: a course's cover, or a person's own. */
+export function shownPhoto(b: Uint8Array): { mime: string; bytes: Uint8Array<ArrayBuffer> } {
+  const type = sniff(b);
+  if (type?.kind !== 'photo' || type.mime === 'image/heic') throw new UnsupportedMediaTypeException('Choose a photo (JPG, PNG, WebP or GIF)');
+  return { mime: type.mime, bytes: new Uint8Array(b) };
 }
 
 export function sniff(b: Uint8Array): Sniffed | null {

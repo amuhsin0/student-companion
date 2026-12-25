@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One of the exams after the next. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:paddingStart="11dp" android:paddingEnd="11dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:background="@drawable/widget_pane_dark" android:orientation="vertical">
+    <TextView android:id="@+id/widget_row_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13.5sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold"/>
+    <TextView android:id="@+id/widget_row_when" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#E6FFFFFF" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:textDirection="firstStrong" android:includeFontPadding="false" android:layout_marginTop="1dp"/>
+</LinearLayout>

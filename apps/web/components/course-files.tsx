@@ -163,7 +163,7 @@ export function CourseFiles({ uni, course, personal, client, docs, run, busy, ti
   const kept = useKept();
   const outbox = useWaiting(user.id);
   const courseId = course.id;
-  const store = useMemo(() => filesApi(uni), [uni]);
+  const store = useMemo(() => filesApi(uni, true), [uni]);
   const [view, setView] = useView();
   const [listed, setFolders] = useState<Folder[] | null>(null);
   // A folder made offline goes by the server's id as soon as it has one, before the list is read again.
@@ -1270,7 +1270,7 @@ function NowPlaying({ f, player }: { f: StudyFile; player: Player }) {
           {player.on ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden className="translate-x-px" />}
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-ink"><bdi>{f.title}</bdi></p>
+          <p dir="auto" className="truncate text-sm font-semibold text-ink">{f.title}</p>
           <div dir="ltr" className="mt-1 flex items-center gap-2">
             <span className="w-10 shrink-0 text-end font-mono text-2xs tabular-nums text-muted">{clock(player.at)}</span>
             <input

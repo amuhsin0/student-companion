@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day of the week widget. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_day" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal" android:paddingStart="2dp" android:paddingEnd="2dp">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <ImageView android:id="@+id/widget_day_track" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:background="@drawable/widget_pane_dark"/>
+        <ImageView android:id="@+id/widget_day_bar" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:src="@drawable/widget_bar"/>
+        <ImageView android:id="@+id/widget_day_exam" android:layout_width="8dp" android:layout_height="8dp" android:layout_gravity="top|center_horizontal" android:layout_marginTop="4dp" android:visibility="gone" android:importantForAccessibility="no" android:src="@drawable/widget_dot"/>
+    </FrameLayout>
+    <TextView android:id="@+id/widget_day_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout>

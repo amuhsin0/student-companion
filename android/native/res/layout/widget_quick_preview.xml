@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An example, in the phone’s list of widgets. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/skin_sun" android:clipToOutline="true" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false"><LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:layout_width="46dp" android:layout_height="46dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_block_search"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_open_search" android:textSize="12sp" android:textColor="#241700" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:layout_width="46dp" android:layout_height="46dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_block_courses"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_open_courses" android:textSize="12sp" android:textColor="#241700" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:layout_width="46dp" android:layout_height="46dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_block_review"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_open_review" android:textSize="12sp" android:textColor="#241700" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:layout_width="46dp" android:layout_height="46dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_block_notes"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_open_notes" android:textSize="12sp" android:textColor="#241700" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:layout_width="46dp" android:layout_height="46dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_block_alarm"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_open_alarm" android:textSize="12sp" android:textColor="#241700" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout></LinearLayout>
+    
+</LinearLayout>
+</FrameLayout>

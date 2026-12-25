@@ -108,6 +108,13 @@ model User {
   locale              String?
   /// The school or university they typed in Settings.
   school              String?
+  /// Their college or faculty there, the year they are in (1 to 7; 8 is a postgraduate) and a line of their own.
+  college             String?
+  studyYear           Int?                     @map("study_year")
+  goal                String?
+  /// When their profile photo was set. Null: none.
+  photoAt             DateTime?                @map("photo_at") @db.Timestamptz(3)
+  photo               UserPhoto?
   isPlatformOwner     Boolean                  @default(false) @map("is_platform_owner")
   /// Whether they get the daily email of notifications they have not read. Turned off in Settings or from any of the emails.
   emailDigest         Boolean                  @default(true) @map("email_digest")
@@ -140,6 +147,16 @@ model User {
   studyDays          StudyDay[]
 
   @@map("users")
+}
+
+/// A person's profile photo, seen by nobody but them.
+model UserPhoto {
+  userId String @id @map("user_id") @db.Uuid
+  mime   String
+  bytes  Bytes
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_photo")
 }
 
 model Membership {
@@ -296,6 +313,10 @@ model Assessment {
   done          Boolean     @default(false)
   /// Share of the course grade, 0–100.
   weightPercent Int?        @map("weight_percent")
+  /// How it went once done: 1 bad, 2 not bad, 3 good, 4 very good, 5 excellent. And the mark, out of markOf.
+  rating        Int?
+  mark          Float?
+  markOf        Float?      @map("mark_of")
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   university    University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
@@ -588,6 +609,10 @@ model CourseAssessmentDone {
   assessmentId String           @map("assessment_id") @db.Uuid
   universityId String           @map("university_id") @db.Uuid
   doneAt       DateTime         @default(now()) @map("done_at") @db.Timestamptz(3)
+  /// How it went, as on Assessment.
+  rating       Int?
+  mark         Float?
+  markOf       Float?           @map("mark_of")
   university   University       @relation(fields: [universityId], references: [id], onDelete: Cascade)
   user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessment   CourseAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)

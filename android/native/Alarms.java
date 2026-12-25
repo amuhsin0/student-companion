@@ -38,6 +38,9 @@ final class Alarms {
     private static final String PICKED = "own";
     /** On the timer: the phone is kept quiet until it ends (Quiet.java). To the page: whether Android allows that. */
     private static final String QUIET = "quiet";
+    /** Timers started or stopped on the Home screen, for the page to take over when it is next opened. */
+    private static final String RAN = "ran";
+    private static final int MOST_RAN = 8;
     private static final int MOST = 20;
     private static final long MINUTE = 60_000L;
     /** One that was due while the phone was off or restarting still rings if it is no later than this. */
@@ -112,7 +115,9 @@ final class Alarms {
             out.put("v", 1).put("key", key(c)).put("shows", mayNotify(c)).put("rev", state.optLong("rev")).put("alarms", alarms)
                     .put("sounds", new JSONObject().put("timer", timerSound(state)).put("notice", noticeSound(c)).put("set", Sounds.SET))
                     .put(PICKED, own(state)).put("push", AppPush.forPage(c)).put(QUIET, Quiet.allowed(c))
-                    .put("screen", Screen.forPage(c)).put(Glance.GLANCE, Glance.forPage(c));
+                    .put("screen", Screen.forPage(c)).put(Glance.GLANCE, Glance.forPage(c)).put(RAN, ran(state));
+            JSONObject timer = running(state);
+            out.put("timer", new JSONObject().put("at", timer == null ? 0 : timer.optLong("at")).put(QUIET, timer != null && timer.optBoolean(QUIET)));
             if (picked != null) out.put("picked", picked);
         } catch (JSONException e) {
             return "";
@@ -199,7 +204,11 @@ final class Alarms {
         }
         JSONObject timer = in.optJSONObject("timer");
         long end = timer == null ? 0 : timer.optLong("at");
-        if (end > now && end < now + 24 * 60 * MINUTE) {
+        boolean goesOn = timer == null && isOnlyKnownHere(state, in);
+        seen(state, in.optLong("saw"), end);
+        if (goesOn) {
+            // Started on the Home screen: the page has not shown it yet.
+        } else if (end > now && end < now + 24 * 60 * MINUTE) {
             state.put("timer", new JSONObject().put("at", end).put("title", cut(timer.optString("title"), 120)).put("body", cut(timer.optString("body"), 200)).put(QUIET, timer.optBoolean(QUIET))
                     .put("what", cut(timer.optString("what"), 160)).put("label", cut(timer.optString("label", "ZANORA"), 60)));
         } else {
@@ -231,6 +240,111 @@ final class Alarms {
     private static void followTimer(Context c, JSONObject state) {
         Quiet.follow(c, wantsQuiet(state));
         Countdown.follow(c, state.optJSONObject("timer"), state.optBoolean("rtl"));
+        Glance.drawTimer(c);
+    }
+
+    // ---- Started and stopped on the Home screen ----------------------------------------------------------
+
+    private static JSONArray ran(JSONObject state) {
+        JSONArray a = state.optJSONArray(RAN);
+        return a == null ? new JSONArray() : a;
+    }
+
+    private static JSONObject running(JSONObject state) {
+        JSONObject timer = state.optJSONObject("timer");
+        return timer != null && timer.optLong("at") > System.currentTimeMillis() ? timer : null;
+    }
+
+    /** The timer that runs now, or null. */
+    static JSONObject runningTimer(Context c) {
+        return running(load(c));
+    }
+
+    /** Remembers for the page what was done here: `from` is 0 for a timer that the page itself had started. */
+    private static void remember(JSONObject state, long from, long at, long stop) throws JSONException {
+        JSONArray left = new JSONArray();
+        long last = 0;
+        JSONArray had = ran(state);
+        for (int i = 0; i < had.length(); i++) {
+            JSONObject r = had.getJSONObject(i);
+            last = Math.max(last, r.optLong("id"));
+            if (r.optLong("at") == at) from = r.optLong("from");
+            else if (i >= had.length() - MOST_RAN) left.put(r);
+        }
+        state.put(RAN, left.put(new JSONObject().put("id", Math.max(System.currentTimeMillis(), last + 1)).put("from", from).put("at", at).put("stop", stop)));
+    }
+
+    /** The page has seen what was done here until then. What it starts itself (until `end`) takes the place of a timer from here. */
+    private static void seen(JSONObject state, long saw, long end) throws JSONException {
+        JSONArray left = new JSONArray();
+        JSONArray had = ran(state);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < had.length(); i++) {
+            JSONObject r = had.getJSONObject(i);
+            if (r.optLong("id") <= saw) continue;
+            if (end != 0 && r.optLong("at") != end && r.optLong("at") > now && r.optLong("stop") == 0) r.put("stop", now);
+            left.put(r);
+        }
+        state.put(RAN, left);
+    }
+
+    /** Whether the timer that runs was started here, and the page does not know, or says that it is to go on. */
+    private static boolean isOnlyKnownHere(JSONObject state, JSONObject in) {
+        JSONObject timer = running(state);
+        if (timer == null) return false;
+        long at = timer.optLong("at");
+        if (in.optLong("keep") == at) return true;
+        JSONArray had = ran(state);
+        for (int i = 0; i < had.length(); i++) {
+            JSONObject r = had.optJSONObject(i);
+            if (r != null && r.optLong("at") == at && r.optLong("stop") == 0 && r.optLong("id") > in.optLong("saw")) return true;
+        }
+        return false;
+    }
+
+    /** Starts the timer from the Home screen. One that runs already goes on. */
+    static void startHere(Context c, int minutes) {
+        JSONObject state = load(c);
+        JSONObject more = Glance.load(c).optJSONObject("more");
+        JSONObject words = more == null ? null : more.optJSONObject("focus");
+        if (words != null && minutes >= 1 && minutes <= 300 && running(state) == null) {
+            long now = System.currentTimeMillis();
+            long end = now + minutes * MINUTE;
+            try {
+                state.put("timer", new JSONObject().put("at", end).put("title", cut(words.optString("up"), 120)).put("body", cut(words.optString("body"), 200))
+                        .put(QUIET, words.optBoolean(QUIET)).put("what", cut(words.optString("what"), 160)).put("label", cut(words.optString("title", "ZANORA"), 60)));
+                remember(state, now, end, 0);
+            } catch (JSONException e) {
+                return;
+            }
+            save(c, state);
+            schedule(c, state);
+        }
+        followTimer(c, state);
+    }
+
+    /** Stops it from there, whoever started it. */
+    static void stopHere(Context c) {
+        JSONObject state = load(c);
+        JSONObject timer = running(state);
+        if (timer != null) {
+            try {
+                remember(state, 0, timer.optLong("at"), System.currentTimeMillis());
+            } catch (JSONException e) {
+                return;
+            }
+            state.remove("timer");
+            save(c, state);
+            schedule(c, state);
+        }
+        followTimer(c, state);
+    }
+
+    /** They signed out: the next person is not asked to keep it. */
+    static void forgetHere(Context c) {
+        JSONObject state = load(c);
+        state.remove(RAN);
+        save(c, state);
     }
 
     /** The person has just let ZANORA show notifications: a timer that is running shows from now on. */

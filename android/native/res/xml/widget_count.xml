@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One of the widgets (Widgets.java). Every six hours at the latest it is drawn again, should a sign of the clock have been lost. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2"
+    android:minResizeWidth="110dp" android:minResizeHeight="40dp" android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="21600000" android:initialLayout="@layout/glance_open"
+    android:previewLayout="@layout/widget_count_preview" android:previewImage="@drawable/widget_count_picture"
+    android:description="@string/widget_count_about" android:widgetCategory="home_screen"/>

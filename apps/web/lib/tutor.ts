@@ -37,9 +37,9 @@ export interface AiBudget { monthlyTokens: number | null; usedThisMonth: number;
 
 const DIRECT_BYTES = 4 * 1024 * 1024;
 
-export function documentsApi(universityId: string) {
+export function documentsApi(universityId: string, quick = false) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
-    api<T>(path, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    api<T>(path, { method, universityId, quick, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   /** Sends a material now. The host takes about 4.5 MB in one request: a larger file is sent in parts, then turned into a document. */
   const uploadNow = async (courseId: string, file: File, title?: string, onProgress?: (share: number) => void) => {
     if (file.size > DIRECT_BYTES) {

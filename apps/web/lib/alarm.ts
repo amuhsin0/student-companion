@@ -18,7 +18,7 @@
 //
 // Anywhere else an alarm rings from the page, so only while ZANORA is open; the alarm panel says so.
 import { useSyncExternalStore } from 'react';
-import { stillRight, type Glance } from './glance';
+import { SKINS, USUAL_SKINS, WIDGETS, stillRight, type Glance, type Skin, type Skins, type Widget } from './glance';
 import { forgetOwnSound, isOwn, keepRingtone, knownSound, type OwnSound, type SoundName } from './sounds';
 
 export interface Alarm {
@@ -70,8 +70,11 @@ interface Phone {
   sounds?: number;
   /** Whether Android lets the app keep the phone quiet. Unknown to an app from before 1.8, which cannot. */
   quiet?: boolean;
-  /** Its widget: how many are on the Home screen, whether the app can put one there itself, and when what it shows was made. */
-  glance?: { placed: number; pin: boolean; made: number };
+  /**
+   * Its widgets: how many are on the Home screen, whether the app can put one there itself, and when what they show was made.
+   * `kinds`: how many of each; an app from before 2.0 has only the one with the day, and does not say.
+   */
+  glance?: { placed: number; pin: boolean; made: number; kinds?: Partial<Record<Widget, number>> };
   /** The app has notifications of its own: its name for this phone, and whether Android lets it show them. */
   push?: { device: string; shows: boolean };
 }
@@ -88,6 +91,9 @@ const LIST_KEY = 'zanora-alarms';
 const PHONE_KEY = 'zanora-phone';
 /** What the widget was last given. */
 const GLANCE_KEY = 'zanora-glance';
+const SKINS_KEY = 'zanora-skins';
+/** Timers that were started or stopped on the Home screen, and what this page has not taken over yet. */
+const RAN_KEY = 'zanora-ran';
 const PACKAGE = 'com.aistudentcompanion.app';
 const DEVICE = /^[\w-]{16,64}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -154,7 +160,10 @@ interface Note {
   sounds?: { timer: string; notice: string; set?: number };
   own?: OwnSound[];
   quiet?: boolean;
-  glance?: { placed: number; pin: boolean; made: number };
+  glance?: Phone['glance'];
+  /** The timer that the phone will ring for. */
+  timer?: { at: number; quiet?: boolean };
+  ran?: Ran[];
   screen?: WholeScreen;
   picked?: { what: SoundUse; id?: string; error?: 'big' | 'bad' } | { what: 'screen' };
   push?: { device?: string; shows: boolean; sub?: PushAddress };
@@ -186,11 +195,16 @@ export function readAppNote(): boolean {
   if (note.v !== 1 || !/^[\w-]{16,64}$/.test(note.key)) return false;
   const push = note.push?.device && DEVICE.test(note.push.device) ? { device: note.push.device, shows: note.push.shows } : undefined;
   const before = read<Phone>(PHONE_KEY);
+  if (Array.isArray(note.ran)) keepRan(note.ran);
+  // One that has ended rang already: the page need not know that the phone has forgotten it.
+  const had = before && before.timerAt <= Date.now() ? before.timerAt : 0;
+  const now = note.timer ? { at: Number(note.timer.at) || had, quiet: !!note.timer.quiet } : { at: before?.timerAt ?? 0, quiet: before?.timerQuiet };
+  const kinds = note.glance?.kinds;
   phone = {
-    key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, shows: !!note.shows, timerAt: before?.timerAt ?? 0, timerQuiet: before?.timerQuiet,
+    key: note.key, rev: note.rev, blocked: !note.shows && note.alarms.length > 0, shows: !!note.shows, timerAt: now.at, timerQuiet: now.quiet,
     ...(typeof note.quiet === 'boolean' ? { quiet: note.quiet } : {}),
     ...(note.screen ? { screen: { lock: !!note.screen.lock, apps: !!note.screen.apps } } : {}),
-    ...(note.glance ? { glance: { placed: Number(note.glance.placed) || 0, pin: !!note.glance.pin, made: Number(note.glance.made) || 0 } } : {}),
+    ...(note.glance ? { glance: { placed: Number(note.glance.placed) || 0, pin: !!note.glance.pin, made: Number(note.glance.made) || 0, ...(kinds ? { kinds: Object.fromEntries(WIDGETS.map((w) => [w, Number(kinds[w]) || 0])) } : {}) } } : {}),
     ...(note.sounds ? { sounds: Number(note.sounds.set) || 1 } : {}), ...(push ? { push } : {}),
   };
   address = (push && note.push?.sub) || null;
@@ -218,9 +232,44 @@ export function readAppNote(): boolean {
     if (picked.name) takeSound(what, picked.name);
   }
   show();
+  window.dispatchEvent(new Event(RAN));
   // The phone may just have been allowed to be quiet, with a timer running already.
   tellPhone();
   return true;
+}
+
+// ---- Timers of the Home screen -----------------------------------------------------------------------
+
+/**
+ * A timer that was started on the Home screen's widget (`from`; 0 when it was this page's own) or stopped there (`stop`), with ZANORA
+ * closed. Each has a number, higher than those before it.
+ */
+export interface Ran { id: number; from: number; at: number; stop: number }
+/** The page is told that there are some. */
+export const RAN = 'zanora:ran';
+interface RanKept { last: number; list: Ran[] }
+const ranKept = (): RanKept => read<RanKept>(RAN_KEY) ?? { last: 0, list: [] };
+function keepRan(given: Ran[]) {
+  const had = ranKept();
+  const fresh = given.map((r) => ({ id: Number(r?.id) || 0, from: Number(r?.from) || 0, at: Number(r?.at) || 0, stop: Number(r?.stop) || 0 })).filter((r) => r.id > had.last && r.at);
+  if (!fresh.length) return;
+  // Said again once it was stopped: the last word counts.
+  const list = [...had.list.filter((r) => !fresh.some((f) => f.at === r.at)), ...fresh].sort((a, b) => a.id - b.id).slice(-12);
+  write(RAN_KEY, { last: Math.max(had.last, ...fresh.map((r) => r.id)), list } satisfies RanKept);
+}
+/** The first that was not taken over yet. */
+export const nextRan = (): Ran | undefined => ranKept().list[0];
+export function tookRan(ran: Ran) {
+  const had = ranKept();
+  write(RAN_KEY, { ...had, list: had.list.filter((r) => r.id !== ran.id) } satisfies RanKept);
+}
+/** When a timer of the Home screen ends that runs now, and that this page shows only later: another one is still in the way. */
+const ranGoing = () => ranKept().list.find((r) => !r.stop && r.at > Date.now())?.at ?? 0;
+/** This page starts one of its own: the phone counts only one. */
+export function endRan(but: number) {
+  const had = ranKept();
+  if (!had.list.some((r) => !r.stop && r.at > Date.now() && r.at !== but)) return;
+  write(RAN_KEY, { ...had, list: had.list.map((r) => (!r.stop && r.at > Date.now() && r.at !== but ? { ...r, stop: Date.now() } : r)) } satisfies RanKept);
 }
 
 let words: PhoneWords | null = null;
@@ -246,7 +295,7 @@ function send() {
   const ends = timer();
   // A timer that has just ended may still be sounding: hearing from the page makes it quiet.
   const has = phone.timerAt < Date.now() - MINUTE ? 0 : phone.timerAt;
-  const known = phone.rev === store.rev && has === (ends?.at ?? 0) && (!ends || !!phone.timerQuiet === quietFor(ends));
+  const known = phone.rev === store.rev && has === (ends?.at ?? ranGoing()) && (!ends || !!phone.timerQuiet === quietFor(ends));
   if (known && !glanceIsDue()) return;
   // The widget can wait until they are done writing.
   if ((navigator.userActivation && !navigator.userActivation.isActive) || (known && isWriting())) return tellPhoneOnTap();
@@ -265,24 +314,43 @@ function glanceIsDue(): boolean {
   const had = read<Glance>(GLANCE_KEY);
   return had?.made !== phone.glance.made || !stillRight(had, glance);
 }
-function gaveGlance(g: Glance | null, placed = phone?.glance?.placed ?? 0) {
+function gaveGlance(g: Glance | null, added?: Widget) {
   if (!phone?.glance) return;
-  phone = { ...phone, glance: { ...phone.glance, placed, made: g?.made ?? 0 } };
+  const { placed, kinds } = phone.glance;
+  phone = {
+    ...phone,
+    glance: {
+      ...phone.glance, made: g?.made ?? 0,
+      ...(added ? { placed: placed + 1, ...(kinds ? { kinds: { ...kinds, [added]: (kinds[added] ?? 0) + 1 } } : {}) } : {}),
+    },
+  };
   write(GLANCE_KEY, g);
   write(PHONE_KEY, phone);
 }
 /** Android asks where on the Home screen the widget is to go. */
-export function addWidget() {
+export function addWidget(which: Widget = 'day') {
   if (!phone?.glance) return;
   const data = glance;
-  gaveGlance(data, phone.glance.placed + 1);
+  gaveGlance(data, which);
   show();
-  openApp('widget', { glance: data });
+  openApp('widget', { glance: data, which });
 }
+
+/** The colours of the widgets on this phone. */
+export function widgetSkins(): Skins {
+  const kept = read<Partial<Skins>>(SKINS_KEY);
+  return Object.fromEntries(Object.entries(USUAL_SKINS).map(([k, usual]) => [k, SKINS.includes(kept?.[k as keyof Skins] as Skin) ? kept![k as keyof Skins] : usual])) as Skins;
+}
+export function chooseSkin(widget: keyof Skins, skin: Skin) {
+  write(SKINS_KEY, { ...widgetSkins(), [widget]: skin });
+}
+/** Whether a timer that is started on the Home screen keeps the phone quiet: as one that is started here does. */
+export const quietTimers = () => !!store.quiet && !!phone?.quiet;
 /** Before signing out, in the same tap: the next person must not find these studies on the Home screen. */
 export function clearWidget() {
   load();
   glance = null;
+  write(RAN_KEY, { ...ranKept(), list: [] } satisfies RanKept);
   if (!phone?.glance?.made) return;
   handOver(timer(), false, null);
 }
@@ -302,11 +370,14 @@ function handOver(ends: PhoneTimer | null, again = !phone?.sounds, widget: Glanc
     // The app forgets the others.
     own: inUse(store).map((o) => o.id),
     ...(ends ? { timer: { ...ends, quiet: quietFor(ends) } } : {}),
+    // What this page knows of the Home screen's timers, and the one of them that is to go on.
+    saw: ranKept().last,
+    ...(!ends && ranGoing() ? { keep: ranGoing() } : {}),
     ...(widget === undefined ? {} : { glance: widget }),
     // This page was open before the app was updated, perhaps: from version 1.6 it answers with a new note.
     ...(again ? { back: window.location.pathname + window.location.search } : {}),
   };
-  phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? 0, timerQuiet: quietFor(ends) };
+  phone = { ...phone, rev: store.rev, timerAt: ends?.at ?? ranGoing(), timerQuiet: quietFor(ends) };
   write(PHONE_KEY, phone);
   if (widget !== undefined) gaveGlance(widget);
   show();

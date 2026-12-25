@@ -16,7 +16,7 @@ export default async function Privacy() {
       <h2>What we keep</h2>
       <ul>
         <li><b>From your Google account</b>, when you sign in: your name, email address and Google account ID. We never see your Google password.</li>
-        <li><b>What you add</b>: your university or school and departments, courses, topics, exams and deadlines, your study plan and free hours, notes, flashcards, quizzes, mistakes, topic progress, photos, voice recordings and files.</li>
+        <li><b>What you add</b>: your university or school, college, year and departments, a goal and a profile photo if you want one, courses, topics, exams and deadlines, how an exam went and its mark if you say so, your study plan and free hours, notes, flashcards, quizzes, mistakes, topic progress, photos, voice recordings and files.</li>
         <li><b>Microphone</b>: the app records sound only while you are recording. Until a recording is saved to your account, a copy stays on your device so that it isn’t lost.</li>
         <li><b>On your device</b>: so the app works without the internet, your phone or computer keeps the app’s pages, what it last loaded, files you opened or chose to keep offline (up to 300 MB), changes you made and files you added offline until they upload, and your name and email. It stays on that device, and signing out deletes it.</li>
         <li><b>Sign-in records</b>: for each device you sign in on, when you signed in, its IP address and browser name, so you can sign out everywhere and we can spot misuse.</li>
@@ -38,7 +38,7 @@ export default async function Privacy() {
       <h2>Who can see it</h2>
       <ul>
         <li><b>In your personal study space</b>, only you.</li>
-        <li><b>If a university adds you</b>, its admins and your lecturers can see that you are a member, which of its courses you are enrolled on, and the course content they publish. They cannot see your notes, photos, recordings, flashcards, plan or progress.</li>
+        <li><b>If a university adds you</b>, its admins and your lecturers can see that you are a member, which of its courses you are enrolled on, and the course content they publish. They cannot see your profile photo, exam ratings and marks, notes, photos, recordings, flashcards, plan or progress.</li>
         <li>
           <b>Services that run the app for us</b>: Google (sign-in, and Gmail for the daily email), Vercel (the website and the server) and Neon (the database, and the private
           storage that holds your photos, recordings and files). They handle data only to provide their service, and some may do so outside your country.

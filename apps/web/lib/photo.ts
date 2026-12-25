@@ -66,6 +66,24 @@ export async function coverPhoto(file: Blob): Promise<Blob> {
   return (await draw(picture, 1400, 0.82)).blob;
 }
 
+/** A person's own photo: the middle of it, square, redrawn small. */
+export async function facePhoto(file: Blob): Promise<Blob> {
+  const picture = await decode(file);
+  const { w, h } = sizeOf(picture);
+  const side = Math.min(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(640, side);
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.imageSmoothingQuality = 'high';
+  // Faces are above the middle of a tall photo.
+  c.drawImage(picture, (w - side) / 2, (h - side) * 0.35, side, side, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.86));
+  if (!blob) throw fail('Choose a photo (JPG, PNG, WebP, GIF or HEIC)');
+  return blob;
+}
+
 const KEEP = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 /** A photo to keep: redrawn smaller when it is big, with a small preview for the list. */

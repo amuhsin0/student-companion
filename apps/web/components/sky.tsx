@@ -78,7 +78,9 @@ function lookFor(slug: string): Look {
   const read = (name: string) => rgb(css.getPropertyValue(name));
   const dark = root.dataset.theme === 'dark';
   const { warm, much } = horizon(new Date().getHours());
-  const shade = root.dataset.accent === 'onyx' ? undefined : SHADES[slug];
+  // A colour the student picked stays that colour on every screen; its folds are deeper instead.
+  const picked = !!root.dataset.backdrop;
+  const shade = picked || root.dataset.accent === 'onyx' ? undefined : SHADES[slug];
   // Darker in the dark, so that words that stand straight on the sky can be read wherever its light is.
   const own = shade && (dark ? mix(rgb(shade), [0, 0, 0.1], 0.45) : mix(rgb(shade), [1, 1, 1], 0.14));
   const c = read('--aurora-3');
@@ -92,7 +94,7 @@ function lookFor(slug: string): Look {
     uWarm: rgb(warm),
     uLight: dark ? mix(a, [0.75, 0.85, 1], 0.45) : [1, 1, 1],
     // How much colour, how bright the crest of a fold is, and how warm the horizon.
-    uKind: dark ? [0.34, 0.04, much * 0.08] : [0.36, 0.3, much * 0.26],
+    uKind: picked ? (dark ? [0.7, 0.05, much * 0.05] : [0.7, 0.22, much * 0.1]) : dark ? [0.34, 0.04, much * 0.08] : [0.36, 0.3, much * 0.26],
   };
 }
 
@@ -235,7 +237,7 @@ function start(canvas: HTMLCanvasElement) {
   };
   const seen = () => !document.hidden && restyle();
   const theme = new MutationObserver(restyle);
-  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'data-backdrop'] });
   const off = new AbortController();
   const listen = { signal: off.signal, passive: true } as const;
   window.addEventListener('pointerdown', onDown, listen);

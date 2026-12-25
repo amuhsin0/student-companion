@@ -3,12 +3,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The page's code belongs to another package, with settings of its own: it is only run here, and what is used of it is described.
-interface Glance { until: number; texts: string[]; frames: number[][] }
+interface More { skins: Record<string, string>; exams: number[][]; week: number[][]; weekName: number; none: string; focus: { quiet: boolean; lengths: [number, string][] }; buttons: string[] }
+interface Glance { until: number; texts: string[]; frames: number[][]; more?: More }
 interface Session { id: string; date: string; start: string; minutes: number; title: string; kind: string; source: string; done?: boolean }
 interface Source { plan: { settings: { timezone: string }; items: Session[] }; courses: object[]; assessments: object[]; fixed: object[] }
 interface Words {
   rtl: boolean; open: string; labels: Record<string, string>; none: Record<string, string>; today: string; tomorrow: string;
   type: (a: string) => string; inDays: (n: number) => string; now: (until: string) => string; weekday: (d: string) => string; date: (d: string) => string; heading: (d: string) => string;
+  more?: { days: (n: number) => string; dayName: (d: string) => string; week: string; length: (m: number) => string; noStudy: string; focus: object; buttons: string[]; skins: Record<string, string> };
 }
 const { makeGlance, moment, stillRight } = (await import(/* @vite-ignore */ path.resolve(import.meta.dirname, '../../web/lib/glance.ts').replaceAll('\\', '/'))) as {
   makeGlance: (source: Source, words: Words, now: number) => Glance;
@@ -110,5 +112,64 @@ describe('the Home screen widget', () => {
     const big = makeGlance(source({ fixed }), words, now);
     // Android takes about half a million letters in a link.
     expect(encodeURIComponent(JSON.stringify(big)).length).toBeLessThan(60_000);
+  });
+});
+
+describe('the other four widgets', () => {
+  const now = at('2026-12-24', '08:00');
+  const skins = { count: 'rose', focus: 'violet', week: 'emerald', quick: 'sun' };
+  const all: Words = {
+    ...words,
+    more: {
+      days: (n) => `${n} days`, dayName: (d) => words.weekday(d), week: 'This week', length: (m) => `${m} min`, noStudy: 'Nothing planned', skins, buttons: ['Search', 'Courses'],
+      focus: { title: 'Focus', what: 'Study', until: 'until {time}', stop: 'Stop', up: 'Time is up', body: 'Well done', quiet: true, lengths: [{ minutes: 25, name: '25 min' }, { minutes: 50, name: '50 min' }] },
+    },
+  };
+  const g = makeGlance(source(), all, now);
+  /** What the countdown shows at a moment: whether it is close, the large word and the small one, and each exam. */
+  const count = (x: Glance, t: number) => {
+    const f = x.more!.exams.findLast((e) => e[0]! <= t)!;
+    const text = (i: number) => x.texts[f[i]!];
+    return { soon: f[1], large: text(2), small: text(3), exams: Array.from({ length: (f.length - 4) / 4 }, (_, i) => [4, 5, 6, 7].map((k) => text(k + i * 4))) };
+  };
+
+  it('counts the days until the exam, by itself', () => {
+    expect(count(g, now)).toEqual({ soon: 0, large: '3', small: 'days', exams: [['midterm', 'Electronic Circuits: Midterm', 'Sun · 12-27 · 09:00', '3 days']] });
+    expect(count(g, at('2026-12-26', '07:00'))).toMatchObject({ soon: 1, large: 'Tomorrow', small: '' });
+    expect(count(g, at('2026-12-27', '08:00'))).toMatchObject({ soon: 1, large: 'Today', small: '' });
+    // Two hours after it began there is none.
+    expect(count(g, at('2026-12-27', '11:30'))).toEqual({ soon: 0, large: '', small: '', exams: [] });
+    expect(g.more!.none).toBe('No exam');
+  });
+
+  it('keeps a word whole where a language says the days in one', () => {
+    const arabic = makeGlance(source(), { ...all, rtl: true, more: { ...all.more!, days: (n) => (n === 2 ? 'يومان' : `\u200f${n} أيام`) } }, now);
+    expect(count(arabic, now)).toMatchObject({ large: '3', small: 'أيام' });
+    expect(count(arabic, at('2026-12-25', '12:00'))).toMatchObject({ large: 'يومان', small: '' });
+    // A name in Latin letters is read from the left, on the right side of the widget.
+    expect(count(arabic, now).exams[0]![1]).toBe('\u200f\u2068Electronic Circuits: Midterm\u2069');
+  });
+
+  it('knows what each day of the next weeks has, and how much of it is done', () => {
+    const s = source();
+    s.plan.items.push({ id: 's0', date: '2026-12-24', start: '07:00', minutes: 30, title: 'Signals', kind: 'study', source: 'auto', done: true });
+    const w = makeGlance(s, all, now);
+    expect(w.more!.week).toHaveLength(20);
+    const [today, next, then] = w.more!.week as [number[], number[], number[]];
+    expect([today[0], w.texts[today[1]!], ...today.slice(2, 6), w.texts[today[6]!]]).toEqual([at('2026-12-24', '00:00'), 'Thu', 75, 1, 2, 0, '135 min']);
+    expect(next.slice(2, 6)).toEqual([60, 0, 1, 0]);
+    expect(w.texts[then[6]!]).toBe('Nothing planned');
+    expect(w.more!.week[3]![5]).toBe(1);
+  });
+
+  it('is sent again for another colour or a quiet phone, and stays small', () => {
+    const with_ = (more: object) => makeGlance(source(), { ...all, more: { ...all.more!, ...more } }, now);
+    expect(stillRight(g, with_({}), now)).toBe(true);
+    expect(stillRight(g, with_({ skins: { ...skins, count: 'night' } }), now)).toBe(false);
+    expect(stillRight(g, with_({ focus: { ...all.more!.focus, quiet: false } }), now)).toBe(false);
+    // One made by the version before has only the day.
+    expect(stillRight(makeGlance(source(), words, now), g, now)).toBe(false);
+    const items = Array.from({ length: 90 }, (_, i) => ({ id: `p${i}`, date: `2026-12-${24 + (i % 8)}`, start: `${String(8 + (i % 12)).padStart(2, '0')}:00`, minutes: 45, title: `مراجعة الدوائر الإلكترونية ${i}`, kind: 'study', source: 'auto' }));
+    expect(encodeURIComponent(JSON.stringify(makeGlance(source({ plan: { settings: { timezone: ZONE }, items } }), all, now))).length).toBeLessThan(60_000);
   });
 });

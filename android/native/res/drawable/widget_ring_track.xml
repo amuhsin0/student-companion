@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The whole ring behind it. -->
+<rotate xmlns:android="http://schemas.android.com/apk/res/android" android:fromDegrees="-90" android:toDegrees="-90" android:pivotX="50%" android:pivotY="50%">
+    <shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="9" android:useLevel="false">
+        <solid android:color="#FFFFFF"/>
+    </shape>
+</rotate>

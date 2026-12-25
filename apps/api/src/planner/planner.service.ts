@@ -17,7 +17,7 @@ import type {
 import { DbService } from '../common/db.service.js';
 import { langOf } from '../common/lang.js';
 import { ctx } from '../common/request-context.js';
-import { courseLabel, enrolledCourses, ownsCourse, sessionLabel, setOfficialDone, setTopicStatus } from './official.js';
+import { NO_RESULT, courseLabel, enrolledCourses, given, ownsCourse, sessionLabel, setOfficialDone, setTopicStatus } from './official.js';
 import { refreshReminders } from '../notifications/reminders.js';
 import { fromYmd, itemDto, localNow, needsReplan, replan, settingsFor, studiedOn, toYmd, type PlanReport, type Who } from './planner.store.js';
 
@@ -191,7 +191,7 @@ export class PlannerService {
       ...(await tx.assessment.findMany({ orderBy: [{ date: 'asc' }, { time: 'asc' }] })).map(assessmentDto),
       ...(await enrolledCourses(tx, who())).flatMap((c) =>
         c.assessments.map((a) => ({
-          id: a.id, courseId: c.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: a.done, weightPercent: a.weightPercent, official: true,
+          id: a.id, courseId: c.id, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: a.done, rating: a.rating, mark: a.mark, markOf: a.markOf, weightPercent: a.weightPercent, official: true,
         })),
       ),
     ]);
@@ -212,10 +212,10 @@ export class PlannerService {
     return this.mutate(async (tx) => {
       const a = await tx.assessment.findFirst({ where: { id } });
       if (!a) {
-        // An official one: the student can only say that they have finished it.
-        const { done, ...others } = body;
-        if (done === undefined || Object.values(others).some((v) => v !== undefined)) throw notFound('Assessment');
-        const official = await setOfficialDone(tx, who(), id, done);
+        // An official one: the student can only say that they have finished it, and how it went.
+        const { done = saysHow(body) || undefined, rating, mark, markOf, ...others } = body;
+        if ([done, rating, mark].every((v) => v === undefined) || Object.values(others).some((v) => v !== undefined)) throw notFound('Assessment');
+        const official = await setOfficialDone(tx, who(), id, done, { rating, mark, markOf });
         if (!official) throw notFound('Assessment');
         return official;
       }
@@ -228,7 +228,8 @@ export class PlannerService {
           ...(body.date !== undefined ? { date: fromYmd(body.date) } : {}),
           ...(body.time !== undefined ? { time: body.time ?? null } : {}),
           ...(body.topicIds !== undefined ? { topicIds: body.topicIds } : {}),
-          ...(body.done !== undefined ? { done: body.done } : {}),
+          ...given(body),
+          ...(saysHow(body) ? { done: true } : body.done !== undefined ? { done: body.done, ...(body.done ? {} : NO_RESULT) } : {}),
           ...(body.weightPercent !== undefined ? { weightPercent: body.weightPercent ?? null } : {}),
         },
       });
@@ -374,9 +375,12 @@ export class PlannerService {
   }
 }
 
+/** Whether it says how a finished one went: then it is finished. */
+const saysHow = (b: AssessmentPatch) => b.rating != null || b.mark != null;
+
 type AssessmentRow = Awaited<ReturnType<Tx['assessment']['findMany']>>[number];
 function assessmentDto(a: AssessmentRow) {
-  return { id: a.id, courseId: a.courseId, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: a.done, weightPercent: a.weightPercent };
+  return { id: a.id, courseId: a.courseId, title: a.title, type: a.type, date: toYmd(a.date), time: a.time, topicIds: a.topicIds, done: a.done, rating: a.rating, mark: a.mark, markOf: a.markOf, weightPercent: a.weightPercent };
 }
 
 type FixedRow = Awaited<ReturnType<Tx['fixedEvent']['findMany']>>[number];

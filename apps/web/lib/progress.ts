@@ -1,6 +1,7 @@
 // Calls to the API's /progress route (My Progress) and the shape it returns.
 import { useEffect, useState } from 'react';
 import { api } from './auth';
+import { useSynced } from './changes';
 
 export interface ProgressCourse {
   id: string; title: string; official: boolean;
@@ -24,8 +25,8 @@ export interface Progress {
   recentQuizzes: RecentQuiz[];
 }
 
-export const progressApi = (universityId: string) => ({
-  get: (weeks = 8) => api<Progress>(`/progress?weeks=${weeks}`, { universityId }),
+export const progressApi = (universityId: string, quick = false) => ({
+  get: (weeks = 8) => api<Progress>(`/progress?weeks=${weeks}`, { universityId, quick }),
 });
 
 /**
@@ -37,7 +38,7 @@ const listeners = new Set<(p: Progress) => void>();
 
 export function loadProgress(uni: string, fresh = false): Promise<Progress> {
   if (!fresh && cache && cache.uni === uni && Date.now() - cache.at < 60_000) return cache.p;
-  const p = progressApi(uni).get(6);
+  const p = progressApi(uni, true).get(6);
   cache = { uni, at: Date.now(), p };
   p.then((value) => listeners.forEach((l) => l(value))).catch(() => {
     if (cache?.p === p) cache = null;
@@ -48,6 +49,7 @@ export function loadProgress(uni: string, fresh = false): Promise<Progress> {
 /** The last six weeks of study for this university, or null while it loads (or if it cannot be loaded). */
 export function useProgress(uni: string | null | undefined): Progress | null {
   const [value, setValue] = useState<Progress | null>(null);
+  useSynced(() => { if (uni) loadProgress(uni, true).catch(() => {}); });
   useEffect(() => {
     if (!uni) return;
     let live = true;

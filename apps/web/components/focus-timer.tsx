@@ -2,12 +2,12 @@
 
 import { AlarmClock, BellOff, Check, Coffee, Minus, Pause, Play, Plus, Square, Timer, X } from '@/components/icons';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { allowQuiet, askAppAgain, chooseQuiet, chooseSound, soundFor, useAlarms } from '@/lib/alarm';
+import { RAN, allowQuiet, askAppAgain, chooseQuiet, chooseSound, soundFor, useAlarms } from '@/lib/alarm';
 import { celebrate } from '@/lib/celebrate';
 import { clock } from '@/lib/files';
 import {
   BREAK_PRESETS, FOCUS_PRESETS, MAX_MINUTES, MIN_MINUTES, addMinutes, canHoldScreen, canKeep, closeFocus, closeFocusPanel, finishFocus, followFocus,
-  lastMinutes, leftOf, onFocusEnd, openFocus, pauseFocus, resumeFocus, runningTimer, saveFocus, showTab, startFocus, useFocus,
+  lastMinutes, leftOf, onFocusEnd, openFocus, pauseFocus, resumeFocus, runningTimer, saveFocus, showTab, startFocus, takeRan, useFocus,
   useFocusPanel, type FocusDraft, type FocusState, type FocusTarget,
 } from '@/lib/focus';
 import { latinDigits } from '@/lib/i18n/format';
@@ -37,6 +37,13 @@ export function FocusTimer() {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => followFocus(user.id), [user.id]);
+  // What was started on the Home screen goes on here, once nothing else is in the way.
+  useEffect(() => {
+    const take = () => void takeRan(tf.studying).catch(() => {});
+    take();
+    window.addEventListener(RAN, take);
+    return () => window.removeEventListener(RAN, take);
+  }, [user.id, s.phase, tf]);
   /** The end of the timer, as the phone is told of it. */
   const phoneTimer = useCallback(() => {
     const r = runningTimer();

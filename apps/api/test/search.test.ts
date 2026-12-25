@@ -126,7 +126,7 @@ describe('GET /search', () => {
 describe('the search on the phone', () => {
   it('finds the app’s screens and settings in every language, by what people call them', () => {
     const top = (lang: string, q: string) => lib.search(lib.appEntries(speech[lang], HAS), q).hits[0]?.entry.key;
-    for (const [q, key] of [['dark', 'set-theme'], ['font', 'set-size'], ['log out', 'set-signIn'], ['offline', 'set-keepAll'], ['alarm', 'tool-alarm'], ['pomodoro', 'tool-timer'], ['notification sound', 'set-sound'], ['ringtone', 'tool-alarm'], ['widget', 'set-widget'], ['password', 'set-twoStep'], ['arabic', 'set-language'], ['calendar', 'page-planner'], ['scan', 'tool-pdf']]) expect([q, top('en', q!)]).toEqual([q, key]);
+    for (const [q, key] of [['dark', 'set-theme'], ['font', 'set-textSize'], ['rubellite', 'set-accent'], ['colour', 'set-accent'], ['background', 'set-background'], ['university', 'set-studies'], ['profile photo', 'set-profile'], ['countdown widget', 'set-widget'], ['log out', 'set-signIn'], ['offline', 'set-keepAll'], ['alarm', 'tool-alarm'], ['pomodoro', 'tool-timer'], ['notification sound', 'set-sound'], ['ringtone', 'tool-alarm'], ['widget', 'set-widget'], ['password', 'set-twoStep'], ['arabic', 'set-language'], ['calendar', 'page-planner'], ['scan', 'tool-pdf']]) expect([q, top('en', q!)]).toEqual([q, key]);
     for (const lang of ['ar', 'ckb', 'kmr']) {
       expect([lang, top(lang, 'dark mode')]).toEqual([lang, 'set-theme']);
       const { t } = speech[lang];
@@ -137,6 +137,13 @@ describe('the search on the phone', () => {
       }
       expect(Object.keys(t.search.words).sort()).toEqual(Object.keys(speech.en.t.search.words).sort());
     }
+  });
+
+  it('finds a box in Settings for every setting', async () => {
+    const { boxOf } = await web('settings-boxes');
+    const things = lib.appEntries(speech.en, HAS).filter((e: any) => e.key.startsWith('set-')).map((e: any) => e.open.target.thing);
+    expect(things.length).toBeGreaterThan(15);
+    expect(things.filter((x: string) => !boxOf(x))).toEqual([]);
   });
 
   it('leaves out what a person does not have', () => {

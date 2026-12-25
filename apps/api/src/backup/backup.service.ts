@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma, type Tx } from '@sc/db';
-import { Backup, PlannerSettingsInput } from '@sc/schemas';
+import { Backup, PHOTO_MAX_BYTES, PlannerSettingsInput } from '@sc/schemas';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { AuditService } from '../common/audit.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { restoredId } from '../common/restored-id.js';
+import { sniff } from '../files/sniff.js';
 import { replan, settingsFor, type Who } from '../planner/planner.store.js';
 
 const who = (): Who => ({ userId: ctx().userId!, universityId: ctx().universityId! });
@@ -25,6 +26,9 @@ type TableName =
   | 'studyNote' | 'flashcard' | 'quiz' | 'quizQuestion' | 'quizAttempt' | 'mistake' | 'tutorThread' | 'tutorMessage' | 'studyFile' | 'document' | 'courseFolder' | 'courseLink';
 
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n));
+/** How a finished exam went, as it can be kept: a mark goes with what it is out of, and is not above it. */
+const fairMark = ({ rating, mark, markOf }: { rating: number | null; mark: number | null; markOf: number | null }) =>
+  mark !== null && markOf && mark <= markOf ? { rating, mark, markOf } : { rating, mark: null, markOf: null };
 const isRow = <T>(x: T | null | undefined | ''): x is T => !!x;
 
 /**
@@ -46,17 +50,18 @@ export class BackupService {
     const personal = !!ctx().personal;
     const mine = { where: { userId } };
     const data = await this.db.tx(async (tx) => {
-      const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { displayName: true, school: true } });
+      const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { displayName: true, school: true, college: true, studyYear: true, goal: true, photo: { select: { bytes: true } } } });
       const enrolled = new Map((await tx.enrollment.findMany({ ...mine, select: { courseId: true, role: true } })).map((e) => [e.courseId, e.role]));
       // In a personal space the courses are this person's own. A university's courses belong to the university.
       const courses = personal ? await tx.course.findMany({ orderBy: { createdAt: 'asc' } }) : [];
       const own = { where: { courseId: { in: courses.map((c) => c.id) } } };
       const files = await tx.studyFile.findMany({ where: { userId, status: 'ready', kind: { not: 'upload' } }, orderBy: { createdAt: 'asc' } });
+      const finished = await tx.courseAssessmentDone.findMany(mine);
       return {
         app: 'zanora',
         version: 1,
         createdAt: new Date(),
-        person,
+        person: { ...person, photo: person.photo ? Buffer.from(person.photo.bytes).toString('base64') : null },
         departments: personal ? await tx.department.findMany({ select: { id: true, name: true, code: true } }) : [],
         courses: courses.map((c) => ({ ...c, role: enrolled.get(c.id) ?? null })),
         courseTopics: await tx.courseTopic.findMany(own),
@@ -79,7 +84,8 @@ export class BackupService {
         tutorThreads: await tx.tutorThread.findMany(mine),
         tutorMessages: await tx.tutorMessage.findMany(mine),
         notifications: await tx.notificationPreference.findFirst(mine),
-        assessmentsDone: (await tx.courseAssessmentDone.findMany(mine)).map((d) => d.assessmentId),
+        assessmentsDone: finished.map((d) => d.assessmentId),
+        results: finished.filter((d) => d.rating !== null || d.mark !== null),
         folders: await tx.courseFolder.findMany(mine),
         links: await tx.courseLink.findMany(mine),
         documentPlaces: await tx.documentPlace.findMany(mine),
@@ -148,8 +154,22 @@ export class BackupService {
     const testAt = new Map<string, string>();
     const topicsOf = (ids: string[]) => ids.map((t) => topicAt.get(t)).filter(isRow);
 
-    const user = await tx.user.findUniqueOrThrow({ where: { id: w.userId }, select: { school: true } });
-    if (!user.school && b.person.school) await tx.user.update({ where: { id: w.userId }, data: { school: b.person.school } });
+    // Their profile comes back where it is empty.
+    const user = await tx.user.findUniqueOrThrow({ where: { id: w.userId }, select: { school: true, college: true, studyYear: true, goal: true, photoAt: true } });
+    const { school, college, studyYear, goal } = b.person;
+    const photo = !user.photoAt && b.person.photo ? Buffer.from(b.person.photo, 'base64') : null;
+    const type = photo && photo.length <= PHOTO_MAX_BYTES ? sniff(photo) : null;
+    if (photo && type?.kind === 'photo') {
+      await tx.userPhoto.deleteMany({ where: { userId: w.userId } });
+      await tx.userPhoto.create({ data: { userId: w.userId, mime: type.mime, bytes: new Uint8Array(photo) } });
+    }
+    await tx.user.update({
+      where: { id: w.userId },
+      data: {
+        school: user.school ?? school, college: user.college ?? college, studyYear: user.studyYear ?? studyYear, goal: user.goal ?? goal,
+        ...(type?.kind === 'photo' ? { photoAt: new Date() } : {}),
+      },
+    });
 
     // ---- Courses: a personal space's own. In a university, only the courses this person is on are pointed at.
     let courses = 0;
@@ -201,7 +221,8 @@ export class BackupService {
     await tx.courseTopicProgress.createMany({ data: [...progress].map(([topicId, status]) => ({ ...w, topicId, status })) });
 
     const done = [...new Set(b.assessmentsDone.flatMap((id) => testAt.get(id) ?? []))];
-    await tx.courseAssessmentDone.createMany({ data: done.map((assessmentId) => ({ ...w, assessmentId })), skipDuplicates: true });
+    const went = new Map(b.results.map((r) => [testAt.get(r.assessmentId), fairMark(r)]));
+    await tx.courseAssessmentDone.createMany({ data: done.map((assessmentId) => ({ ...went.get(assessmentId), ...w, assessmentId })), skipDuplicates: true });
 
     // ---- My Planner. Its settings come back only where nobody has changed them since.
     const s = await settingsFor(tx, w);
@@ -217,7 +238,7 @@ export class BackupService {
     await add('studyTopic', typedTopics.fresh.map((x) => ({ ...x, ...w })));
     const typedTests = await place('assessment', under('courseId', typed.to, b.assessments));
     join(testAt, typedTests.to);
-    await add('assessment', typedTests.fresh.map((x) => ({ ...x, ...w, topicIds: topicsOf(x.topicIds) })));
+    await add('assessment', typedTests.fresh.map((x) => ({ ...x, ...fairMark(x), ...w, topicIds: topicsOf(x.topicIds) })));
     await add('fixedEvent', (await place('fixedEvent', b.fixedEvents)).fresh.map((x) => ({ ...x, ...w })));
 
     // A course or topic that is not here leaves the row without that label.

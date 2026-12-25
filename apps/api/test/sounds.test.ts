@@ -73,7 +73,7 @@ describe('the alarm list in the Android app', () => {
         href = 'https://zanora.test/dashboard?week=2';
       },
     };
-    const window = { location, history: { state: null, replaceState: () => (location.hash = '') }, addEventListener: () => {}, removeEventListener: () => {} };
+    const window = { location, history: { state: null, replaceState: () => (location.hash = '') }, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true };
     vi.stubGlobal('window', window);
     vi.stubGlobal('navigator', { userActivation: { isActive: true } });
     vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });

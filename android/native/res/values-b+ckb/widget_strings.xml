@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_count_name">ژماردنی ڕۆژ تا ئیمتیحان</string>
+    <string name="widget_count_about">چەند ڕۆژ ماوە بۆ ئیمتیحانی داهاتووت، بە گەورەیی</string>
+    <string name="widget_focus_name">کاتژمێری تەرکیز</string>
+    <string name="widget_focus_about">کاتژمێرەکە دەست پێ بکە و کاتی ماوە ببینە</string>
+    <string name="widget_week_name">هەفتەکەم</string>
+    <string name="widget_week_about">هەر ڕۆژێک چەند خوێندنی تێدایە</string>
+    <string name="widget_quick_name">کورتەڕێکان</string>
+    <string name="widget_quick_about">گەڕان، کۆرسەکان، کارتەکان، تێبینی و ئالارم بە یەک کلیک</string>
+    <string name="widget_count_label">ئیمتیحانی نیوەی وەرز</string>
+    <string name="widget_count_number">3</string>
+    <string name="widget_count_unit">ڕۆژ</string>
+    <string name="widget_count_title">بازنە ئەلیکترۆنییەکان</string>
+    <string name="widget_count_when">یەکشەممە · 27 کانوونی یەکەم</string>
+    <string name="widget_week_total">6 کاتژمێر خوێندن</string>
+    <string name="widget_open_search">گەڕان</string>
+    <string name="widget_open_courses">کۆرسەکان</string>
+    <string name="widget_open_review">کارتەکان</string>
+    <string name="widget_open_notes">تێبینی</string>
+    <string name="widget_open_alarm">ئالارم</string>
+    <string name="widget_day_1">پێ</string>
+    <string name="widget_day_2">هە</string>
+    <string name="widget_day_3">شە</string>
+    <string name="widget_day_4">یە</string>
+    <string name="widget_day_5">دو</string>
+    <string name="widget_day_6">سێ</string>
+    <string name="widget_day_7">چو</string>
+</resources>

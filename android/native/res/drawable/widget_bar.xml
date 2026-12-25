@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day of the week widget: as high as its level says. Coloured by Widgets.java. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android" android:scaleGravity="bottom|fill_horizontal" android:scaleHeight="100%">
+    <shape android:shape="rectangle">
+        <corners android:radius="7dp"/>
+        <solid android:color="#FFFFFF"/>
+    </shape>
+</scale>

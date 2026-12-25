@@ -56,7 +56,7 @@ function Inbox({ uni }: { uni: string }) {
     if (h < 24) return plural(tn.hAgo, h);
     return date(iso, { day: 'numeric', month: 'short' });
   };
-  const client = useMemo(() => notificationsApi(uni), [uni]);
+  const client = useMemo(() => notificationsApi(uni, true), [uni]);
   const router = useRouter();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [items, setItems] = useState<AppNotification[] | null>(null);
@@ -76,7 +76,7 @@ function Inbox({ uni }: { uni: string }) {
     }
   }, [client, unreadOnly, err]);
   useEffect(() => { void load(); }, [load]);
-  useSynced(() => { void load(); announceUnreadChange(); });
+  useSynced(() => void load());
 
   const act = async (fn: () => Promise<unknown>) => {
     try {

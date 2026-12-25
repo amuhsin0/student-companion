@@ -47,8 +47,8 @@ export async function stubborn<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export function filesApi(universityId: string) {
-  const call = <T>(path: string, method = 'GET', body?: unknown) => api<T>(path, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+export function filesApi(universityId: string, quick = false) {
+  const call = <T>(path: string, method = 'GET', body?: unknown) => api<T>(path, { method, universityId, quick, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const bytes = async (path: string) => (await apiResponse(path, { universityId })).arrayBuffer();
 
   /** Gets every part of a file and joins them. */

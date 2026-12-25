@@ -44,7 +44,7 @@ function Badge({ n, className = '' }: { n: number; className?: string }) {
 function Brand({ small = false }: { small?: boolean }) {
   const { t } = useI18n();
   return (
-    <Link href="/dashboard" className={`group flex min-w-0 items-center gap-2.5 ${small ? 'max-[359px]:gap-2' : ''}`} aria-label={t.nav.goHome}>
+    <Link prefetch href="/dashboard" className={`group flex min-w-0 items-center gap-2.5 ${small ? 'max-[359px]:gap-2' : ''}`} aria-label={t.nav.goHome}>
       <Logo className={`${small ? 'size-10' : 'size-12'} transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105`} />
       <span className={`min-w-0 leading-tight ${small ? 'brand-name' : 'nav-label'}`}>
         <span className={`block font-extrabold tracking-[0.06em] text-ink ${small ? 'text-lg max-[359px]:text-base' : 'text-xl'}`}>ZANORA</span>
@@ -116,6 +116,7 @@ export function Sidebar() {
             const name = t.nav.items[item.slug].label;
             return (
               <Link
+                prefetch
                 key={item.slug}
                 href={`/${item.slug}`}
                 aria-current={on ? 'page' : undefined}
@@ -163,7 +164,7 @@ function StreakCard() {
   if (!p) return null;
   const n = p.totals.streak;
   return (
-    <Link href="/progress" title={plural(t.progress.streak, n)} className="nav-user group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-2.5 transition-colors hover:border-blue/30">
+    <Link prefetch href="/progress" title={plural(t.progress.streak, n)} className="nav-user group flex items-center gap-3 rounded-2xl border border-line bg-bg-subtle p-2.5 transition-colors hover:border-blue/30">
       <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl text-white ${n ? 'bg-gradient-to-br from-[#fb923c] to-[#f43f5e] shadow-[0_8px_18px_-8px_#f43f5e]' : 'bg-gradient-to-br from-[#94a3b8] to-[#64748b]'}`}>
         <Flame size={21} className={n ? 'flame' : undefined} />
       </span>
@@ -197,7 +198,7 @@ export function BottomBar() {
     return () => watch.disconnect();
   }, [at, dir]);
   return (
-    <nav ref={bar} aria-label={t.nav.main} className="glass-panel fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-[repeat(5,minmax(max-content,1fr))] rounded-[26px] px-1 md:hidden">
+    <nav ref={bar} data-bottom-bar aria-label={t.nav.main} className="glass-panel fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-[repeat(5,minmax(max-content,1fr))] rounded-[26px] px-1 md:hidden">
       {/* A pill in the colour theme's gradient glides to the chosen tab (leftwards in right-to-left languages). */}
       <span
         key={box ? 'measured' : 'first'}
@@ -214,6 +215,7 @@ export function BottomBar() {
         const on = active(item.slug);
         return (
           <Link
+            prefetch
             key={item.slug}
             href={`/${item.slug}`}
             aria-current={on ? 'page' : undefined}
@@ -253,7 +255,7 @@ export function TopBar() {
         const name = t.nav.items[item.slug].label;
         const label = item.slug === 'notifications' && unread ? fill(t.nav.labelUnread, { label: name, n: unread }) : name;
         return (
-          <Link key={item.slug} href={`/${item.slug}`} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative grid size-11 shrink-0 place-items-center rounded-2xl transition-colors max-[359px]:size-10 ${on ? 'tone-navy tone-shadow text-white' : 'bg-surface text-ink ring-1 ring-line'}`}>
+          <Link prefetch key={item.slug} href={`/${item.slug}`} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative grid size-11 shrink-0 place-items-center rounded-2xl transition-colors max-[359px]:size-10 ${on ? 'tone-navy tone-shadow text-white' : 'bg-surface text-ink ring-1 ring-line'}`}>
             <span key={on ? 'on' : 'off'} className={on ? 'app-pop' : ''}>
               <Icon size={25} aria-hidden />
             </span>

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChartStart } from '@/components/chart-start';
 import { useI18n } from '@/components/i18n-provider';
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, ProgressRing, Segmented, StatTile, Star, cssVars, type Tone } from '@/components/ui';
+import { useSynced } from '@/lib/changes';
 import { currentUniversity } from '@/lib/me';
 import { progressApi, type Progress, type ProgressCourse } from '@/lib/progress';
 
@@ -38,7 +39,7 @@ export default function MyProgress() {
 function Report({ uni }: { uni: string }) {
   const { t, fill, plural, day, dur, err, parts } = useI18n();
   const pr = t.progress;
-  const client = useMemo(() => progressApi(uni), [uni]);
+  const client = useMemo(() => progressApi(uni, true), [uni]);
   const [weeks, setWeeks] = useState<Range>('8');
   const [p, setP] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +50,7 @@ function Report({ uni }: { uni: string }) {
     client.get(Number(weeks)).then((r) => live && (setP(r), setError(null))).catch((e) => live && setError(err(e)));
     return () => { live = false; };
   }, [client, weeks, again, err]);
+  useSynced(() => setAgain((n) => n + 1));
 
   const range = (
     <Segmented

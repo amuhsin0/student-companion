@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_count_name">العد التنازلي للامتحان</string>
+    <string name="widget_count_about">كم يومًا بقي على امتحانك القادم، بخط كبير</string>
+    <string name="widget_focus_name">مؤقت التركيز</string>
+    <string name="widget_focus_about">ابدأ المؤقت وشاهد الوقت المتبقي</string>
+    <string name="widget_week_name">أسبوعي</string>
+    <string name="widget_week_about">كم من الدراسة في كل يوم</string>
+    <string name="widget_quick_name">اختصارات</string>
+    <string name="widget_quick_about">البحث والمقررات والبطاقات والملاحظات والمنبه بلمسة واحدة</string>
+    <string name="widget_count_label">امتحان نصف الفصل</string>
+    <string name="widget_count_number">3</string>
+    <string name="widget_count_unit">أيام</string>
+    <string name="widget_count_title">الدوائر الإلكترونية</string>
+    <string name="widget_count_when">الأحد · 27 كانون الأول</string>
+    <string name="widget_week_total">6 ساعات دراسة</string>
+    <string name="widget_open_search">بحث</string>
+    <string name="widget_open_courses">المقررات</string>
+    <string name="widget_open_review">البطاقات</string>
+    <string name="widget_open_notes">الملاحظات</string>
+    <string name="widget_open_alarm">المنبه</string>
+    <string name="widget_day_1">خ</string>
+    <string name="widget_day_2">ج</string>
+    <string name="widget_day_3">س</string>
+    <string name="widget_day_4">ح</string>
+    <string name="widget_day_5">ن</string>
+    <string name="widget_day_6">ث</string>
+    <string name="widget_day_7">ر</string>
+</resources>

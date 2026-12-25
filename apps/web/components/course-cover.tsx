@@ -30,7 +30,7 @@ export function Cover({ color, photo, className = '', children }: { color: Cours
         <>
           <img src={photo} alt="" className="fade-in absolute inset-0 -z-10 size-full object-cover" />
           {/* Darkens the photo, so the white words on it can be read whatever it shows. */}
-          <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/35 to-black/30" />
+          <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/60 to-black/40" />
         </>
       ) : (
         <>

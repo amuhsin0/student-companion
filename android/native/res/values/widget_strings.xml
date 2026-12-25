@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_count_name">Exam countdown</string>
+    <string name="widget_count_about">The days until your next exam, in large</string>
+    <string name="widget_focus_name">Focus timer</string>
+    <string name="widget_focus_about">Start the timer, and see the time that is left</string>
+    <string name="widget_week_name">My week</string>
+    <string name="widget_week_about">How much study each day has</string>
+    <string name="widget_quick_name">Shortcuts</string>
+    <string name="widget_quick_about">Search, courses, cards, notes and alarms in one tap</string>
+    <string name="widget_count_label">Midterm</string>
+    <string name="widget_count_number">3</string>
+    <string name="widget_count_unit">days</string>
+    <string name="widget_count_title">Electronic Circuits</string>
+    <string name="widget_count_when">Sunday · 27 Dec</string>
+    <string name="widget_week_total">6 h of study</string>
+    <string name="widget_open_search">Search</string>
+    <string name="widget_open_courses">Courses</string>
+    <string name="widget_open_review">Cards</string>
+    <string name="widget_open_notes">Notes</string>
+    <string name="widget_open_alarm">Alarm</string>
+    <string name="widget_day_1">Thu</string>
+    <string name="widget_day_2">Fri</string>
+    <string name="widget_day_3">Sat</string>
+    <string name="widget_day_4">Sun</string>
+    <string name="widget_day_5">Mon</string>
+    <string name="widget_day_6">Tue</string>
+    <string name="widget_day_7">Wed</string>
+</resources>

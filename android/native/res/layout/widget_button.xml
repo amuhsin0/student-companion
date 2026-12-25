@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One of them. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_button" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:id="@+id/widget_button_block" android:layout_width="46dp" android:layout_height="46dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_block_search"/>
+    <TextView android:id="@+id/widget_button_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="4dp"/>
+</LinearLayout>

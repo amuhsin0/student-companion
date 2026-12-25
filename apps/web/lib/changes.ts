@@ -69,6 +69,8 @@ if (channel) {
     if (e.data !== 'synced') return void reload();
     // The other tab read newer answers than this one did.
     if (navigator.serviceWorker?.controller) recent.clear();
+    reads.clear();
+    allOld = clock();
     tellSynced(false);
   };
 }
@@ -130,10 +132,17 @@ const recent = new Map<string, { data: unknown; at: number }>();
 let recentOf: string | null = null;
 let turn = 0;
 /** Keeps an answer of this visit. Those of someone signed in here before are never shown to the next person. */
-function note(user: string, uni: string, path: string, data: unknown) {
-  if (recentOf !== user) recent.clear();
+function note(user: string, uni: string, path: string, data: unknown, sent = clock()) {
+  if (recentOf !== user) {
+    recent.clear();
+    reads.clear();
+  }
   recentOf = user;
-  recent.set(nameOf(uni, path), { data, at: Number.MAX_SAFE_INTEGER / 2 + ++turn });
+  const name = nameOf(uni, path);
+  // An answer that was asked for earlier, and came later, is the older one.
+  if ((reads.get(name)?.sent ?? 0) > sent) return;
+  reads.set(name, { sent, got: clock() });
+  recent.set(name, { data, at: Number.MAX_SAFE_INTEGER / 2 + ++turn });
 }
 
 /** The name the service worker (public/sw.js) keeps an answer under. */
@@ -186,9 +195,10 @@ async function savedNow(uni: string, path: string): Promise<unknown> {
   }
   if (at !== '/library/cards' && at !== '/library') return savedAt(uni, path);
   const { today } = localNow(undefined, now);
+  const summary = at === '/library' ? savedAt(uni, path) : undefined;
   const cards = ((await savedAt(uni, '/library/cards')) as Card[] | undefined)?.map((c) => ({ ...c, due: c.dueDate <= today }));
   if (at === '/library/cards') return cards ? (query?.includes('due=true') ? cards.filter((c) => c.due) : cards) : savedAt(uni, path);
-  const s = (await savedAt(uni, path)) as LibrarySummary | undefined;
+  const s = (await summary) as LibrarySummary | undefined;
   return s && cards && cards.length === s.cards ? { ...s, today, cardsDue: cards.filter((c) => c.due).length } : s;
 }
 
@@ -207,10 +217,10 @@ const look = (user: string, uni: string) => async function at(path: string): Pro
  * What a screen gets for a reading request: the server's answer, or the one this device saved (`saved`), with the waiting
  * changes in it. Undefined when there is nothing to show.
  */
-export async function view(path: string, uni: string, data: unknown, saved: boolean): Promise<unknown> {
+export async function view(path: string, uni: string, data: unknown, saved: boolean, sent?: number): Promise<unknown> {
   const user = savedUser()?.id;
+  if (user && data !== undefined && !saved && (isShown(path) || ALSO.test(path))) note(user, uni, path, data, sent);
   if (!isShown(path) || !user) return data;
-  if (data !== undefined && !saved) note(user, uni, path, data);
   await loadChanges();
   // The files on a note made offline: only this device has any (lib/files.ts puts them in).
   if (path.startsWith('/files?') && pendingIn(path)) {
@@ -223,6 +233,144 @@ export async function view(path: string, uni: string, data: unknown, saved: bool
 }
 /** Whether an answer could be made up for a reading request the server did not answer. */
 export const canView = isShown;
+
+// ---- At once, then anew -----------------------------------------------------------------------
+// A screen opens with the answer this device has, and the server is asked meanwhile. When it says something else, the screens
+// read again (useSynced). After a change, what the change made old is waited for instead, so that nothing jumps back.
+
+const clock = () => performance.now();
+/** When each answer of this visit was asked for, and when it came. */
+const reads = new Map<string, { sent: number; got: number }>();
+/** When a change last made the answers of an address (without its question) old, all of them, and when one was last made. */
+const oldOf = new Map<string, number>();
+let allOld = 0;
+let lastChange = -Infinity;
+/** How many changes are on their way. */
+let underWay = 0;
+/** An answer this new is not asked for again. */
+const NEW_MS = 20_000;
+/** For this long after a change, whatever was read before it is waited for: the screen it was made on is reading again. */
+const SETTLE_MS = 3000;
+/** Answers waiting changes do not alter, which are also shown at once. */
+const ALSO = /^\/(progress|notifications\/preferences)(\?|$)/;
+const groupOf = (path: string) => path.split('?')[0]!;
+
+/** An answer has to be newer than this to be shown at once. */
+const oldBefore = (path: string) => Math.max(allOld, oldOf.get(groupOf(path)) ?? 0, clock() - lastChange < SETTLE_MS ? lastChange : 0);
+
+/** Notes what a change makes old, as it is made and again when it is done. */
+function makesOld(path: string, kind: Kind | undefined) {
+  const now = clock();
+  if (/^\/(me|push|tutor)(\/|$)/.test(path)) return;
+  if (path.startsWith('/notifications/preferences')) oldOf.set('/notifications/preferences', now);
+  // Ticking off or moving a session changes the plan, the study time and what the reminders say, and nothing else.
+  else if (kind?.startsWith('item')) ['/planner', '/progress', '/library', '/notifications', '/notifications/count'].forEach((p) => oldOf.set(p, now));
+  else if (kind) {
+    lastChange = now;
+    oldOf.set('/progress', now);
+  } else allOld = now;
+}
+/** Runs a change, noting what it makes old. */
+export async function changing<T>(method: string, path: string, run: () => Promise<T>): Promise<T> {
+  const kind = waitable(method, path)?.kind;
+  makesOld(path, kind);
+  underWay++;
+  try {
+    return await run();
+  } finally {
+    underWay--;
+    makesOld(path, kind);
+  }
+}
+
+/** What this device has for a reading request, if none of it is too old. */
+async function newEnough(uni: string, path: string): Promise<unknown> {
+  const limit = oldBefore(path);
+  const fits = (p: string) => !limit || (reads.get(nameOf(uni, p))?.sent ?? 0) > limit;
+  if (groupOf(path) !== '/planner') return fits(sourceOf(path)) ? savedNow(uni, path) : undefined;
+  const now = new Date();
+  const q = new URLSearchParams(path.split('?')[1]);
+  const make = (all: { data: unknown }[]) => planOf(all.map((x) => x.data as Plan), q.get('from'), q.get('to'), now, true);
+  // The likeliest first: reading every plan ever saved takes a phone a while.
+  const near = [...new Set([path, '/planner', widePlan(now)])].filter(fits);
+  const rows = (await Promise.all(near.map((p) => savedRow(uni, p)))).flatMap((r) => (r?.data ? [r] : [])).sort((a, b) => b.at - a.at);
+  return make(rows) ?? make((await savedLike(uni, /^\/planner$/)).filter((x) => fits(x.path)));
+}
+/** The answer another is made from: the cards that are due come out of all the cards. */
+const sourceOf = (path: string) => (groupOf(path) === '/library/cards' ? '/library/cards' : path);
+/** Whether two answers say the same. The time of day in a plan does not count. */
+const alike = (a: unknown, b: unknown) => JSON.stringify(a, (k, v: unknown) => (k === 'nowMinutes' ? 0 : v)) === JSON.stringify(b, (k, v: unknown) => (k === 'nowMinutes' ? 0 : v));
+
+let telling = 0;
+/** Has the screens read again: the server's answer is another one than they show. Several close together count as one. */
+function tellNew(wait = 40) {
+  window.clearTimeout(telling);
+  telling = window.setTimeout(() => (underWay ? tellNew(300) : tellSynced(false)), wait);
+}
+
+const asking = new Set<string>();
+/** Asks the server for an answer that is already on show. */
+async function askAnew(user: string, uni: string, path: string, had: unknown): Promise<void> {
+  const from = sourceOf(path);
+  const name = nameOf(uni, from);
+  if (asking.has(name)) return;
+  asking.add(name);
+  const sent = clock();
+  try {
+    const r = await send(from, { universityId: uni });
+    // The server is out of reach: what is on show is all there is.
+    if (r.headers.has(SAVED_HEADER)) return;
+    const data: unknown = await r.json();
+    if (savedUser()?.id !== user) return;
+    // Something was changed meanwhile, which this answer may not know of: once more, when that has settled.
+    if (sent <= oldBefore(from)) return tellNew(SETTLE_MS);
+    note(user, uni, from, data, sent);
+    if (!alike(had, (await newEnough(uni, path)) ?? data)) tellNew();
+  } catch (e) {
+    if (statusOf(e) !== 404 && statusOf(e) !== 403) return;
+    // It is gone: the screen finds that out for itself.
+    recent.delete(name);
+    await caches.open(DATA).then((c) => c.delete(name, { ignoreVary: true })).catch(() => false);
+    tellNew();
+  } finally {
+    asking.delete(name);
+  }
+}
+
+/** What a screen can show at once for a reading request; undefined when it has to wait for the server. */
+export async function atOnce(path: string, uni: string): Promise<unknown> {
+  const user = savedUser()?.id;
+  if (!user || pendingIn(path) || !(isShown(path) || ALSO.test(path))) return undefined;
+  await loadChanges();
+  const had = await newEnough(uni, path);
+  if (had === undefined || had === null) return undefined;
+  const read = reads.get(nameOf(uni, sourceOf(path)));
+  if (!(read && clock() - read.got < NEW_MS) && navigator.onLine !== false) void askAnew(user, uni, path, had);
+  return isShown(path) ? show(path, had, of(user, uni).filter((c) => !c.refused).map(real), look(user, uni)) : had;
+}
+
+/** The signed-in person's account as this device has it, while the server is asked. `now` gets the new one, if it is another. */
+export async function accountAtOnce(now: (data: unknown) => void): Promise<unknown> {
+  const user = savedUser()?.id;
+  if (!user) return undefined;
+  try {
+    const r = await (await caches.open(DATA)).match(nameOf('', '/me'), { ignoreVary: true });
+    const had = (await r?.json()) as { user?: { id?: string }; memberships?: unknown[] } | undefined;
+    if (had?.user?.id !== user || !had.memberships?.length) return undefined;
+    if (navigator.onLine !== false) {
+      send('/me', {}).then(async (fresh) => {
+        if (fresh.headers.has(SAVED_HEADER)) return;
+        const data = (await fresh.json()) as typeof had;
+        if (data.user?.id !== user || alike(had, data)) return;
+        now(data);
+        tellNew();
+      }).catch(() => {});
+    }
+    return had;
+  } catch {
+    return undefined;
+  }
+}
 
 // ---- Making a change --------------------------------------------------------------------------
 
@@ -358,7 +506,7 @@ export async function save(method: string, path: string, uni: string | undefined
       await flushChanges(user, true);
       if (pendingIn(path + (body ?? ''))) throw offlineError();
     }
-    return now(realIds(path), body && realIds(body));
+    return changing(method, realIds(path), () => now(realIds(path), body && realIds(body)));
   }
   const p = realIds(path);
   const b = body && realIds(body);
@@ -367,10 +515,11 @@ export async function save(method: string, path: string, uni: string | undefined
   const mustWait = isOffline() || navigator.onLine === false || unfinishedChanges(user).length > 0 || !!pendingIn(p + (b ?? ''));
   if (!mustWait) {
     try {
-      const out = await now(p, b);
+      const out = await changing(method, p, () => now(p, b));
+      const at = clock();
       // Every change to a session answers with the plan as it now is.
       if (kind.startsWith('item') && out) note(user, uni, '/planner', out);
-      void refreshLater(user, uni, { kind, method, path: p, body: parsed, row: out && typeof out === 'object' && 'id' in out ? (out as Row) : undefined }, ids);
+      void refreshLater(user, uni, { kind, method, path: p, body: parsed, row: out && typeof out === 'object' && 'id' in out ? (out as Row) : undefined }, ids, at);
       return out;
     } catch (e) {
       // Out of reach, or the server is down: it waits, and is sent again.
@@ -382,12 +531,13 @@ export async function save(method: string, path: string, uni: string | undefined
 
 // ---- Sending ----------------------------------------------------------------------------------
 
-const SYNCED = 'zanora:synced';
+/** Said in the page when there are newer answers than the screens show. */
+export const SYNCED = 'zanora:synced';
 function tellSynced(others = true) {
   window.dispatchEvent(new Event(SYNCED));
   if (others) channel?.postMessage('synced');
 }
-/** Runs fn each time waiting changes have reached the server, for a screen to read its answers again. */
+/** Runs fn each time there are newer answers than the screen shows (waiting changes reached the server, say), for it to read them again. */
 export function useSynced(fn: () => void) {
   const latest = useRef(fn);
   useEffect(() => { latest.current = fn; });
@@ -400,11 +550,12 @@ export function useSynced(fn: () => void) {
 
 /** Asks the server itself: an answer this device saved will not do. */
 async function ask(uni: string, path: string): Promise<unknown> {
+  const sent = clock();
   const r = await send(path, { universityId: uni });
   if (r.headers.has(SAVED_HEADER)) throw offlineError();
   const data: unknown = await r.json();
   const user = savedUser()?.id;
-  if (user && isShown(path)) note(user, uni, path, data);
+  if (user && isShown(path)) note(user, uni, path, data, sent);
   return data;
 }
 /** Reads answers again, a few at a time. One the server no longer has does not matter. */
@@ -418,17 +569,20 @@ const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
 
 /** After a change saved straight away: the other screens' answers are read again a little later, so offline they have it too. */
 let later: { uni: string; paths: Set<string>; timer: number } | null = null;
-async function refreshLater(user: string, uni: string, c: Pick<Change, 'kind' | 'method' | 'path' | 'body' | 'row' | 'was'>, ids: string[]) {
+async function refreshLater(user: string, uni: string, c: Pick<Change, 'kind' | 'method' | 'path' | 'body' | 'row' | 'was'>, ids: string[], at: number) {
   // Which course a link, file or folder is on, when the answer does not say.
   if (!c.row?.courseId && /^(link|folder|place|doc|file)/.test(c.kind)) c.was = await rowNow(user, uni, c.kind, ids).catch(() => undefined);
   if (later && later.uni !== uni) return;
   const paths = later?.paths ?? new Set<string>();
-  readsAfter(c, new Date()).forEach((p) => paths.add(p));
+  readsAfter(c, new Date()).forEach((p) => {
+    paths.add(p);
+    oldOf.set(groupOf(p), at);
+  });
   window.clearTimeout(later?.timer);
   const timer = window.setTimeout(() => {
     later = null;
     if (!isOffline() && savedUser()?.id === user) void readAgain(uni, [...paths]).catch(() => {});
-  }, 4000);
+  }, 1500);
   later = { uni, paths, timer };
 }
 
@@ -557,6 +711,7 @@ async function refuse(user: string, c: Change, status: number, body: unknown) {
 async function finish(user: string): Promise<void> {
   const done = of(user).filter((c) => c.sent);
   if (!done.length) return;
+  done.forEach((c) => makesOld(real(c).path, c.kind));
   for (const uni of new Set(done.map((c) => c.universityId))) {
     const paths = new Set(done.filter((c) => c.universityId === uni).flatMap((c) => readsAfter(real(c), new Date())));
     await readAgain(uni, [...paths].filter((p) => !pendingIn(p)));

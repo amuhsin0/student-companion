@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CodeBadge, Cover, useCover } from '@/components/course-cover';
 import { CourseFiles } from '@/components/course-files';
 import { CourseLinks } from '@/components/course-links';
+import { ResultBadge, ResultBox } from '@/components/exam-result';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, EmptyState, ErrorNote, LoadingBlock, PageHeader, PanelHead, Skeleton, StatRow, StatTile, cssVars, type Tone } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
@@ -39,7 +40,7 @@ export default function CoursesPage() {
   const { t } = useI18n();
   const co = t.courses;
   const [me, setMe] = useState<{ uni: string; admin: boolean; personal: boolean } | null | undefined>(undefined);
-  useEffect(() => {
+  const readMe = useCallback(() => {
     getMe<Me>()
       .then((m) => {
         const uni = m.memberships[0]?.university.id;
@@ -49,6 +50,8 @@ export default function CoursesPage() {
       })
       .catch(() => setMe(null));
   }, []);
+  useEffect(readMe, [readMe]);
+  useSynced(readMe);
 
   if (me === undefined) return <><PageHeader icon={GraduationCap} tone="emerald" title={t.nav.items.courses.label} subtitle={co.subtitle} /><CoursesLoading /></>;
   if (me === null) return <><PageHeader icon={GraduationCap} tone="emerald" title={t.nav.items.courses.label} subtitle={co.subtitle} /><EmptyState title={co.noCoursesTitle} body={co.noUniBody} /></>;
@@ -72,8 +75,8 @@ function CoursesLoading() {
 
 function Courses({ uni, admin, personal }: { uni: string; admin: boolean; personal: boolean }) {
   const { err } = useI18n();
-  const client = useMemo(() => coursesApi(uni), [uni]);
-  const docs = useMemo(() => documentsApi(uni), [uni]);
+  const client = useMemo(() => coursesApi(uni, true), [uni]);
+  const docs = useMemo(() => documentsApi(uni, true), [uni]);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -225,13 +228,15 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
   const [c, setC] = useState<CourseDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [editing, setEditing] = useState(false);
+  // The exam they are saying how it went for.
+  const [rating, setRating] = useState<string | null>(null);
   const photo = useCover(uni, c);
   const recorder = useRecorder();
   useEffect(() => {
     client.get(id).then((d) => { setC(d); setMissing(false); }).catch(() => setMissing(true));
   }, [client, id, tick]);
 
-  const back = <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={18} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;
+  const back = <button onClick={onBack} className="tap-more mb-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"><ArrowLeft size={18} aria-hidden className="rtl:-scale-x-100" />{co.allCourses}</button>;
   if (missing) return <>{back}<EmptyState title={co.unavailableTitle} body={co.unavailableBody} /></>;
   if (!c) return <>{back}<div role="status" className="space-y-4"><span className="sr-only">{co.loadingCourse}</span><Skeleton className="h-44 rounded-3xl" /><LoadingBlock rows={3} /></div></>;
   const topicName = (tid: string) => c.topics.find((x) => x.id === tid)?.title;
@@ -323,14 +328,19 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
             {c.assessments.map((a) => {
               const d = daysUntil(a.date);
               const tone: Tone = d < 0 || a.done ? 'slate' : d <= 2 ? 'rose' : d <= 7 ? 'sun' : 'blue';
+              const badge = c.studying && a.done && <ResultBadge exam={a} open={rating === a.id} onOpen={() => setRating(rating === a.id ? null : a.id)} />;
               const at = new Date(a.date + 'T00:00:00');
               return (
-                <li key={a.id} data-thing={`exam-${a.id}`} className="list-row">
-                  {c.studying && d >= 0 && (
+                <li key={a.id} data-thing={`exam-${a.id}`} className="list-row flex-wrap">
+                  {c.studying && (
                     <DoneBox
                       done={!!a.done} disabled={busy}
                       label={fill(a.done ? t.dashboard.markNotDone : t.dashboard.markDone, { title: a.title })}
-                      onToggle={(el) => { if (!a.done) celebrate(el, { count: 12, power: 0.6 }); void run(() => plannerApi(uni).setAssessmentDone(a.id, !a.done)); }}
+                      onToggle={(el) => {
+                        if (!a.done) celebrate(el, { count: 12, power: 0.6 });
+                        setRating(a.done ? null : a.id);
+                        void run(() => plannerApi(uni).setAssessmentDone(a.id, !a.done));
+                      }}
                     />
                   )}
                   <span aria-hidden className={`tone-${tone} on-tone grid w-14 shrink-0 place-items-center rounded-xl px-1 py-1.5 text-center shadow-sm`}>
@@ -339,7 +349,8 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p className={`text-sm ${a.done ? 'text-muted line-through' : 'font-bold text-ink'}`}><bdi>{a.title}</bdi></p>
+                      <p className={`text-sm ${a.done && !a.rating && a.mark == null ? 'text-muted line-through' : 'font-bold text-ink'}`}><bdi>{a.title}</bdi></p>
+                      {badge && <span className="max-sm:hidden">{badge}</span>}
                       {!a.done && d >= 0 && d <= 7 && <span className={`chip shrink-0 ${d <= 2 ? 'bg-error/10 text-error' : 'bg-gold-soft text-gold-ink'}`}>{d === 0 ? t.calendar.today : d === 1 ? t.calendar.tomorrow : plural(t.calendar.inDays, d)}</span>}
                     </div>
                     <p className="text-xs text-muted">
@@ -348,6 +359,11 @@ function Detail({ id, uni, personal, client, docs, run, busy, tick, onBack }: { 
                     {a.topicIds.length > 0 && <p className="mt-0.5 text-xs text-muted">{fill(co.covers, { topics: list(a.topicIds.map(topicName).filter((x): x is string => !!x)) })}</p>}
                   </div>
                   {c.canEdit && <button aria-label={fill(t.setup.deleteAria, { title: a.title })} onClick={() => confirm(fill(co.deleteExamConfirm, { title: a.title })) && run(() => client.removeAssessment(c.id, a.id))} className="rounded-lg p-1.5 text-muted transition-colors hover:bg-error/10 hover:text-error"><Trash2 size={17} /></button>}
+                  {/* On a phone the title and the date need all the room beside the day. */}
+                  {badge && <span className="-mt-1 basis-full ps-9 sm:hidden">{badge}</span>}
+                  {c.studying && a.done && rating === a.id && (
+                    <ResultBox exam={a} busy={busy} save={async (how) => !!(await run(() => plannerApi(uni).setResult(a.id, how)))} onClose={() => setRating(null)} />
+                  )}
                 </li>
               );
             })}
@@ -458,7 +474,7 @@ function Description({ c, client, run, busy }: { c: CourseDetail; client: Course
     return (
       <div className="mb-6 max-w-3xl">
         {c.description ? <p dir="auto" className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{c.description}</p> : <p className="text-sm text-muted">{co.noDescription}</p>}
-        <button onClick={() => { setText(c.description); setEditing(true); }} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline"><PencilLine size={15} aria-hidden />{co.editDescription}</button>
+        <button onClick={() => { setText(c.description); setEditing(true); }} className="tap-more mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline"><PencilLine size={15} aria-hidden />{co.editDescription}</button>
       </div>
     );
   }

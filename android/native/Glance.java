@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.UserManager;
 import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -22,7 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * What the widget on the Home screen shows. The app's page works it out two weeks ahead (the website, lib/glance.ts): a list of
+ * What the widgets on the Home screen show, and the one with the day (the others: Widgets.java). The app's page works it out two weeks ahead (the website, lib/glance.ts): a list of
  * frames, each with the time it starts and its words. Here the one for now is drawn, and the phone is asked for a sign when the next
  * one starts. That sign does not wake a sleeping phone: nobody is looking then.
  */
@@ -49,7 +50,7 @@ final class Glance {
         return c.getSharedPreferences("zanora-glance", Context.MODE_PRIVATE);
     }
 
-    private static JSONObject load(Context c) {
+    static JSONObject load(Context c) {
         try {
             return new JSONObject(prefs(c).getString(DATA, "{}"));
         } catch (JSONException e) {
@@ -63,13 +64,23 @@ final class Glance {
         JSONObject given = in.optJSONObject(GLANCE);
         boolean good = given != null && given.optInt("v") == 1 && given.optJSONArray("frames") != null && given.optJSONArray("texts") != null;
         if (good) prefs(c).edit().putString(DATA, given.toString()).commit();
-        else prefs(c).edit().clear().commit();
+        else {
+            prefs(c).edit().clear().commit();
+            Alarms.forgetHere(c);
+        }
         draw(c);
     }
 
     /** For the page: how many there are, whether the app can put one there, and which words they have. */
     static JSONObject forPage(Context c) throws JSONException {
-        return new JSONObject().put("placed", ids(c).length).put("pin", mayPin(c)).put("made", load(c).optLong("made"));
+        JSONObject kinds = new JSONObject();
+        int placed = 0;
+        for (int i = 0; i < Widgets.NAMES.length; i++) {
+            int n = ids(c, Widgets.kind(i)).length;
+            kinds.put(Widgets.NAMES[i], n);
+            placed += n;
+        }
+        return new JSONObject().put("placed", placed).put("kinds", kinds).put("pin", mayPin(c)).put("made", load(c).optLong("made"));
     }
 
     static boolean mayPin(Context c) {
@@ -77,28 +88,26 @@ final class Glance {
         return Build.VERSION.SDK_INT >= 26 && manager != null && manager.isRequestPinAppWidgetSupported();
     }
 
-    static ComponentName widget(Context c) {
-        return new ComponentName(c, GlanceWidget.class);
-    }
-
-    private static int[] ids(Context c) {
+    private static int[] ids(Context c, Class<?> kind) {
         AppWidgetManager manager = c.getSystemService(AppWidgetManager.class);
         // Some tablets and televisions have no widgets.
-        return manager == null ? new int[0] : manager.getAppWidgetIds(widget(c));
+        return manager == null ? new int[0] : manager.getAppWidgetIds(new ComponentName(c, kind));
     }
 
     /** Draws all of them for now, and asks for a sign when that changes. */
     static void draw(Context c) {
-        int[] ids = ids(c);
+        int placed = 0;
+        for (int i = 0; i < Widgets.NAMES.length; i++) placed += ids(c, Widgets.kind(i)).length;
         PendingIntent sign = PendingIntent.getBroadcast(c, 0, new Intent(c, GlanceWidget.class).setAction(NEXT),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         AlarmManager clock = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         clock.cancel(sign);
-        if (ids.length == 0) return;
+        if (placed == 0) return;
         JSONObject data = load(c);
         long now = System.currentTimeMillis();
         AppWidgetManager manager = c.getSystemService(AppWidgetManager.class);
-        for (int id : ids) manager.updateAppWidget(id, views(c, data, now, manager.getAppWidgetOptions(id)));
+        for (int id : ids(c, GlanceWidget.class)) manager.updateAppWidget(id, views(c, data, now, manager.getAppWidgetOptions(id)));
+        for (int i = 1; i < Widgets.NAMES.length; i++) draw(c, i, data, now);
         long next = nextAfter(data, now);
         if (next == 0) return;
         try {
@@ -109,15 +118,31 @@ final class Glance {
         }
     }
 
+    private static void draw(Context c, int kind, JSONObject data, long now) {
+        AppWidgetManager manager = c.getSystemService(AppWidgetManager.class);
+        for (int id : ids(c, Widgets.kind(kind))) manager.updateAppWidget(id, Widgets.views(c, kind, data, now, manager.getAppWidgetOptions(id)));
+    }
+
+    /** The timer was started, or is over. Right after a restart, before the phone is unlocked, what they say cannot be read: they are drawn then. */
+    static void drawTimer(Context c) {
+        if (!c.getSystemService(UserManager.class).isUserUnlocked()) return;
+        draw(c, Widgets.FOCUS, load(c), System.currentTimeMillis());
+    }
+
     /** When it will show something else. 0: never again. */
     private static long nextAfter(JSONObject data, long now) {
         long until = data.optLong("until");
-        JSONArray frames = data.optJSONArray("frames");
+        if (until <= now) return 0;
+        JSONObject more = data.optJSONObject("more");
+        return Math.min(until, Math.min(first(data.optJSONArray("frames"), now), first(more == null ? null : more.optJSONArray("exams"), now)));
+    }
+
+    private static long first(JSONArray frames, long now) {
         for (int i = 0; frames != null && i < frames.length(); i++) {
             JSONArray f = frames.optJSONArray(i);
-            if (f != null && f.optLong(0) > now) return Math.min(f.optLong(0), until);
+            if (f != null && f.optLong(0) > now) return f.optLong(0);
         }
-        return until > now ? until : 0;
+        return Long.MAX_VALUE;
     }
 
     /** What to show now, or null when the page has given nothing, or nothing this late. */
@@ -158,21 +183,16 @@ final class Glance {
         return size[1] > 40 ? size[1] * letters : size[1];
     }
 
-    /** For Android's question where to put it: with three rows. */
-    static RemoteViews preview(Context c) {
+    /** For Android's question where to put it: as it will be there, the one with the day with three rows. */
+    static RemoteViews preview(Context c, String name) {
         JSONObject data = load(c);
+        for (int i = 1; i < Widgets.NAMES.length; i++) if (Widgets.NAMES[i].equals(name)) return Widgets.preview(c, i, data);
         return one(c, data, frame(data, System.currentTimeMillis()), ROWS);
     }
 
     private static RemoteViews one(Context c, JSONObject data, JSONArray frame, int rows) {
         boolean rtl = data.optBoolean("rtl");
-        if (frame == null) {
-            RemoteViews empty = new RemoteViews(c.getPackageName(), R.layout.glance_open);
-            String words = data.optString("open");
-            if (!words.isEmpty()) empty.setTextViewText(R.id.glance_words, words);
-            empty.setOnClickPendingIntent(R.id.glance, opens(c, "/dashboard"));
-            return turned(empty, rtl);
-        }
+        if (frame == null) return closed(c, data);
         JSONArray texts = data.optJSONArray("texts");
         String order = String.valueOf(1000 + frame.optInt(1)).substring(1);
         if (rows == SQUARE || rows == SMALL_SQUARE) {
@@ -206,6 +226,15 @@ final class Glance {
             if (i + 1 < shown) list.addView(R.id.glance_rows, new RemoteViews(c.getPackageName(), R.layout.glance_gap));
         }
         return turned(list, rtl);
+    }
+
+    /** With nothing to show: ZANORA has to be opened first. */
+    static RemoteViews closed(Context c, JSONObject data) {
+        RemoteViews empty = new RemoteViews(c.getPackageName(), R.layout.glance_open);
+        String words = data.optString("open");
+        if (!words.isEmpty()) empty.setTextViewText(R.id.glance_words, words);
+        empty.setOnClickPendingIntent(R.id.glance, opens(c, "/dashboard"));
+        return turned(empty, data.optBoolean("rtl"));
     }
 
     private static int kind(String order, int place) {
@@ -243,12 +272,12 @@ final class Glance {
         return turned(v, rtl, R.id.glance);
     }
 
-    private static RemoteViews turned(RemoteViews v, boolean rtl, int id) {
+    static RemoteViews turned(RemoteViews v, boolean rtl, int id) {
         v.setInt(id, "setLayoutDirection", rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         return v;
     }
 
-    private static PendingIntent opens(Context c, String path) {
+    static PendingIntent opens(Context c, String path) {
         Uri home = Uri.parse(c.getString(R.string.launchUrl));
         Uri page = Uri.parse(home.getScheme() + "://" + home.getEncodedAuthority() + path);
         return PendingIntent.getActivity(c, page.hashCode(), new Intent(Intent.ACTION_VIEW, page, c, LauncherActivity.class),

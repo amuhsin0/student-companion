@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { COURSE_COLORS, ENROLLMENT_ROLES, SESSION_KINDS, WebAddress } from './courses.js';
 import { OWN_FILE_KINDS } from './files.js';
 import { DEFAULT_NOTIFICATION_PREFS, STUDY_LEADS } from './notifications.js';
-import { ASSESSMENT_TYPES } from './planner.js';
+import { ASSESSMENT_TYPES, RATINGS } from './planner.js';
+
+/** As in Settings › Profile (index.ts, which this file cannot import from). */
+const STUDY_YEARS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 // A backup file's contents (data.json inside it). The file comes back from a person's device, so everything in it is checked
 // as strictly as if they had typed it. Keys this version does not know are dropped.
@@ -13,13 +16,21 @@ const when = z.coerce.date();
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const text = (max: number, min = 1) => z.string().min(min).max(max).refine((s) => !s.includes('\u0000'));
 const status = z.enum(['new', 'studied', 'mastered']);
+const points = z.number().min(0).max(10_000).nullable().default(null).catch(null);
+/** How a finished exam went. A mark without what it is out of, or above it, is left out where it is put back (see fairMark in the API). */
+const howItWent = { rating: z.literal([...RATINGS]).nullable().default(null).catch(null), mark: points, markOf: points };
 const rows = <T extends z.ZodType>(row: T, max = 20_000) => z.array(row).max(max).default([]);
 
 export const Backup = z.object({
   app: z.literal('zanora'),
   version: z.literal(1),
   createdAt: when,
-  person: z.object({ displayName: text(120).nullable(), school: text(160).nullable() }),
+  person: z.object({
+    displayName: text(120).nullable(), school: text(160).nullable(),
+    college: text(160).nullable().default(null).catch(null), studyYear: z.literal([...STUDY_YEARS]).nullable().default(null).catch(null), goal: text(160).nullable().default(null).catch(null),
+    /** Their profile photo, as base64. */
+    photo: z.string().max(1_500_000).nullable().default(null).catch(null),
+  }),
   departments: rows(z.object({ id, name: text(160), code: text(160) }), 200),
   courses: rows(
     z.object({
@@ -47,7 +58,7 @@ export const Backup = z.object({
   assessments: rows(
     z.object({
       id, courseId: id, title: text(160), type: z.enum(ASSESSMENT_TYPES), date: when, time: hhmm.nullable(), topicIds: z.array(id).max(100), done: z.boolean(),
-      weightPercent: z.number().int().min(0).max(100).nullable(),
+      weightPercent: z.number().int().min(0).max(100).nullable(), ...howItWent,
     }),
   ),
   fixedEvents: rows(
@@ -105,6 +116,8 @@ export const Backup = z.object({
   muted: z.array(text(40)).max(50).default([]),
   /** Exams and assignments on official courses (courseAssessments, or a university's own) that they had finished. */
   assessmentsDone: z.array(id).max(5000).default([]),
+  /** How those went, where they said so. */
+  results: rows(z.object({ assessmentId: id, ...howItWent }), 5000),
   // What is in the backup file beside this JSON: the bytes of files/<id>, documents/<id> and covers/<courseId>.
   /** Their own folders on courses, and which folder each file and course material was in. */
   folders: rows(z.object({ id, courseId: id, name: text(80), position: z.number().int().min(0).max(1_000_000), color: z.enum(COURSE_COLORS).nullable().catch(null) }), 2000),

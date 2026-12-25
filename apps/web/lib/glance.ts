@@ -1,4 +1,5 @@
-// What the widget on the phone's Home screen shows: the next class, the next study session and the next exam.
+// What the widgets on the phone's Home screen show. There are five: the day (the next class, study session and exam), a countdown to
+// the next exam, the focus timer, the week, and buttons that open parts of ZANORA.
 //
 // The widget has no way to ask the server, and nothing runs on the phone while ZANORA is closed. So the page works out in
 // advance, for two weeks, all that the widget will say and when: a list of "frames", each of which holds from its time until the
@@ -28,7 +29,35 @@ export interface GlanceWords {
   date: (ymd: string) => string;
   /** "Thursday, 24 December", at the top of a tall widget. */
   heading: (ymd: string) => string;
+  /** For the widgets an app from before 2.0 does not have; without it, only the day is worked out. */
+  more?: MoreWords;
 }
+export interface MoreWords {
+  /** "3 days". */
+  days: (n: number) => string;
+  /** One or two letters, or a short name. */
+  dayName: (ymd: string) => string;
+  /** "This week", and "5 h 30 min" of study in it, or that nothing is planned. */
+  week: string;
+  length: (minutes: number) => string;
+  noStudy: string;
+  /** The focus timer: its name, what is written while it runs ("Now · until {time}"), and what the phone says when the time is up. */
+  focus: { title: string; what: string; until: string; stop: string; up: string; body: string; quiet: boolean; lengths: { minutes: number; name: string }[] };
+  /** The buttons, in the order of BUTTONS. */
+  buttons: string[];
+  skins: Skins;
+}
+
+/** The five, by the names the app knows them by. */
+export const WIDGETS = ['day', 'count', 'focus', 'week', 'quick'] as const;
+export type Widget = (typeof WIDGETS)[number];
+/** The colours each can have (the day is of glass, light or dark as the phone is). In the app: res/drawable/skin_*. */
+export const SKINS = ['violet', 'rose', 'sun', 'emerald', 'ocean', 'night'] as const;
+export type Skin = (typeof SKINS)[number];
+export type Skins = Record<Exclude<Widget, 'day'>, Skin>;
+export const USUAL_SKINS: Skins = { count: 'rose', focus: 'violet', week: 'emerald', quick: 'sun' };
+/** What the buttons open: see OPENS in components/app-start.tsx. */
+export const BUTTONS = ['search', 'courses', 'review', 'notes', 'alarm', 'planner'] as const;
 
 export const KINDS = ['class', 'study', 'exam'] as const;
 type Kind = (typeof KINDS)[number];
@@ -37,7 +66,22 @@ type Kind = (typeof KINDS)[number];
  * A frame is a row of numbers: when it starts, which of KINDS comes first, second and third ("120"), the heading, then label, title
  * and time for each of KINDS. The words are in `texts`, once each, and a frame has their places.
  */
-export interface Glance { v: 1; made: number; until: number; rtl: boolean; open: string; texts: string[]; frames: number[][] }
+export interface Glance { v: 1; made: number; until: number; rtl: boolean; open: string; texts: string[]; frames: number[][]; more?: More }
+/** For the other widgets. A number is a place in `texts`, unless it says otherwise. */
+export interface More {
+  skins: Skins;
+  /** When it starts; whether it is today or tomorrow (1); what is large, and small beside it; then for up to three: what it is, its name, its day, and how long there is left. */
+  exams: number[][];
+  /** For each of 20 days: when it starts, its name, the minutes planned, sessions done and in all, whether there is an exam (these are numbers), and the length of the seven days from it. */
+  week: number[][];
+  weekName: number;
+  /** Words: under the ring, and in the place of the next exam when there is none. */
+  today: string;
+  exam: string;
+  none: string;
+  focus: { title: string; what: string; until: string; stop: string; up: string; body: string; quiet: boolean; lengths: [number, string][] };
+  buttons: string[];
+}
 
 const DAYS = 14;
 const DAY = 86_400_000;
@@ -95,7 +139,7 @@ export function makeGlance(s: GlanceSource, w: GlanceWords, now = Date.now()): G
   const exams = due.filter((a) => EXAMS.includes(a.type));
   for (const a of exams.length ? exams : due) {
     const course = s.courses.find((c) => c.id === a.courseId)?.title;
-    const title = course && !a.title.toLowerCase().includes(course.toLowerCase()) ? `${w.rtl ? RTL + isolate(course) : course}: ${a.title}` : a.title;
+    const title = course && !a.title.toLowerCase().includes(course.toLowerCase()) ? w.rtl ? RTL + isolate(`${course}: ${a.title}`) : `${course}: ${a.title}` : a.title;
     things.exam.push(a.time ? thing(w.type(a.type), title, a.date, toMin(a.time), toMin(a.time) + EXAM_MINUTES) : thing(w.type(a.type), title, a.date, 0, 1440, false));
   }
   for (const k of KINDS) things[k].sort((a, b) => a.start - b.start || a.end - b.end);
@@ -137,8 +181,51 @@ export function makeGlance(s: GlanceSource, w: GlanceWords, now = Date.now()): G
     ];
     if (frames.at(-1)?.slice(1).join() !== frame.slice(1).join()) frames.push(frame);
   }
-  return { v: 1, made: now, until, rtl: w.rtl, open: said(w), texts, frames };
+  return { v: 1, made: now, until, rtl: w.rtl, open: said(w), texts, frames, ...(w.more ? { more: more(w.more) } : {}) };
+
+  function more(m: MoreWords): More {
+    const counts: number[][] = [];
+    for (const at of [...times].sort((a, b) => a - b)) {
+      const day = dayIn(at, zone);
+      const next = things.exam.filter((t) => t.end > at).slice(0, 3);
+      const left = (t: Thing) => {
+        const n = Math.max(0, daysBetween(day, t.day));
+        return n === 0 ? w.today : n === 1 ? w.tomorrow : m.days(n);
+      };
+      const first = next[0];
+      // "3" large and "days" small. Where a language says it in one word (Arabic: two days), or it is today, the word is large.
+      const [, number, rest] = /^\D{0,2}?(\d+)\s*(.*)$/.exec(first ? left(first).replace(MARKS, '') : '') ?? [];
+      const frame = [
+        at, first && daysBetween(day, first.day) <= 1 ? 1 : 0, place(!first ? '' : number ?? left(first)), place(rest ?? ''),
+        ...next.flatMap((t) => [place(t.label), place(t.title), place([w.weekday(t.day), w.date(t.day), t.from && clock(t.from)].filter(Boolean).join(' · ')), place(left(t))]),
+      ];
+      if (counts.at(-1)?.slice(1).join() !== frame.slice(1).join()) counts.push(frame);
+    }
+    const planned = Array.from({ length: WEEK_DAYS }, (_, i) => {
+      const day = addDays(today, i);
+      const items = s.plan.items.filter((x) => x.date === day);
+      return { day, minutes: items.reduce((sum, x) => sum + x.minutes, 0), done: items.filter((x) => x.done).length, all: items.length, exam: things.exam.some((t) => t.day === day) };
+    });
+    return {
+      skins: m.skins,
+      exams: counts,
+      week: planned.map((d, i) => {
+        const sum = planned.slice(i, i + 7).reduce((n, x) => n + x.minutes, 0);
+        return [moment(d.day, 0, zone), place(m.dayName(d.day)), d.minutes, d.done, d.all, d.exam ? 1 : 0, place(sum ? m.length(sum) : m.noStudy)];
+      }),
+      weekName: place(m.week),
+      today: w.today,
+      exam: w.labels.exam,
+      none: w.none.exam,
+      focus: { ...m.focus, lengths: m.focus.lengths.map((x) => [x.minutes, x.name]) },
+      buttons: m.buttons,
+    };
+  }
 }
+/** Two weeks, and a week from the last of them. */
+const WEEK_DAYS = DAYS + 6;
+/** What keeps a number in its place between right-to-left words. */
+const MARKS = /[\u200e\u200f\u2066-\u2069]/g;
 
 const said = (w: GlanceWords) => (w.rtl ? RTL + w.open : w.open);
 
@@ -148,9 +235,22 @@ function says(g: Glance, now: number, until: number) {
   return g.frames.slice(Math.max(0, current)).filter((f) => f[0]! < until).map((f, i) => [i ? f[0] : 0, f[1], ...f.slice(2).map((n) => g.texts[n])]);
 }
 
+/** The same for the other widgets. */
+function saysMore(g: Glance, now: number, until: number) {
+  const m = g.more;
+  if (!m) return null;
+  const from = (list: number[][]) => list.slice(Math.max(0, list.findLastIndex((f) => f[0]! <= now))).filter((f) => f[0]! < until);
+  return [
+    m.skins, m.focus, m.buttons, m.today, m.exam, m.none, g.texts[m.weekName],
+    from(m.exams).map((f, i) => [i ? f[0] : 0, f[1], ...f.slice(2).map((n) => g.texts[n])]),
+    from(m.week).map((d) => [d[0], g.texts[d[1]!], ...d.slice(2, 6), g.texts[d[6]!]]),
+  ];
+}
+
 /** Whether what the phone has still says the right thing for the next week, with days to spare after it. */
 export function stillRight(had: Glance | null, wanted: Glance, now = Date.now()): boolean {
   if (!had || had.rtl !== wanted.rtl || had.open !== wanted.open || had.until < now + 10 * DAY) return false;
   const until = now + 7 * DAY;
-  return JSON.stringify(says(had, now, until)) === JSON.stringify(says(wanted, now, until));
+  const all = (g: Glance) => JSON.stringify([says(g, now, until), saysMore(g, now, until)]);
+  return all(had) === all(wanted);
 }

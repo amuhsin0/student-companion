@@ -63,6 +63,15 @@ const assessmentFields = {
   /** Share of the course grade, 0–100. */
   weightPercent: z.number().int().min(0).max(100).nullish(),
 };
+/** How a finished exam or assignment went, from bad (1) to excellent (5). */
+export const RATINGS = [1, 2, 3, 4, 5] as const;
+/** A mark such as 17.5 out of 20. */
+const points = (min: number) => z.number().min(min).max(10_000).transform((n) => Math.round(n * 100) / 100);
+const result = {
+  rating: z.literal([...RATINGS]).nullable(),
+  mark: points(0).nullable(),
+  markOf: points(0.01).nullable(),
+};
 export const AssessmentInput = z.object({
   courseId: z.uuid(),
   ...assessmentFields,
@@ -70,7 +79,13 @@ export const AssessmentInput = z.object({
   done: assessmentFields.done.default(false),
 });
 export type AssessmentInput = z.infer<typeof AssessmentInput>;
-export const AssessmentPatch = z.object(assessmentFields).partial();
+/** Saying how it went also says it is finished; saying it is not finished takes that back. */
+export const AssessmentPatch = z
+  .object({ ...assessmentFields, ...result })
+  .partial()
+  .refine((a) => (a.mark == null) === (a.markOf == null), { message: 'Give the mark and what it is out of, or neither', path: ['markOf'] })
+  .refine((a) => a.mark == null || a.markOf == null || a.mark <= a.markOf, { message: 'The mark is more than it is out of', path: ['mark'] })
+  .refine((a) => a.done !== false || (a.rating == null && a.mark == null), { message: 'Finish it first', path: ['done'] });
 export type AssessmentPatch = z.infer<typeof AssessmentPatch>;
 
 /** A weekly class (weekday) or a dated event (date). No start/end means all day: no study that day. */

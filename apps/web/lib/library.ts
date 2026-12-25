@@ -23,9 +23,9 @@ export interface Mistake {
 }
 type Labels = { courseId?: string | null; topicId?: string | null };
 
-export function libraryApi(universityId: string) {
+export function libraryApi(universityId: string, quick = false) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
-    api<T>(`/library${path}`, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    api<T>(`/library${path}`, { method, universityId, quick, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return {
     summary: () => call<LibrarySummary>(''),
     notes: () => call<NoteListItem[]>('/notes'),

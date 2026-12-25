@@ -97,7 +97,7 @@ export function Topics({ c, client, run, busy }: { c: CourseDetail; client: Cour
         <div className="border-t border-line">
           <AddTopicOrLecture busy={busy} onAdd={(title, kind) => run(() => client.addTopic(c.id, title, kind))} />
           {c.topics.length > 1 && (
-            <button type="button" onClick={() => setArranging(!arranging)} aria-pressed={arranging} className="mx-3 mb-3 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline">
+            <button type="button" onClick={() => setArranging(!arranging)} aria-pressed={arranging} className="tap-more mx-3 mb-3 inline-flex items-center gap-1 text-xs font-medium text-blue hover:underline">
               <PencilLine size={15} aria-hidden />{arranging ? ts.arrangeDone : ts.arrange}
             </button>
           )}

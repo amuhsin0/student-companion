@@ -4,7 +4,9 @@
 // the plan. It is kept on this device by the time it ends, not by counting seconds, so it is still right after the phone slept,
 // the tab was closed or the page was reloaded.
 import { useSyncExternalStore } from 'react';
-import { phoneKnowsTimer, phoneRings, tellPhone, tellPhoneOnTap } from './alarm';
+import { endRan, nextRan, phoneKnowsTimer, phoneRings, tellPhone, tellPhoneOnTap, tookRan } from './alarm';
+import { toMin } from './dates';
+import { currentUniversity } from './me';
 import { addDays, isMissing, plannerApi, type PlanItem } from './planner';
 import { loadProgress } from './progress';
 import { readySound } from './sounds';
@@ -57,6 +59,7 @@ function set(next: FocusState, keep = true) {
     }
   }
   clearTimeout(timer);
+  if (next.phase === 'running' && keep) endRan(next.endsAt);
   if (next.phase === 'running') timer = setTimeout(check, Math.max(0, next.endsAt - Date.now()));
   void holdScreen(needsScreen());
   if (keep) tellPhone();
@@ -174,6 +177,54 @@ export function finishFocus() {
   set({ phase: 'ended', kind: 'focus', target: state.target, startedAt: state.startedAt, minutes, early: true });
 }
 
+/**
+ * Takes over what was done on the Home screen with ZANORA closed: a timer that was started there is shown here as it runs, or, when it
+ * is over, can be kept in the plan; one that was stopped there is stopped. One by one: what waits here to be kept comes first.
+ * `studying`: its name, unless a session of the plan was due then.
+ */
+export async function takeRan(studying: string): Promise<void> {
+  for (let ran = nextRan(); ran; ran = nextRan()) {
+    const { from, at, stop } = ran;
+    if (stop && state.phase === 'running' && state.endsAt === at) {
+      const minutes = Math.floor((state.totalMs - (at - stop)) / 60_000);
+      const { kind, target, startedAt } = state;
+      tookRan(ran);
+      set(kind === 'break' ? IDLE : { phase: 'ended', kind, target, startedAt, minutes, early: true });
+      continue;
+    }
+    const over = stop || (at <= Date.now() ? at : 0);
+    const minutes = Math.round((stop ? Math.floor : Math.ceil)(((over || at) - from) / 60_000));
+    // The page's own that it has no more, or one that is long over.
+    if (!from || (over && (minutes < 1 || Date.now() - over > RAN_KEPT))) {
+      tookRan(ran);
+      continue;
+    }
+    if (!isFree()) return;
+    const who = owner;
+    const target = await whatWasDue(from, studying);
+    const now = nextRan();
+    // Meanwhile it was taken over, or something else was started.
+    if (owner !== who || !isFree() || now?.id !== ran.id || now.stop !== stop) return;
+    tookRan(ran);
+    if (!over) set({ phase: 'running', kind: 'focus', target, startedAt: from, totalMs: at - from, endsAt: at });
+    else if (canKeep({ target, minutes })) set({ phase: 'ended', kind: 'focus', target, startedAt: from, minutes, early: !!stop });
+  }
+}
+const RAN_KEPT = 36 * 3_600_000;
+
+/** The session of the plan that was due when a timer was started, or a few minutes later. */
+async function whatWasDue(at: number, studying: string): Promise<FocusTarget> {
+  const uni = await currentUniversity().catch(() => null);
+  const anything = { uni, title: studying };
+  if (!uni) return anything;
+  const plan = await plannerApi(uni).plan().catch(() => null);
+  if (!plan) return anything;
+  const then = clockIn(plan.settings.timezone, at);
+  const m = toMin(then.start);
+  const due = plan.items.find((x) => x.date === then.date && !x.done && toMin(x.start) - 10 <= m && m < toMin(x.start) + x.minutes);
+  return due ? { uni, title: due.title, itemId: due.id, courseId: due.courseId } : anything;
+}
+
 export const closeFocus = () => set(IDLE);
 
 /** A session of the plan can be ticked off however long it took; other study counts from five minutes. */
@@ -255,6 +306,7 @@ const setPanel = (next: typeof panel) => {
 };
 /** Over, with nothing in it to save: only a message is left, which gives way to a new timer. */
 const nothingToKeep = () => state.phase === 'ended' && state.kind === 'focus' && !canKeep(state);
+const isFree = () => state.phase === 'idle' || state.phase === 'saved' || state.kind === 'break' || nothingToKeep();
 /** Opens the timer: to set one, or, when one is going, to look at it. */
 export const openFocus = (draft: FocusDraft = {}) => {
   if (nothingToKeep()) set(IDLE);
@@ -272,7 +324,7 @@ export const closeFocusPanel = () => {
  * only a break gives way. Says whether it started.
  */
 export function startNow(target: FocusTarget, minutes: number): boolean {
-  const free = state.phase === 'idle' || state.phase === 'saved' || state.kind === 'break' || nothingToKeep();
+  const free = isFree();
   if (free) startFocus(target, minutes);
   openFocus();
   return free;

@@ -3,11 +3,12 @@
 import { ArrowRight, GraduationCap, Plus, SlidersHorizontal, X } from '@/components/icons';
 import Link from 'next/link';
 import { useState } from 'react';
+import { ResultBadge, ResultBox } from '@/components/exam-result';
 import { useI18n } from '@/components/i18n-provider';
 import { DoneBox, PanelHead } from '@/components/ui';
 import { celebrate } from '@/lib/celebrate';
 import { useFound } from '@/lib/find';
-import { type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
+import { addDays, type Assessment, type Course, type FixedEvent, type Plan, type PlannerApi } from '@/lib/planner';
 
 type Tab = 'courses' | 'deadlines' | 'timetable' | 'hours';
 const TABS: Tab[] = ['courses', 'deadlines', 'timetable', 'hours'];
@@ -22,7 +23,7 @@ interface Props {
   assessments: Assessment[];
   fixed: FixedEvent[];
   busy: boolean;
-  act: (fn: () => Promise<unknown>) => Promise<void>;
+  act: (fn: () => Promise<unknown>) => Promise<boolean>;
 }
 
 /** Everything the planner plans from. Each change rebuilds the plan. */
@@ -142,8 +143,10 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
   const course = own.find((c) => c.id === courseId) ?? own[0];
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [weight, setWeight] = useState('');
+  const [rating, setRating] = useState<string | null>(null);
   if (!courses.length) return <p className="text-muted">{u.addCourseFirst}</p>;
-  const upcoming = assessments.filter((a) => a.date >= plan.today);
+  // Also the one they are saying how it went for, and those of the last two weeks that are not finished.
+  const upcoming = assessments.filter((a) => a.date >= plan.today || a.id === rating || (!a.done && a.date >= addDays(plan.today, -14)));
   return (
     <div className="space-y-4">
       {!own.length ? (
@@ -202,16 +205,20 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
       </form>}
       <ul className="space-y-2">
         {upcoming.map((a) => (
-          <li key={a.id} data-thing={`due-${a.id}`} className="flex items-start gap-3 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
+          <li key={a.id} data-thing={`due-${a.id}`} className="flex flex-wrap items-start gap-3 rounded-xl border border-line px-3 py-2 transition-colors hover:border-blue/30">
             <span className="mt-0.5">
               <DoneBox
                 size="sm" done={a.done} disabled={busy}
                 label={fill(a.done ? t.dashboard.markNotDone : t.dashboard.markDone, { title: a.title })}
-                onToggle={(el) => { if (!a.done) celebrate(el, { count: 12, power: 0.6 }); void act(() => client.setAssessmentDone(a.id, !a.done)); }}
+                onToggle={(el) => {
+                  if (!a.done) celebrate(el, { count: 12, power: 0.6 });
+                  setRating(a.done ? null : a.id);
+                  void act(() => client.setAssessmentDone(a.id, !a.done));
+                }}
               />
             </span>
             <div className="min-w-0 flex-1">
-              <p className={a.done ? 'text-muted line-through' : 'font-medium text-ink'}><bdi>{a.title}</bdi></p>
+              <p className={a.done && !a.rating && a.mark == null ? 'text-muted line-through' : 'font-medium text-ink'}><bdi>{a.title}</bdi></p>
               <p className="text-xs text-muted">
                 {parts([
                   a.weightPercent != null ? `${t.planner.types[a.type] ?? a.type} (${a.weightPercent}%)` : t.planner.types[a.type] ?? a.type,
@@ -220,8 +227,10 @@ function Deadlines({ client, plan, courses, assessments, busy, act }: Props) {
                   courses.find((c) => c.id === a.courseId)?.title ?? '',
                 ])}
               </p>
+              {a.done && <p className="mt-1"><ResultBadge exam={a} open={rating === a.id} onOpen={() => setRating(rating === a.id ? null : a.id)} /></p>}
             </div>
             {a.official ? <OfficialBadge /> : <button aria-label={fill(u.deleteAria, { title: a.title })} onClick={() => act(() => client.removeAssessment(a.id))} className="text-muted hover:text-error"><X size={18} /></button>}
+            {a.done && rating === a.id && <ResultBox exam={a} busy={busy} save={(how) => act(() => client.setResult(a.id, how))} onClose={() => setRating(null)} />}
           </li>
         ))}
         {!upcoming.length && <p className="text-muted">{u.noUpcoming}</p>}

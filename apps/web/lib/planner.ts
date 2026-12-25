@@ -53,7 +53,13 @@ export interface Course {
   topics: { id: string; title: string; status: 'new' | 'studied' | 'mastered' }[];
 }
 
-export interface Assessment {
+/** What is handed in, not sat. */
+export const HAND_IN = new Set(['assignment', 'project', 'report']);
+
+/** How a finished exam or assignment went: 1 (bad) to 5 (excellent), and the mark they got, when they said so. */
+export interface Result { rating: number | null; mark: number | null; markOf: number | null }
+
+export interface Assessment extends Partial<Result> {
   id: string;
   courseId: string;
   title: string;
@@ -84,10 +90,10 @@ export const PLAN_CHANGED = 'zanora-plan';
 /** Whether what was asked for is no longer there. */
 export const isMissing = (e: unknown) => (e as { status?: number } | null)?.status === 404;
 
-/** Calls the planner API in one university. */
-export function plannerApi(universityId: string) {
+/** Calls the planner API in one university. `quick`, as in the others: what this device has comes at once (see api() in lib/auth.ts). */
+export function plannerApi(universityId: string, quick = false) {
   const call = async <T>(path: string, method = 'GET', body?: unknown) => {
-    const r = await api<T>(`/planner${path}`, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const r = await api<T>(`/planner${path}`, { method, universityId, quick, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (method !== 'GET') window.dispatchEvent(new Event(PLAN_CHANGED));
     return r;
   };
@@ -112,7 +118,8 @@ export function plannerApi(universityId: string) {
         return await updateItem(it.id, { done });
       } catch (e) {
         if (!isMissing(e)) throw e;
-        const again = (await call<Plan>(`?from=${it.date}&to=${it.date}`)).items.find((x) => x.date === it.date && x.title === it.title && x.done !== done);
+        // From the server: what this device has is the plan it is no longer in.
+        const again = (await api<Plan>(`/planner?from=${it.date}&to=${it.date}`, { universityId })).items.find((x) => x.date === it.date && x.title === it.title && x.done !== done);
         if (!again) throw e;
         return updateItem(again.id, { done });
       }
@@ -128,6 +135,8 @@ export function plannerApi(universityId: string) {
     addAssessment: (a: Omit<Assessment, 'id' | 'done'>) => call<Assessment>('/assessments', 'POST', a),
     /** The student has finished it, or not after all. On an official course too. */
     setAssessmentDone: (id: string, done: boolean) => settles<Assessment>(`/assessments/${id}`, 'PATCH', { done }),
+    /** How it went, which also finishes it. */
+    setResult: (id: string, how: Partial<Result>) => settles<Assessment>(`/assessments/${id}`, 'PATCH', how),
     removeAssessment: (id: string) => settles(`/assessments/${id}`, 'DELETE'),
     fixedEvents: () => call<FixedEvent[]>('/fixed-events'),
     addFixedEvent: (f: Omit<FixedEvent, 'id'>) => call<FixedEvent>('/fixed-events', 'POST', f),

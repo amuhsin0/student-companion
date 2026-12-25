@@ -155,7 +155,7 @@ function Tutor({ uni }: { uni: string }) {
               {th.id === threadId && <span aria-hidden className="tone-violet absolute inset-y-1.5 start-0 w-1 rounded-full" />}
               <button onClick={() => open(th.id)} aria-current={th.id === threadId ? 'true' : undefined} className={`min-w-0 flex-1 rounded-xl px-3 py-2 text-start transition-colors ${th.id === threadId ? 'bg-ai/10 text-ink' : 'text-ink hover:bg-bg-subtle'}`}>
                 <span dir="auto" className="block truncate text-sm font-medium">{th.title}</span>
-                <span className="block truncate text-xs text-muted">{courseName(th.courseId)}</span>
+                <span dir="auto" className="block truncate text-xs text-muted">{courseName(th.courseId)}</span>
               </button>
               <button onClick={() => remove(th.id)} aria-label={fill(tu.deleteConversationAria, { title: th.title })} className="rounded-lg p-1.5 text-muted opacity-100 transition-colors hover:bg-error/10 hover:text-error md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"><Trash2 size={17} /></button>
             </li>

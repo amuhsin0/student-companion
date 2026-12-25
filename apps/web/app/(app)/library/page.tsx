@@ -62,8 +62,8 @@ interface Ctx {
 function Library({ uni }: { uni: string }) {
   const { t, plural, err } = useI18n();
   const tl = t.library;
-  const lib = useMemo(() => libraryApi(uni), [uni]);
-  const planner = useMemo(() => plannerApi(uni), [uni]);
+  const lib = useMemo(() => libraryApi(uni, true), [uni]);
+  const planner = useMemo(() => plannerApi(uni, true), [uni]);
   const [tab, setTab] = useState<Tab>('review');
   // Another screen can ask for a tab ("?tab=quizzes").
   useEffect(() => {
@@ -87,7 +87,7 @@ function Library({ uni }: { uni: string }) {
   }, [lib, tick, err]);
   useEffect(() => {
     planner.courses().then(setCourses).catch(() => setCourses([]));
-  }, [planner]);
+  }, [planner, tick]);
   useSynced(() => setTick((n) => n + 1));
   // Closing or reloading the page asks first while there is work to lose.
   useEffect(() => {
@@ -338,7 +338,7 @@ function Face({ back = false, hidden, label, children }: { back?: boolean; hidde
       <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${back ? 'tone-emerald' : 'tone-violet'}`} />
       <span aria-hidden className={`pointer-events-none absolute -end-10 -top-10 size-40 rounded-full blur-2xl ${back ? 'bg-success/10' : 'bg-ai/10'}`} />
       <div className="relative mb-4 flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>
+        <span dir="auto" className="truncate text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>
         <span className={`chip ${back ? 'bg-success/10 text-success' : 'bg-ai/10 text-ai'}`}>{back ? t.library.answer : t.library.question}</span>
       </div>
       <div className="relative flex flex-1 flex-col justify-center">{children}</div>
@@ -611,7 +611,7 @@ function QuizBuilder({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
                 </div>
               ))}
               {q.choices.length < 8 && (
-                <button type="button" onClick={() => set(i, { choices: [...q.choices, ''] })} className="text-xs font-medium text-blue hover:underline">{tl.addChoice}</button>
+                <button type="button" onClick={() => set(i, { choices: [...q.choices, ''] })} className="tap-more text-xs font-medium text-blue hover:underline">{tl.addChoice}</button>
               )}
             </fieldset>
             <input dir="auto" aria-label={fill(tl.explanationAria, { n: i + 1 })} placeholder={tl.explanationPlaceholder} value={q.explanation ?? ''} onChange={(e) => set(i, { explanation: e.target.value })} className="input w-full" />

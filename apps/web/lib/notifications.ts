@@ -3,6 +3,7 @@
 // Calls to the API's /notifications routes, and the unread count shown beside the bell.
 import { useEffect, useState } from 'react';
 import { api } from './auth';
+import { SYNCED } from './changes';
 import { currentUniversity } from './me';
 
 export type NotificationKind = 'study' | 'exam' | 'assignment' | 'course' | 'ai_budget';
@@ -26,9 +27,9 @@ export interface NotificationPrefs {
 /** studyPaused: study reminders stopped by themselves, as several went unanswered. */
 export interface SavedPrefs extends NotificationPrefs { timezone: string; studyPaused: boolean }
 
-export function notificationsApi(universityId: string) {
+export function notificationsApi(universityId: string, quick = false) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
-    api<T>(`/notifications${path}`, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    api<T>(`/notifications${path}`, { method, universityId, quick, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return {
     list: (q: { unread?: boolean; before?: string; limit?: number } = {}) => {
       const p = new URLSearchParams();
@@ -72,7 +73,7 @@ function loadUnread(): Promise<void> {
   inFlight = (async () => {
     const uni = await currentUniversity();
     if (!uni) return;
-    const r = await notificationsApi(uni).count().catch(() => null);
+    const r = await notificationsApi(uni, true).count().catch(() => null);
     if (r) {
       unread = r.unread;
       listeners.forEach((f) => f(unread));
@@ -94,10 +95,12 @@ function startPolling() {
   const onVisible = () => document.visibilityState === 'visible' && void loadUnread();
   const onChange = () => void loadUnread();
   window.addEventListener(UNREAD_EVENT, onChange);
+  window.addEventListener(SYNCED, onChange);
   document.addEventListener('visibilitychange', onVisible);
   stopPolling = () => {
     window.clearInterval(timer);
     window.removeEventListener(UNREAD_EVENT, onChange);
+    window.removeEventListener(SYNCED, onChange);
     document.removeEventListener('visibilitychange', onVisible);
     stopPolling = null;
   };

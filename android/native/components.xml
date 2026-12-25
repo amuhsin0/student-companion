@@ -53,7 +53,7 @@
                 <data android:scheme="zanora" android:host="screen"/>
             </intent-filter>
         </activity>
-        <!-- The widget on the Home screen (android/native/Glance.java), and the page's way to put one there. -->
+        <!-- The widgets on the Home screen (android/native/Glance.java and Widgets.java), and the page's way to put one there. -->
         <receiver android:name=".GlanceWidget"
             android:exported="false"
             android:label="@string/glance_name">
@@ -64,6 +64,38 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/glance_widget"/>
+        </receiver>
+        <receiver android:name=".CountWidget"
+            android:exported="false"
+            android:label="@string/widget_count_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_count"/>
+        </receiver>
+        <receiver android:name=".FocusWidget"
+            android:exported="false"
+            android:label="@string/widget_focus_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_focus"/>
+        </receiver>
+        <receiver android:name=".WeekWidget"
+            android:exported="false"
+            android:label="@string/widget_week_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week"/>
+        </receiver>
+        <receiver android:name=".QuickWidget"
+            android:exported="false"
+            android:label="@string/widget_quick_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick"/>
         </receiver>
         <activity android:name=".AddWidgetActivity"
             android:exported="true"

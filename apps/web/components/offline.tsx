@@ -16,10 +16,9 @@ import { isOffline, onBackOnline, probe, useOffline } from '@/lib/network';
 import { keptNames, loadWaiting, onWaitingAdded, waitingFor } from '@/lib/offline-store';
 import { flush } from '@/lib/outbox';
 import { readAhead } from '@/lib/read-ahead';
-import { keepPages, watched } from '@/lib/worker';
+import { keepPages, WARM_KEY, watched } from '@/lib/worker';
 import { useI18n } from './i18n-provider';
 
-const WARM_KEY = 'zanora-warm';
 const HOUR = 3_600_000;
 
 /** This version of the app: the name of its first script, which changes with every new version. */

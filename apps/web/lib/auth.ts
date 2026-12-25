@@ -1,7 +1,8 @@
 // The access token lives only in memory; the refresh token is an httpOnly cookie
 // the browser sends to the API's /auth routes, which this code never sees.
-import { canView, connectChanges, save, view } from './changes';
-import { API_URL, isOfflineError, offlineError, SAVED_HEADER, setOffline } from './network';
+import { atOnce, canView, changing, connectChanges, save, view } from './changes';
+import { API_URL, isOffline, isOfflineError, offlineError, SAVED_HEADER, setOffline } from './network';
+import { savedUser } from './offline-store';
 import { pendingIn, realIds } from './pending-ids';
 import { reportProblem } from './report';
 
@@ -101,22 +102,35 @@ async function dataOf(r: Response): Promise<unknown> {
 /**
  * Calls the API as the signed-in user, in a university when universityId is given. Without the internet, a change to the
  * person's own study data waits on this device and is answered as the server would (lib/changes.ts), and what is read has
- * the waiting changes in it. `queue: false`: fail instead.
+ * the waiting changes in it. `queue: false`: fail instead. `quick`: what this device has is answered at once, and the server
+ * asked meanwhile; the caller must read again when it says something else (useSynced).
  */
-export async function api<T>(path: string, init: RequestInit & { universityId?: string; queue?: boolean } = {}): Promise<T> {
-  const { queue, ...rest } = init;
+export async function api<T>(path: string, init: RequestInit & { universityId?: string; queue?: boolean; quick?: boolean } = {}): Promise<T> {
+  const { queue, quick, ...rest } = init;
   const uni = init.universityId;
   const method = (init.method ?? 'GET').toUpperCase();
   const body = init.body ?? undefined;
-  if (queue === false || typeof window === 'undefined' || (body !== undefined && typeof body !== 'string')) return (await dataOf(await apiResponse(path, rest))) as T;
+  if (queue === false || typeof window === 'undefined' || (body !== undefined && typeof body !== 'string')) {
+    const now = async () => dataOf(await apiResponse(path, rest));
+    return (await (method === 'GET' || !uni ? now() : changing(method, path, now))) as T;
+  }
   if (method !== 'GET') return (await save(method, path, uni, body, async (p, b) => dataOf(await apiResponse(p, { ...rest, body: b })))) as T;
   const at = realIds(path);
-  if (!uni || !canView(at)) return (await dataOf(await apiResponse(at, rest))) as T;
+  if (quick && uni) {
+    const had = await atOnce(at, uni);
+    if (had !== undefined) return had as T;
+  }
+  const sent = performance.now();
+  if (!uni) return (await dataOf(await apiResponse(at, rest))) as T;
+  if (!canView(at)) {
+    const r = await apiResponse(at, rest);
+    return (await view(at, uni, await dataOf(r), r.headers.has(SAVED_HEADER), sent)) as T;
+  }
   try {
     // Something made offline that the server does not have yet: only this device can show it.
     if (pendingIn(at)) throw offlineError();
     const r = await apiResponse(at, rest);
-    return (await view(at, uni, await dataOf(r), r.headers.has(SAVED_HEADER))) as T;
+    return (await view(at, uni, await dataOf(r), r.headers.has(SAVED_HEADER), sent)) as T;
   } catch (e) {
     const made = isOfflineError(e) ? await view(at, uni, undefined, true) : undefined;
     if (made === undefined) throw e;
@@ -124,8 +138,20 @@ export async function api<T>(path: string, init: RequestInit & { universityId?: 
   }
 }
 
+/**
+ * The app opens before its sign-in is renewed (components/auth-provider.tsx). What it asks for meanwhile waits for that, and not
+ * for longer than a server takes that answers at all.
+ */
+async function renewed(): Promise<void> {
+  if (accessToken || isOffline() || !savedUser()) return;
+  const out = await Promise.race([refreshSession().then((u) => !u, () => false), new Promise<false>((done) => setTimeout(() => done(false), 8000))]);
+  // Signed out since: the sign-in page is on its way.
+  if (out) throw Object.assign(new Error('API 401'), { status: 401, body: null });
+}
+
 /** As api(), but returns the response itself (for downloads). A FormData body is sent as multipart. */
 export async function apiResponse(path: string, init: RequestInit & { universityId?: string } = {}): Promise<Response> {
+  await renewed();
   const send = async (more?: Record<string, string>) => {
     let r: Response;
     try {

@@ -73,7 +73,8 @@
         get('open').hidden = false;
         get('again').className = 'second';
       }).catch(function () {});
-      window.addEventListener('online', function () { location.reload(); });
+      // The internet is back. Not at once: a reload would stop someone who is just leaving for another page.
+      window.addEventListener('online', function () { setTimeout(function () { if (navigator.onLine) location.reload(); }, 700); });
       var stars = '';
       for (var i = 0; i < 46; i++) stars += '<circle class="star" cx="' + (i * 83 % 390) + '" cy="' + (30 + i * 59 % 560) + '" r="' + (1 + i % 3 * .7) + '" style="animation-delay:-' + (i * .37 % 3).toFixed(2) + 's"/>';
       get('stars').innerHTML = stars;

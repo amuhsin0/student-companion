@@ -1,5 +1,6 @@
 // Calls to the API's /courses routes (My Courses) and the shapes they return.
 import { api, apiResponse } from './auth';
+import type { Result } from './planner';
 import { isWaitingId, keepFile, keepKey, keptFile, updateWaiting } from './offline-store';
 
 export type MyRole = 'admin' | 'lecturer' | 'student';
@@ -80,7 +81,7 @@ export interface CourseTopic { id: string; title: string; position: number; kind
 export interface Folder { id: string; courseId: string; name: string; color: CourseColor | null; position: number; count: number }
 /** A web page a person keeps on a course, under a name of their own. */
 export interface CourseLink { id: string; courseId: string; name: string; url: string; createdAt: string }
-export interface CourseAssessment { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[]; /** Whether they have finished it, on a course they study. */ done?: boolean }
+export interface CourseAssessment extends Partial<Result> { id: string; title: string; type: string; date: string; time: string | null; weightPercent: number | null; topicIds: string[]; /** Whether they have finished it, on a course they study. */ done?: boolean }
 export interface CourseSession { id: string; kind: string; weekday: number; start: string; end: string; location: string | null }
 export interface Person { id: string; email: string; displayName: string | null }
 export interface CourseDetail {
@@ -99,9 +100,9 @@ export interface Department { id: string; name: string; code: string }
 export interface CourseFields { title: string; code: string | null; term: string; difficulty: number; departmentId: string | null; color: CourseColor }
 export interface EnrollResult { added: string[]; already: string[]; notMembers: string[] }
 
-export function coursesApi(universityId: string) {
+export function coursesApi(universityId: string, quick = false) {
   const call = <T>(path: string, method = 'GET', body?: unknown) =>
-    api<T>(path, { method, universityId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    api<T>(path, { method, universityId, quick, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const c = (id: string) => `/courses/${id}`;
   return {
     list: (archived = false) => call<CourseSummary[]>(`/courses${archived ? '?archived=true' : ''}`),

@@ -1,7 +1,22 @@
 // The service worker (public/sw.js), which keeps the app's pages and the server's answers on this device.
 
-/** The pages kept for opening offline. */
+/** The pages kept for opening at once, and offline (the same list as SCREENS in public/sw.js). */
 const PAGES = ['/dashboard', '/planner', '/courses', '/library', '/progress', '/notifications', '/settings'];
+
+/** Remembers when the pages were last kept, and of which version (components/offline.tsx). */
+export const WARM_KEY = 'zanora-warm';
+
+/** Lets go of the kept pages, which are in another language than the one now chosen. They are kept anew soon after. */
+export async function dropPages(): Promise<void> {
+  try {
+    localStorage.removeItem(WARM_KEY);
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('zanora-shell')) continue;
+      const shell = await caches.open(name);
+      await Promise.all(PAGES.map((p) => shell.delete(new URL(p, window.location.origin).href)));
+    }
+  } catch { /* None are kept here. */ }
+}
 
 const late = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
 

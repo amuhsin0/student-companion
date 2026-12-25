@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { refreshSession, signOut, type SessionUser } from '@/lib/auth';
 import { flushChanges, forgetChanges, loadChanges, waitingChanges } from '@/lib/changes';
 import { isLang } from '@/lib/i18n/config';
@@ -10,6 +10,7 @@ import { forgetMe } from '@/lib/me';
 import { isOffline, isOfflineError, onBackOnline, setOffline } from '@/lib/network';
 import { forgetEverything, loadWaiting, rememberUser, savedUser, waitingFor } from '@/lib/offline-store';
 import { forgetSearches } from '@/lib/search-state';
+import { dropPages } from '@/lib/worker';
 import { useI18n } from './i18n-provider';
 import { MfaPrompt } from './mfa-prompt';
 import { OfflineSupport } from './offline';
@@ -25,12 +26,13 @@ export function useAuth() {
   return value;
 }
 
-/** How long the app waits for the server before opening with what this device saved. */
+/** How long the app waits for the server before it takes itself to be offline. */
 const PATIENCE_MS = 10_000;
 
 /**
- * Shows the app only to a signed-in user; anyone else goes to the sign-in page and comes back afterwards. Without the
- * internet, the person last signed in on this device sees what it saved, until the connection is back.
+ * Shows the app only to a signed-in user; anyone else goes to the sign-in page and comes back afterwards. The person last
+ * signed in on this device sees what it saved at once, while their sign-in is renewed: signed out since (on another device,
+ * say), they go to the sign-in page. Without the internet that is all there is, until the connection is back.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
@@ -38,13 +40,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { t, plural, lang } = useI18n();
 
+  // Before anything is painted, so the opening screen is not shown for a moment first.
+  useLayoutEffect(() => {
+    const saved = savedUser();
+    if (saved) setUser(saved);
+  }, []);
+
   useEffect(() => {
     let live = true;
     let settled = false;
     let stopWaiting = () => {};
     const toSignIn = () => router.replace(`/sign-in?returnTo=${encodeURIComponent(path)}`);
-    const signedIn = (u: SessionUser) => {
-      void rememberUser(u);
+    const signedIn = async (u: SessionUser) => {
+      const before = savedUser();
+      const kept = rememberUser(u);
+      if (before && before.id !== u.id) {
+        // Someone else signed in here since (in another tab): nothing of the person before may stay on the screen.
+        await kept;
+        window.location.reload();
+        return;
+      }
       // The language follows the person: one chosen on this device is saved on the account (for reminders and their
       // other devices); with none chosen here, the account's own is used, and failing that the one on screen is saved.
       const here = chosenLang();
@@ -53,13 +68,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else if (isLang(u.locale)) {
         rememberLang(u.locale);
         if (u.locale !== lang) {
+          await dropPages();
           window.location.reload();
           return;
         }
       } else {
         void saveLangOnAccount(lang);
       }
-      setUser(u);
+      setUser((now) => (now && now.email === u.email && now.displayName === u.displayName && now.isPlatformOwner === u.isPlatformOwner ? now : u));
     };
     /** Opens with what this device saved, and signs in properly once the connection is back. */
     const openOffline = () => {
@@ -72,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshSession().then((u) => {
           if (!live) return;
           stopWaiting();
-          if (u) signedIn(u);
+          if (u) void signedIn(u);
           else toSignIn();
         }, () => { /* Still out of reach: the next time the connection is back. */ });
       });
@@ -84,7 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!live) return;
       if (!u) return toSignIn();
       stopWaiting();
-      signedIn(u);
+      void signedIn(u);
     }, (e) => {
       settled = true;
       if (!live) return;

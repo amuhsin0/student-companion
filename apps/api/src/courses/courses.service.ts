@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import type { Tx } from '@sc/db';
 import type { Lang } from '@sc/planner';
 import { COVER_MAX_BYTES } from '@sc/schemas';
@@ -17,9 +17,10 @@ import type {
 import { AuditService } from '../common/audit.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
-import { sniff } from '../files/sniff.js';
+import { shownPhoto } from '../files/sniff.js';
 import { isClose, notifyStudents } from '../notifications/notify.js';
 import { dayText, notices } from '../notifications/phrases.js';
+import { NO_RESULT, RESULT } from '../planner/official.js';
 
 const notFound = () => new NotFoundException('Course not found');
 const toYmd = (d: Date) => d.toISOString().slice(0, 10);
@@ -77,7 +78,7 @@ export class CoursesService {
       });
       const progress = studying ? await tx.courseTopicProgress.findMany({ where: { topicId: { in: full.topics.map((t) => t.id) } } }) : [];
       const status = new Map(progress.map((p) => [p.topicId, p.status]));
-      const finished = new Set(studying ? (await tx.courseAssessmentDone.findMany({ where: { assessmentId: { in: full.assessments.map((a) => a.id) } }, select: { assessmentId: true } })).map((d) => d.assessmentId) : []);
+      const finished = new Map(studying ? (await tx.courseAssessmentDone.findMany({ where: { assessmentId: { in: full.assessments.map((a) => a.id) } }, select: { assessmentId: true, ...RESULT } })).map(({ assessmentId, ...how }) => [assessmentId, how]) : []);
       const staff = role !== 'student';
       // Everyone sees who teaches; only staff see the students.
       const roster = await tx.enrollment.findMany({
@@ -95,7 +96,7 @@ export class CoursesService {
         topics: full.topics.map((t) => ({
           id: t.id, title: t.title, position: t.position, kind: t.kind, parentId: t.parentId, ...(studying ? { status: status.get(t.id) ?? 'new' } : {}),
         })),
-        assessments: full.assessments.map((a) => ({ ...assessmentDto(a), ...(studying ? { done: finished.has(a.id) } : {}) })),
+        assessments: full.assessments.map((a) => ({ ...assessmentDto(a), ...(studying ? { done: finished.has(a.id), ...(finished.get(a.id) ?? NO_RESULT) } : {}) })),
         sessions: full.sessions.map(sessionDto),
         lecturers: roster.filter((r) => r.role === 'LECTURER').map((r) => r.user),
         ...(staff ? { students: roster.filter((r) => r.role === 'STUDENT').map((r) => ({ ...r.user, enrolledAt: r.createdAt })) } : {}),
@@ -141,9 +142,7 @@ export class CoursesService {
   setCover(id: string, file: { buffer: Buffer } | undefined) {
     if (!file) throw new BadRequestException('Choose a file to upload');
     if (file.buffer.length > COVER_MAX_BYTES) throw new PayloadTooLargeException('Cover photos can be up to 2 MB');
-    const type = sniff(file.buffer);
-    if (type?.kind !== 'photo' || type.mime === 'image/heic') throw new UnsupportedMediaTypeException('Choose a photo (JPG, PNG, WebP or GIF)');
-    const photo = { mime: type.mime, bytes: new Uint8Array(file.buffer) };
+    const photo = shownPhoto(file.buffer);
     return this.db.tx(async (tx) => {
       await this.editable(tx, id);
       const has = await tx.courseCover.findFirst({ where: { courseId: id }, select: { courseId: true } });

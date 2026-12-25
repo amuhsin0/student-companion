@@ -51,8 +51,8 @@ export default async function Home() {
             />
           ))}
         </div>
-        <Star className="sparkle pointer-events-none absolute left-[8%] top-28 size-5 text-gold" style={v({ '--t': '3.4s' })} />
-        <Star className="sparkle pointer-events-none absolute right-[6%] top-[42%] size-4 text-[#fde68a]" style={v({ '--t': '2.8s', '--d': '-1.4s' })} />
+        <Star className="sparkle pointer-events-none absolute end-[8%] top-28 size-5 text-gold" style={v({ '--t': '3.4s' })} />
+        <Star className="sparkle pointer-events-none absolute start-[2.5%] top-[42%] size-4 text-[#fde68a] max-lg:hidden" style={v({ '--t': '2.8s', '--d': '-1.4s' })} />
 
         <SiteHeader dark />
 

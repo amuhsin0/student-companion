@@ -132,7 +132,7 @@ export function CourseForm({ uni, course, start, personal, client, busy, onSave,
           {all && personal && !departments.length && (
             <div>
               <p className="text-sm font-medium text-ink">{co.department}</p>
-              <Link href="/settings" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue hover:underline"><Plus size={17} aria-hidden />{co.addDepartments}</Link>
+              <Link href="/settings?box=profile" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue hover:underline"><Plus size={17} aria-hidden />{co.addDepartments}</Link>
             </div>
           )}
           <Field id={`${id}-hard`} label={t.setup.difficulty}>

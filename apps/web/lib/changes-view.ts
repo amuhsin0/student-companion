@@ -7,7 +7,7 @@ import type { CourseAssessment, CourseDetail, CourseLink, CourseSession, CourseS
 import type { StudyFile, Storage } from './files';
 import type { Card, Grade, LibrarySummary, Mistake, Note, NoteListItem, Quiz, QuizListItem } from './library';
 import type { AppNotification } from './notifications';
-import type { Assessment, Course, FixedEvent, Plan, PlanItem } from './planner';
+import type { Assessment, Course, FixedEvent, Plan, PlanItem, Result } from './planner';
 import type { SearchIndex } from './search';
 import type { CourseDocument } from './tutor';
 
@@ -142,9 +142,9 @@ export function widePlan(now: Date): string {
 
 /**
  * The plan for some days out of the plans this device saved (newest first): each day from the newest one that has it.
- * "Today" and the time are worked out afresh, as the plan may have been saved days ago.
+ * "Today" and the time are worked out afresh, as the plan may have been saved days ago. `whole`: nothing unless they have every day.
  */
-export function planOf(saved: Plan[], from: string | null, to: string | null, now: Date): Plan | undefined {
+export function planOf(saved: Plan[], from: string | null, to: string | null, now: Date, whole = false): Plan | undefined {
   const head = saved[0];
   if (!head) return undefined;
   const { today, nowMinutes } = localNow(head.settings.timezone, now);
@@ -154,6 +154,7 @@ export function planOf(saved: Plan[], from: string | null, to: string | null, no
   for (let d = a, i = 0; d <= b && i < 400; d = addDays(d, 1), i++) {
     const has = saved.find((p) => p.from <= d && d <= p.to);
     if (has) items.push(...has.items.filter((x) => x.date === d));
+    else if (whole) return undefined;
   }
   return { ...head, today, nowMinutes, from: a, to: b, items };
 }
@@ -207,10 +208,10 @@ export function rowFor(kind: Kind, ids: string[], body: Body | null, at: { id: s
     case 'item': return was && { ...was, ...itemChange(was as Partial<PlanItem>, b) };
     case 'own+': return { id, title: text(b.title), difficulty: b.difficulty ?? 3, official: false, topics: [] };
     case 'ownTopic+': return { id, courseId: ids[0], title: text(b.title), status: b.status ?? 'new' };
-    case 'due+': return { id, courseId: b.courseId, title: text(b.title), type: b.type, date: b.date, time: orNull(b.time), topicIds: b.topicIds ?? [], done: b.done ?? false, weightPercent: orNull(b.weightPercent) };
+    case 'due+': return { id, courseId: b.courseId, title: text(b.title), type: b.type, date: b.date, time: orNull(b.time), topicIds: b.topicIds ?? [], done: b.done ?? false, weightPercent: orNull(b.weightPercent), rating: null, mark: null, markOf: null };
     case 'event+': return { id, title: text(b.title), kind: b.kind, weekday: orNull(b.weekday), date: orNull(b.date), start: orNull(b.start), end: orNull(b.end), travelMinutes: b.travelMinutes ?? 0 };
     case 'topic+': return { id, title: text(b.title), position: b.position ?? 0, kind: b.kind ?? 'topic', parentId: b.kind === 'lecture' ? null : orNull(b.parentId) };
-    case 'exam+': return { id, title: text(b.title), type: b.type, date: b.date, time: orNull(b.time), weightPercent: orNull(b.weightPercent), topicIds: b.topicIds ?? [] };
+    case 'exam+': return { id, title: text(b.title), type: b.type, date: b.date, time: orNull(b.time), weightPercent: orNull(b.weightPercent), topicIds: b.topicIds ?? [], done: false, rating: null, mark: null, markOf: null };
     case 'class+': return { id, kind: b.kind ?? 'lecture', weekday: b.weekday, start: b.start, end: b.end, location: orNull(text(b.location)) };
     case 'link+': return { id, courseId: ids[0], name: text(b.name), url: text(b.url), createdAt: at.now };
     case 'folder+': return { id, courseId: ids[0], name: text(b.name), color: orNull(b.color), position: 0, count: 0 };
@@ -468,6 +469,10 @@ const by = (...keys: string[]) => (a: object, b: object) => {
 /** The fields a change gives, without the ones left out. */
 const given = <T extends object>(b: Body | null, ...keys: string[]) => Object.fromEntries(Object.entries(b ?? {}).filter(([k, v]) => keys.includes(k) && v !== undefined)) as Partial<T>;
 
+/** Finishing an exam or assignment, or saying how it went, as the server keeps it: a result finishes it, and one not finished has none. */
+const finished = (b: Body | null): Partial<Result & { done: boolean }> =>
+  b?.done === false ? { done: false, rating: null, mark: null, markOf: null } : { ...given<Result>(b, 'rating', 'mark', 'markOf'), ...(b?.done || b?.rating != null || b?.mark != null ? { done: true } : {}) };
+
 function showPlan(plan: Plan, cs: Change[]): Plan {
   const inside = (d: string) => d >= plan.from && d <= plan.to;
   let items = plan.items;
@@ -520,7 +525,7 @@ function showDetail(d: CourseDetail, cs: Change[]): CourseDetail {
     }
     // Finished, or not after all: on an official course this is the student's own mark on its exam or assignment.
     if (c.kind === 'due') {
-      if (d.studying) assessments = patch(assessments, course, given<CourseAssessment>(c.body, 'done'));
+      if (d.studying) assessments = patch(assessments, course, finished(c.body));
       continue;
     }
     if (course !== d.id) continue;
@@ -594,7 +599,7 @@ async function showDue(list: Assessment[], cs: Change[], look: Look): Promise<As
   let out = list;
   for (const c of cs) {
     const [id, sub] = idsOf(c);
-    const change = given<Assessment>(c.body, 'title', 'type', 'date', 'time', 'topicIds', 'done', 'weightPercent');
+    const change = { ...given<Assessment>(c.body, 'title', 'type', 'date', 'time', 'topicIds', 'weightPercent'), ...finished(c.body) };
     if (c.kind === 'due+') out = add(out, c.row);
     else if (c.kind === 'due') out = patch(out, id, change);
     else if (c.kind === 'due-') out = drop(out, id);

@@ -93,7 +93,7 @@ export function SoundPicker({ what, label, value, onChange, className = '' }: {
         <span aria-hidden className="tone-violet on-tone grid size-10 shrink-0 place-items-center rounded-xl"><Volume2 size={22} /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-muted">{label}</span>
-          <span className="block truncate text-sm font-bold text-ink"><bdi>{soundTitle(t, own, value)}</bdi></span>
+          <span dir="auto" className="block truncate text-sm font-bold text-ink">{soundTitle(t, own, value)}</span>
         </span>
         <ChevronDown size={18} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>

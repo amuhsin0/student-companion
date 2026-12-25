@@ -71,11 +71,20 @@ export * from './backup.js';
 export const Locale = z.enum(['en', 'ar', 'ckb', 'kmr']);
 export type Locale = z.infer<typeof Locale>;
 
-/** Settings › Profile, the school or university, and the app language. Any of them. An empty school removes it. */
+/** A profile photo as uploaded: the website sends one of about 640 px. */
+export const PHOTO_MAX_BYTES = 1024 * 1024;
+/** The year they study in: 1 to 7, and 8 for a postgraduate. */
+export const STUDY_YEARS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+const ownLine = z.string().trim().max(160).nullable().transform((s) => s || null).optional();
+
+/** Settings › Profile, and the app language. Any of them. An empty school, college or goal removes it. */
 export const ProfilePatch = z
   .object({
     displayName: z.string().trim().min(1).max(120).optional(),
-    school: z.string().trim().max(160).nullable().transform((s) => s || null).optional(),
+    school: ownLine,
+    college: ownLine,
+    studyYear: z.literal([...STUDY_YEARS]).nullable().optional(),
+    goal: ownLine,
     locale: Locale.optional(),
     emailDigest: z.boolean().optional(),
   })

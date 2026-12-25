@@ -139,7 +139,7 @@ export function Reader({ id, title, filename, pdf, at, load, onClose }: {
       <div className="flex h-full flex-col">
         <div className="flex items-center gap-1 border-b border-white/10 bg-[#16171b] p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           <Tool icon={X} label={t.common.close} onClick={onClose} />
-          <h2 className="min-w-0 flex-1 truncate px-1 text-sm font-semibold"><bdi>{title}</bdi></h2>
+          <h2 dir="auto" className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{title}</h2>
           {doc && (
             <>
               <PageBox page={page} count={count} label={tr.page} onGo={(n) => setJump({ n })} />

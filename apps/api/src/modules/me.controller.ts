@@ -1,12 +1,21 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Patch, Post, Res } from '@nestjs/common';
-import { DeleteAccount, ProfilePatch } from '@sc/schemas';
+import {
+  BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Patch, PayloadTooLargeException, Post, Put, Res, StreamableFile, UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { DeleteAccount, PHOTO_MAX_BYTES, ProfilePatch } from '@sc/schemas';
 import type { Response } from 'express';
+import { memoryStorage } from 'multer';
 import { NoTenant } from '../auth/decorators.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { DbService } from '../common/db.service.js';
 import { ctx } from '../common/request-context.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { EmailService } from '../email/email.service.js';
+import { shownPhoto } from '../files/sniff.js';
+
+/** What Settings › Profile shows and changes. */
+const PROFILE = { id: true, email: true, displayName: true, school: true, college: true, studyYear: true, goal: true, photoAt: true, locale: true, emailDigest: true } as const;
 
 @Controller('me')
 export class MeController {
@@ -23,7 +32,7 @@ export class MeController {
     return this.db.tx(async (tx) => {
       const row = await tx.user.findUniqueOrThrow({
         where: { id: ctx().userId },
-        select: { id: true, email: true, displayName: true, school: true, locale: true, emailDigest: true, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
+        select: { ...PROFILE, isPlatformOwner: true, authSubject: true, googleSubject: true, createdAt: true },
       });
       const { authSubject, googleSubject, ...user } = row;
       const memberships = await tx.membership.findMany({
@@ -38,7 +47,7 @@ export class MeController {
     });
   }
 
-  /** Their name, their school or university, the app language their plans, reminders and AI Tutor answers are written in, and whether they get the daily email. */
+  /** Their name, where and what they study, the app language their plans, reminders and AI Tutor answers are written in, and whether they get the daily email. */
   @NoTenant()
   @Patch()
   update(@Body(new ZodPipe(ProfilePatch)) body: ProfilePatch) {
@@ -48,12 +57,52 @@ export class MeController {
         data: {
           ...(body.displayName !== undefined ? { displayName: body.displayName } : {}),
           ...(body.school !== undefined ? { school: body.school } : {}),
+          ...(body.college !== undefined ? { college: body.college } : {}),
+          ...(body.studyYear !== undefined ? { studyYear: body.studyYear } : {}),
+          ...(body.goal !== undefined ? { goal: body.goal } : {}),
           ...(body.locale !== undefined ? { locale: body.locale } : {}),
           ...(body.emailDigest !== undefined ? { emailDigest: body.emailDigest } : {}),
         },
-        select: { id: true, email: true, displayName: true, school: true, locale: true, emailDigest: true },
+        select: PROFILE,
       }),
     );
+  }
+
+  /** Their profile photo: multipart/form-data with a "file" field. */
+  @NoTenant()
+  @Put('photo')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: PHOTO_MAX_BYTES + 1, files: 1, fields: 0 } }))
+  setPhoto(@UploadedFile() file: Express.Multer.File | undefined) {
+    if (!file) throw new BadRequestException('Choose a file to upload');
+    if (file.buffer.length > PHOTO_MAX_BYTES) throw new PayloadTooLargeException('Profile photos can be up to 1 MB');
+    const photo = shownPhoto(file.buffer);
+    const userId = ctx().userId!;
+    return this.db.tx(async (tx) => {
+      await tx.userPhoto.upsert({ where: { userId }, create: { userId, ...photo }, update: photo });
+      return tx.user.update({ where: { id: userId }, data: { photoAt: new Date() }, select: PROFILE });
+    });
+  }
+
+  @NoTenant()
+  @Delete('photo')
+  removePhoto() {
+    const userId = ctx().userId!;
+    return this.db.tx(async (tx) => {
+      await tx.userPhoto.deleteMany({ where: { userId } });
+      return tx.user.update({ where: { id: userId }, data: { photoAt: null }, select: PROFILE });
+    });
+  }
+
+  /** Seen by nobody but them. */
+  @NoTenant()
+  @Get('photo')
+  photo() {
+    return this.db.tx(async (tx) => {
+      const p = await tx.userPhoto.findUnique({ where: { userId: ctx().userId! } });
+      if (!p) throw new NotFoundException('No profile photo');
+      const bytes = Buffer.from(p.bytes);
+      return new StreamableFile(bytes, { type: p.mime, length: bytes.length });
+    });
   }
 
   /** Ends every session on every device, this one included. Nothing they saved is touched. */

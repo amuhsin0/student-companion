@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { NOTIFICATION_LOOK } from './notification-look';
 import { announceUnreadChange, notificationsApi, STUDY_LEADS, type NotificationPrefs, type SavedPrefs } from '@/lib/notifications';
 import { chooseSound, soundFor, useAlarms } from '@/lib/alarm';
+import { useSynced } from '@/lib/changes';
 import { usePush } from '@/lib/use-push';
 import { useI18n } from './i18n-provider';
 import { SoundPicker } from './sound-picker';
@@ -20,7 +21,7 @@ const USUAL_QUIET = { from: '22:00', to: '08:00' };
 export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: (p: SavedPrefs) => void }) {
   const { t, plural, err } = useI18n();
   const tp = t.notifications.prefs;
-  const client = useMemo(() => notificationsApi(uni), [uni]);
+  const client = useMemo(() => notificationsApi(uni, true), [uni]);
   const [p, setP] = useState<SavedPrefs | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +29,7 @@ export function NotificationSettings({ uni, onSaved }: { uni: string; onSaved?: 
     client.prefs().then((x) => { setP(x); setError(null); }).catch((e) => setError(err(e)));
   }, [client, err]);
   useEffect(load, [load]);
+  useSynced(load);
 
   /** Shows the change at once, and puts it back if it could not be saved. */
   const save = async (change: Partial<NotificationPrefs>) => {

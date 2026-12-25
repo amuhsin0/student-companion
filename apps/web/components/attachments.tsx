@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check, CloudUpload, Download, HardDrive, ImageIcon, ImagePlus, Mic, Music, Pause, PencilLine, Play, RotateCcw, Trash2, Upload, X } from '@/components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSynced } from '@/lib/changes';
 import type { Folder } from '@/lib/courses';
 import { clock, filesApi, openFile, rememberFile, saveName, saveToDevice, type FilesApi, type Place, type Storage, type StudyFile } from '@/lib/files';
 import { useWaiting } from '@/lib/offline-store';
@@ -107,7 +108,7 @@ export function Attachments({ uni, place, ready, name }: {
 }) {
   const { t, err, fill, date } = useI18n();
   const tf = t.files;
-  const client = useMemo(() => filesApi(uni), [uni]);
+  const client = useMemo(() => filesApi(uni, true), [uni]);
   const [files, setFiles] = useState<StudyFile[] | null>(place ? null : []);
   const [storage, setStorage] = useState<Storage | null>(null);
   const { sending, start, dismiss } = useSending();
@@ -142,6 +143,7 @@ export function Attachments({ uni, place, ready, name }: {
     setError(null);
     void load();
   }, [load, at]);
+  useSynced(() => void load());
   useEffect(() => onRecordingSaved((f) => {
     if ((f.courseId ?? f.noteId) !== here.current) return;
     // Kept on this device to upload later: shown at once (the list may not be readable offline).

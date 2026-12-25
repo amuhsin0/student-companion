@@ -63,7 +63,7 @@ export function MfaPrompt() {
           <p className="text-sm text-muted">{t.mfa.needSetup}</p>
           <div className="mt-5 flex justify-end gap-2">
             <button onClick={() => finish(false)} className="btn-ghost px-3 py-1.5 text-sm">{t.common.notNow}</button>
-            <Link href="/settings#two-step" onClick={() => finish(false)} className="btn-primary">{t.mfa.setUp}</Link>
+            <Link href="/settings?box=security" onClick={() => finish(false)} className="btn-primary">{t.mfa.setUp}</Link>
           </div>
         </>
       )}
@@ -99,7 +99,7 @@ export function MfaPrompt() {
             className="input mt-2 w-full text-center font-mono text-lg tracking-[0.3em]"
           />
           {error && <p className="mt-2 text-sm text-error" role="alert">{error}</p>}
-          <button type="button" onClick={() => { setRecovery(!recovery); setCode(''); setError(null); }} className="mt-3 text-xs text-blue hover:underline">
+          <button type="button" onClick={() => { setRecovery(!recovery); setCode(''); setError(null); }} className="tap-more mt-3 text-xs text-blue hover:underline">
             {recovery ? t.mfa.useApp : t.mfa.useRecovery}
           </button>
           <div className="mt-5 flex justify-end gap-2">

@@ -11,6 +11,7 @@ import { useTheme } from '@/lib/theme';
 import { useAuth } from './auth-provider';
 import { useI18n } from './i18n-provider';
 import { LanguageMenu } from './language-switcher';
+import { MyFace } from './my-face';
 import { NAV_ICONS } from './nav';
 
 function useSlug(): NavSlug | undefined {
@@ -57,6 +58,7 @@ export function DesktopTopBar() {
       <LanguageMenu iconOnly className="!size-10 !rounded-[13px]" />
       <ModeButton />
       <Link
+        prefetch
         href="/notifications"
         aria-label={unread ? fill(t.nav.labelUnread, { label: t.nav.items.notifications.label, n: unread }) : t.nav.items.notifications.label}
         className="relative grid size-10 place-items-center rounded-[13px] border border-line bg-bg-subtle text-ink transition-colors hover:border-blue/40"
@@ -64,8 +66,8 @@ export function DesktopTopBar() {
         <Bell size={21} aria-hidden />
         {unread > 0 && <span aria-hidden className="absolute end-2.5 top-2.5 size-2 rounded-full bg-spark ring-[3px] ring-surface-solid" />}
       </Link>
-      <Link href="/settings" aria-label={t.nav.items.settings.label} title={name} className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-fill-2 to-blue-fill text-sm font-bold text-white shadow-sm">
-        {name.slice(0, 1).toUpperCase()}
+      <Link prefetch href="/settings" aria-label={t.nav.items.settings.label} title={name} className="rounded-full">
+        <MyFace name={name} className="size-10 rounded-full bg-gradient-to-br from-fill-2 to-blue-fill text-sm shadow-sm" />
       </Link>
     </header>
   );

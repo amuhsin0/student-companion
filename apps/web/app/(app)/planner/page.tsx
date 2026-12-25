@@ -37,7 +37,7 @@ export default function PlannerPage() {
 }
 
 function Planner({ uni }: { uni: string }) {
-  const client = useMemo<PlannerApi>(() => plannerApi(uni), [uni]);
+  const client = useMemo<PlannerApi>(() => plannerApi(uni, true), [uni]);
   const { t, fill, day, time, dur, err } = useI18n();
   const p = t.planner;
   const [view, setView] = useState<View>('day');
@@ -105,10 +105,12 @@ function Planner({ uni }: { uni: string }) {
       try {
         await fn();
         await refresh();
+        return true;
       } catch (e) {
         // Changed somewhere else since this screen read it: it shows what is there now.
         if (isMissing(e)) await refresh();
         setError(err(e));
+        return false;
       } finally {
         setBusy(false);
       }

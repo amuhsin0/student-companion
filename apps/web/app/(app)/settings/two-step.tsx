@@ -107,7 +107,7 @@ export function TwoStep({ isAdmin }: { isAdmin: boolean }) {
               <div className="min-w-0 text-sm">
                 <p className="text-muted">{ts.key}</p>
                 <p dir="ltr" className="break-all font-mono text-ink">{setup.secret}</p>
-                <a href={setup.otpauthUrl} className="mt-2 inline-block text-xs text-blue hover:underline">{ts.openInApp}</a>
+                <a href={setup.otpauthUrl} className="tap-more mt-2 inline-block text-xs text-blue hover:underline">{ts.openInApp}</a>
               </div>
             </div>
             {codeField(ts.codeFromApp)}

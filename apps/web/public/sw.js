@@ -1,8 +1,9 @@
 // ZANORA's service worker: the app opens and reads without the internet, and push notifications show.
 //
 // What it keeps on the device, in caches of its own:
-// - zanora-shell: the pages (by address, without the query) and the offline page. Always fetched fresh when online; the
-//   kept copy is used offline, or when the server takes more than 6 seconds to answer.
+// - zanora-shell: the pages (by address, without the query) and the offline page. The app's own screens open from the kept
+//   copy at once, which is then brought up to date for the next time. Other pages are fetched fresh when online; the kept copy
+//   is used offline, or when the server takes more than 6 seconds to answer.
 // - zanora-static: the app's code and fonts (/_next/static/, whose names change with every version, so a kept copy never
 //   goes stale). Kept once fetched; the oldest go past 800 files.
 // - zanora-data: the server's answers to reading requests (GET /api/...), for each university, so the app shows what it
@@ -18,7 +19,7 @@ const DATA = 'zanora-data-v1';
 const KEEP = [SHELL, STATIC, DATA, 'zanora-files', 'zanora-sounds-v1'];
 const OFFLINE = '/offline.html';
 // Fetched again whenever this file changes, so raise the number when one of them does. The kept pages stay.
-const FIRST = { version: 3, files: [OFFLINE, '/icon-192.png', '/badge.png'] };
+const FIRST = { version: 4, files: [OFFLINE, '/icon-192.png', '/badge.png'] };
 const SAVED_HEADER = 'x-zanora-saved';
 // Requests whose answers are never kept: signing in, file contents, downloads and exports, the AI tutor, live streams.
 const NOT_KEPT = [/^\/api\/auth\//, /^\/api\/push\//, /\/parts\//, /\/file$/, /\/export/, /\/tutor/, /\/health$/, /\/events/, /\/stream/];
@@ -65,10 +66,47 @@ async function marked(saved) {
  */
 const copyOf = (fresh) => fresh.then((r) => r.clone());
 
-/** A page: fresh when online, else the kept copy, else the offline page. */
+/** The app's own screens. The page of one holds nothing of the person's: the app asks for that itself. */
+const SCREENS = ['/dashboard', '/planner', '/courses', '/library', '/progress', '/notifications', '/settings'];
+/** The code a page loads. */
+const codeOf = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g) || [])];
+/** Which version of the app a page is, and in which language. */
+const editionOf = (html) => (html.match(/<html[^>]*\blang="[^"]*"/) || [''])[0] + codeOf(html).sort().join();
+
+/** One of the app's screens: the kept one at once. The newest is kept meanwhile, with its code, and after an update the others too. */
+function screen(event, key, path) {
+  const fresh = fetch(event.request);
+  const copy = copyOf(fresh);
+  event.respondWith((async () => {
+    const saved = await (await caches.open(SHELL)).match(key);
+    if (saved) return saved;
+    try {
+      return await fresh;
+    } catch {
+      return (await caches.match(OFFLINE)) || Response.error();
+    }
+  })());
+  event.waitUntil((async () => {
+    const r = await copy;
+    if (r.status !== 200 || r.redirected || !typeOf(r).includes('text/html')) return;
+    const shell = await caches.open(SHELL);
+    const saved = await shell.match(key);
+    const html = await r.clone().text();
+    const updated = saved && editionOf(await saved.text()) !== editionOf(html);
+    if (updated) {
+      // The code first: a page must not be kept without it.
+      await keepCode(html);
+      await shell.put(key, r);
+      await warm(SCREENS.filter((p) => p !== path));
+    } else await shell.put(key, r);
+  })().catch(() => {}));
+}
+
+/** Any other page: fresh when online, else the kept copy, else the offline page. */
 function page(event) {
   const url = new URL(event.request.url);
   const key = url.origin + url.pathname;
+  if (SCREENS.includes(url.pathname)) return screen(event, key, url.pathname);
   const fresh = fetch(event.request);
   const copy = copyOf(fresh);
   event.waitUntil(
@@ -169,30 +207,36 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/sounds/') || ['image', 'font', 'manifest', 'style', 'script'].includes(req.destination)) asset(event);
 });
 
-/** Keeps the given pages, and the code they load, for opening offline. True when all of it is kept. */
+/** Keeps the code a page loads. True when all of it is kept. */
+async function keepCode(html) {
+  let all = true;
+  const cache = await caches.open(STATIC);
+  for (const file of codeOf(html)) {
+    if (await cache.match(file)) continue;
+    const got = await fetch(file).catch(() => null);
+    if (got && got.status === 200) await cache.put(file, got);
+    else all = false;
+  }
+  return all;
+}
+
+/** Keeps the given pages, and the code they load, for opening at once and offline. True when all of it is kept. */
 async function warm(pages) {
   let all = true;
   const shell = await caches.open(SHELL);
-  const cache = await caches.open(STATIC);
   for (const path of pages) {
     try {
       const url = new URL(path, self.location.origin);
       const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (r.status !== 200 || r.redirected || !typeOf(r).includes('text/html')) throw new Error('not the page');
-      const html = await r.clone().text();
-      await shell.put(url.origin + url.pathname, r);
-      for (const file of new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g) || [])) {
-        if (await cache.match(file)) continue;
-        const got = await fetch(file).catch(() => null);
-        if (got && got.status === 200) await cache.put(file, got);
-        else all = false;
-      }
+      if (await keepCode(await r.clone().text())) await shell.put(url.origin + url.pathname, r);
+      else all = false;
     } catch {
       // Kept next time.
       all = false;
     }
   }
-  await trim(cache, 800);
+  await trim(await caches.open(STATIC), 800);
   return all;
 }
 

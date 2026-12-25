@@ -1,47 +1,62 @@
 'use client';
 
-import { Check, Plus, University, X } from '@/components/icons';
+import { Plus, University, X } from '@/components/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { PanelHead, Skeleton } from '@/components/ui';
-import { api } from '@/lib/auth';
 import { coursesApi, type Department } from '@/lib/courses';
+import { Field, SaveRow, useSaving, type Me } from './profile';
 
 /**
- * Settings › My studies: the university or school they go to, and the departments they study in. The departments are the ones
- * their own courses can be put under, so they belong to the personal study space (`space`, null for someone without one).
+ * Settings › My studies: the university or school they go to, their college and year, and the departments they study in. The
+ * departments are the ones their own courses can be put under, so they belong to the personal study space (`space`, null for
+ * someone without one).
  */
-export function Studies({ school, space, version, onSaved }: { school: string | null; space: string | null; version: number; onSaved: () => void }) {
-  const { t, err } = useI18n();
+export function Studies({ me, space, version, onSaved }: { me: Me; space: string | null; version: number; onSaved: () => void }) {
+  const { t } = useI18n();
   const ts = t.settings;
-  const [name, setName] = useState(school ?? '');
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | { error: string }>('idle');
-  useEffect(() => setName(school ?? ''), [school]);
-  const changed = name.trim() !== (school ?? '');
+  const { user } = me;
+  const now = { school: user.school ?? '', college: user.college ?? '', year: user.studyYear ?? null };
+  const [f, setF] = useState(now);
+  // Put back from a backup, or changed on another device.
+  useEffect(() => setF({ school: user.school ?? '', college: user.college ?? '', year: user.studyYear ?? null }), [user.school, user.college, user.studyYear]);
+  const { state, save, touch } = useSaving(onSaved);
+  const set = (change: Partial<typeof f>) => { setF((x) => ({ ...x, ...change })); touch(); };
+  const changed = f.school.trim() !== now.school || f.college.trim() !== now.college || f.year !== now.year;
   return (
     <section className="card overflow-hidden">
       <PanelHead thing="set-studies" icon={University} tone="emerald" title={ts.studiesTitle} hint={ts.studiesHint} className="px-5 pt-5" />
-      <div className="space-y-5 px-5 pb-5 pt-4">
+      <div className="space-y-6 px-5 pb-5 pt-5">
         <form
-          onSubmit={async (e) => {
+          className="space-y-4"
+          onSubmit={(e) => {
             e.preventDefault();
-            setState('saving');
-            try {
-              await api('/me', { method: 'PATCH', body: JSON.stringify({ school: name.trim() || null }) });
-              setState('saved');
-              onSaved();
-            } catch (e) {
-              setState({ error: err(e) });
-            }
+            void save({ school: f.school.trim() || null, college: f.college.trim() || null, studyYear: f.year });
           }}
         >
-          <label htmlFor="school" className="block text-sm font-medium text-ink">{ts.school}</label>
-          <div className="mt-1 flex gap-2">
-            <input id="school" dir="auto" autoComplete="organization" maxLength={160} placeholder={ts.schoolPlaceholder} value={name} onChange={(e) => { setName(e.target.value); setState('idle'); }} className="input min-w-0 flex-1" />
-            <button disabled={!changed || state === 'saving'} className="btn-primary">{state === 'saving' ? t.common.saving : t.common.save}</button>
+          <Field id="school" label={ts.school}>
+            <input id="school" dir="auto" autoComplete="organization" maxLength={160} placeholder={ts.schoolPlaceholder} value={f.school} onChange={(e) => set({ school: e.target.value })} className="input w-full" />
+          </Field>
+          <Field id="college" label={ts.college}>
+            <input id="college" dir="auto" maxLength={160} placeholder={ts.collegePlaceholder} value={f.college} onChange={(e) => set({ college: e.target.value })} className="input w-full" />
+          </Field>
+          <div role="group" aria-labelledby="study-year">
+            <p id="study-year" className="text-sm font-semibold text-ink">{ts.year}</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {ts.years.map((label, i) => {
+                const on = f.year === i + 1;
+                return (
+                  <button
+                    key={label} type="button" aria-pressed={on} onClick={() => set({ year: on ? null : i + 1 })}
+                    className={`min-h-10 rounded-2xl border px-3.5 text-sm font-bold transition-all active:scale-95 ${on ? 'tone-emerald on-tone tone-shadow border-transparent text-white' : 'border-line bg-surface text-muted hover:border-blue/40 hover:text-ink'}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          {state === 'saved' && <p className="fade-in mt-1 inline-flex items-center gap-1 text-xs font-medium text-success" role="status"><Check size={16} aria-hidden />{t.common.saved}</p>}
-          {typeof state === 'object' && <p className="mt-1 text-xs text-error" role="alert">{state.error}</p>}
+          <SaveRow state={state} changed={changed} />
         </form>
         {space && <Departments uni={space} version={version} />}
       </div>
@@ -75,8 +90,9 @@ function Departments({ uni, version }: { uni: string; version: number }) {
   };
 
   return (
-    <div>
-      <label htmlFor="department" className="block text-sm font-medium text-ink">{ts.departments}</label>
+    <div className="border-t border-line pt-5">
+      <label htmlFor="department" className="block text-sm font-semibold text-ink">{ts.departments}</label>
+      <p className="mt-0.5 text-xs text-muted">{ts.departmentsHint}</p>
       {list === null ? (
         <Skeleton className="mt-2 h-9" />
       ) : list.length ? (

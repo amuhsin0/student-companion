@@ -11,7 +11,12 @@ const apiOrigin = process.env.API_ORIGIN?.replace(/\/+$/, '');
 const config: NextConfig = {
   poweredByHeader: false,
   // proxy.ts runs on /api/*, and Next.js buffers those request bodies; uploads can be 15 MB.
-  experimental: { proxyClientMaxBodySize: '16mb' },
+  experimental: {
+    proxyClientMaxBodySize: '16mb',
+    // The screens hold no data of their own (the browser asks the API for it), so one that was fetched stays good for as long as
+    // the app is open: changing screens then never waits for the internet. Changing the language loads everything again.
+    staleTimes: { dynamic: 86_400, static: 86_400 },
+  },
   async rewrites() {
     return apiOrigin ? [{ source: '/api/:path*', destination: `${apiOrigin}/:path*` }] : [];
   },

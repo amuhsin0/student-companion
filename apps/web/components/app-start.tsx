@@ -2,12 +2,26 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { find, type Target } from '@/lib/find';
+import { openAlarms, openFocus } from '@/lib/focus';
 import { currentUniversity } from '@/lib/me';
 import { announceUnreadChange, notificationsApi } from '@/lib/notifications';
 import { plannerApi } from '@/lib/planner';
 import { refreshAppPush } from '@/lib/push';
+import { openSearch } from '@/lib/search-state';
 
 const ZONE_KEY = 'sc:zone-set';
+
+const at = (target: Target) => () => find(target);
+/** What the widgets on the Home screen open (android/native/Widgets.java): /dashboard?open=search, say. Only these. */
+const OPENS: Record<string, () => void> = {
+  search: openSearch,
+  timer: () => openFocus(),
+  alarm: () => openAlarms(),
+  review: at({ page: 'library', tab: 'review' }),
+  notes: at({ page: 'library', tab: 'notes' }),
+  exams: at({ page: 'planner', setup: 'deadlines' }),
+};
 
 /** Small things done quietly when the app opens, whichever screen it opens on. */
 export function AppStart() {
@@ -42,6 +56,15 @@ export function AppStart() {
       await Promise.allSettled(ids.map((id) => client.read(id)));
       announceUnreadChange();
     })();
+  }, [path]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const what = url.searchParams.get('open');
+    if (what === null) return;
+    url.searchParams.delete('open');
+    window.history.replaceState(window.history.state, '', url);
+    if (Object.hasOwn(OPENS, what)) OPENS[what]!();
   }, [path]);
 
   return null;

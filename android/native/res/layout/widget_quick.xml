@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Buttons that open parts of ZANORA, in one row or two. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/skin_sun" android:clipToOutline="true" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:orientation="vertical">
+    <LinearLayout android:id="@+id/widget_row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false"></LinearLayout>
+    <LinearLayout android:id="@+id/widget_row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false"></LinearLayout>
+</LinearLayout>
+</FrameLayout>

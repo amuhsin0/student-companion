@@ -11,6 +11,7 @@ import { useAuth } from '@/components/auth-provider';
 import { ChartStart } from '@/components/chart-start';
 import { FirstSteps } from '@/components/first-steps';
 import { FocusBox } from '@/components/focus-box';
+import { HowItWent } from '@/components/how-it-went';
 import { useI18n } from '@/components/i18n-provider';
 import { NOTIFICATION_LOOK } from '@/components/notification-look';
 import { ReminderPrompt } from '@/components/reminder-prompt';
@@ -22,7 +23,7 @@ import { onFocusSaved, openFocus } from '@/lib/focus';
 import { libraryApi, type LibrarySummary } from '@/lib/library';
 import { currentUniversity, getMe } from '@/lib/me';
 import {
-  addDays, fromMin, isMissing, plannerApi, toMin, weekday,
+  HAND_IN, addDays, fromMin, isMissing, plannerApi, toMin, weekday,
   type Assessment, type Course, type FixedEvent, type Plan, type PlanItem,
 } from '@/lib/planner';
 import { loadProgress, useProgress, type Progress } from '@/lib/progress';
@@ -159,8 +160,8 @@ function DashboardLoading({ first }: { first: string }) {
 function Today({ uni, first }: { uni: string; first: string }) {
   const { t, fill, plural, dur, err, list, parts } = useI18n();
   const d0 = t.dashboard;
-  const planner = useMemo(() => plannerApi(uni), [uni]);
-  const library = useMemo(() => libraryApi(uni), [uni]);
+  const planner = useMemo(() => plannerApi(uni, true), [uni]);
+  const library = useMemo(() => libraryApi(uni, true), [uni]);
   const progress = useProgress(uni);
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,9 +173,8 @@ function Today({ uni, first }: { uni: string; first: string }) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const plan = await planner.plan();
-      const [courses, assessments, fixed, lib] = await Promise.all([
-        planner.courses(), planner.assessments(), planner.fixedEvents(), library.summary().catch(() => null),
+      const [plan, courses, assessments, fixed, lib] = await Promise.all([
+        planner.plan(), planner.courses(), planner.assessments(), planner.fixedEvents(), library.summary().catch(() => null),
       ]);
       setD({ plan, courses, assessments, fixed, library: lib });
     } catch (e) {
@@ -183,7 +183,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
   }, [planner, library, err]);
   useEffect(() => { void load(); }, [load]);
   // Changes made offline have reached the server: what it made of them is read.
-  useSynced(() => { void load(); loadProgress(uni, true).catch(() => {}); });
+  useSynced(() => void load());
   // A focus timer that has just been saved is a session done.
   useEffect(() => onFocusSaved(() => void load()), [load]);
 
@@ -253,6 +253,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
       ) : <NextExam upcoming={upcoming} courses={courses} plan={plan} risk={risk} className="col-span-12 lg:col-span-4" />}
 
       {error && <div className="col-span-12"><ErrorNote text={error} /></div>}
+      <HowItWent assessments={assessments} courses={courses} today={today} now={plan.nowMinutes} client={planner} onSaved={() => { planner.assessments().then((x) => setD((y) => (y ? { ...y, assessments: x } : y))).catch(() => {}); }} className="col-span-12" />
       <ReminderPrompt className="col-span-12" />
       <FocusBox uni={uni} className="col-span-12" />
 
@@ -381,9 +382,6 @@ function Today({ uni, first }: { uni: string; first: string }) {
     </div>
   );
 }
-
-/** Kinds of deadline that are handed in rather than sat. */
-const HAND_IN = new Set(['assignment', 'project', 'report']);
 
 /** The next exam or deadline: how long until it, how ready you are (its topics mastered or studied), and what follows it. */
 function NextExam({ upcoming, courses, plan, risk, className }: {

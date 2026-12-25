@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One of the colours of ZANORA's widgets (Widgets.java), with a soft light from above. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle">
+        <corners android:radius="26dp"/>
+        <gradient android:angle="315" android:startColor="#2C5866" android:centerColor="#3A6A7A" android:endColor="#497888"/>
+    </shape></item>
+    <item><shape android:shape="rectangle">
+        <corners android:radius="26dp"/>
+        <gradient android:angle="270" android:startColor="#1AFFFFFF" android:centerColor="#00FFFFFF" android:endColor="#00FFFFFF"/>
+        <stroke android:width="1dp" android:color="#33FFFFFF"/>
+    </shape></item>
+</layer-list>

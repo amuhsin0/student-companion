@@ -18,7 +18,9 @@
   --aurora-1: #2f4dff;
   --aurora-2: #7c3aed;
   --aurora-3: #0891b2;
-  --blue: #2747c9;
+  /* Links and other words in the colour: for the light, and below for the dark. */
+  --link: #2747c9;
+  --blue: var(--link);
 
   --navy: #172554;
   --navy-deep: #0b1433;
@@ -61,7 +63,7 @@
 }
 
 [data-theme="dark"] {
-  --blue: #9db0ff;
+  --link: #9db0ff;
   --gold: #fbbf24;
   --gold-soft: #3a2a08;
   --gold-ink: #fbbf24;
@@ -91,14 +93,60 @@
 }
 
 /* Aquamarine: teal into cyan. */
-[data-accent="aquamarine"] { --fill-1: #0f766e; --fill-2: #0e7490; --accent-rgb: 20 184 166; --spark: #a3e635; --aurora-1: #0d9488; --aurora-2: #0ea5b7; --aurora-3: #4f46e5; --blue: #0b635c; --sky-top: #c9ece8; }
-[data-theme="dark"][data-accent="aquamarine"] { --blue: #5eead4; --sky-top: #04211f; }
+[data-accent="aquamarine"] { --fill-1: #0f766e; --fill-2: #0e7490; --accent-rgb: 20 184 166; --spark: #a3e635; --aurora-1: #0d9488; --aurora-2: #0ea5b7; --aurora-3: #4f46e5; --link: #0b635c; --sky-top: #c9ece8; }
+[data-theme="dark"][data-accent="aquamarine"] { --link: #5eead4; --sky-top: #04211f; }
 /* Rubellite: wine into pink. */
-[data-accent="rubellite"] { --fill-1: #be185d; --fill-2: #db2777; --accent-rgb: 219 39 119; --spark: #fb923c; --aurora-1: #e11d62; --aurora-2: #ec4899; --aurora-3: #7c3aed; --blue: #a8124f; --sky-top: #f8d5e5; }
-[data-theme="dark"][data-accent="rubellite"] { --blue: #f9a8d4; --sky-top: #2a0818; }
+[data-accent="rubellite"] { --fill-1: #be185d; --fill-2: #db2777; --accent-rgb: 219 39 119; --spark: #fb923c; --aurora-1: #e11d62; --aurora-2: #ec4899; --aurora-3: #7c3aed; --link: #a8124f; --sky-top: #f8d5e5; }
+[data-theme="dark"][data-accent="rubellite"] { --link: #f9a8d4; --sky-top: #2a0818; }
 /* Onyx: graphite with the logo's gold. */
-[data-accent="onyx"] { --fill-1: #1c1917; --fill-2: #44403c; --accent-rgb: 120 113 108; --spark: #f59e0b; --aurora-1: #a8a29e; --aurora-2: #d6d3d1; --aurora-3: #fcd34d; --blue: #854d0e; --sky-top: #e4e1dd; }
-[data-theme="dark"][data-accent="onyx"] { --fill-1: #44403c; --fill-2: #78716c; --aurora-1: #44403c; --aurora-2: #57534e; --aurora-3: #92400e; --blue: #fbbf24; --sky-top: #16130f; }
+[data-accent="onyx"] { --fill-1: #1c1917; --fill-2: #44403c; --accent-rgb: 120 113 108; --spark: #f59e0b; --aurora-1: #a8a29e; --aurora-2: #d6d3d1; --aurora-3: #fcd34d; --link: #854d0e; --sky-top: #e4e1dd; }
+[data-theme="dark"][data-accent="onyx"] { --fill-1: #44403c; --fill-2: #78716c; --aurora-1: #44403c; --aurora-2: #57534e; --aurora-3: #92400e; --link: #fbbf24; --sky-top: #16130f; }
+/* Lapis: royal blue into sky blue. */
+[data-accent="lapis"] { --fill-1: #1d4ed8; --fill-2: #0369a1; --accent-rgb: 37 99 235; --spark: #fbbf24; --aurora-1: #2563eb; --aurora-2: #0ea5e9; --aurora-3: #6366f1; --link: #1e40af; --sky-top: #cfe0fd; }
+[data-theme="dark"][data-accent="lapis"] { --link: #93c5fd; --sky-top: #061a38; }
+/* Larimar: the grey-blue of the sea, #497888. */
+[data-accent="larimar"] { --fill-1: #3a6677; --fill-2: #497888; --accent-rgb: 91 147 166; --spark: #fcd34d; --aurora-1: #497888; --aurora-2: #5fa3b3; --aurora-3: #6b7fb8; --link: #2b5361; --sky-top: #cfe0e6; }
+[data-theme="dark"][data-accent="larimar"] { --link: #a9d3e0; --sky-top: #0a2028; }
+/* Emerald: deep green. */
+[data-accent="emerald"] { --fill-1: #065f46; --fill-2: #15803d; --accent-rgb: 16 185 129; --spark: #fde047; --aurora-1: #059669; --aurora-2: #22c55e; --aurora-3: #0ea5e9; --link: #065f46; --sky-top: #cbecdb; }
+[data-theme="dark"][data-accent="emerald"] { --link: #6ee7b7; --sky-top: #04211a; }
+/* Jade: quiet green. */
+[data-accent="jade"] { --fill-1: #376650; --fill-2: #4a7a5e; --accent-rgb: 95 154 122; --spark: #fcd34d; --aurora-1: #4f8a69; --aurora-2: #7fae8c; --aurora-3: #4f8f9b; --link: #2c5441; --sky-top: #d3e6da; }
+[data-theme="dark"][data-accent="jade"] { --link: #a7d9be; --sky-top: #0b2018; }
+/* Peridot: olive into lime. */
+[data-accent="peridot"] { --fill-1: #3f6212; --fill-2: #587a0e; --accent-rgb: 132 204 22; --spark: #fb923c; --aurora-1: #65a30d; --aurora-2: #a3c21a; --aurora-3: #0d9488; --link: #3f6212; --sky-top: #e2eec4; }
+[data-theme="dark"][data-accent="peridot"] { --link: #bef264; --sky-top: #131f06; }
+/* Citrine: bronze into gold. */
+[data-accent="citrine"] { --fill-1: #92400e; --fill-2: #b45309; --accent-rgb: 245 158 11; --spark: #22d3ee; --aurora-1: #f59e0b; --aurora-2: #fbbf24; --aurora-3: #ea580c; --link: #8a3d08; --sky-top: #fbe6bd; }
+[data-theme="dark"][data-accent="citrine"] { --link: #fcd34d; --sky-top: #261604; }
+/* Carnelian: orange into red. */
+[data-accent="carnelian"] { --fill-1: #c2410c; --fill-2: #dc2626; --accent-rgb: 249 115 22; --spark: #fde047; --aurora-1: #f97316; --aurora-2: #fb7185; --aurora-3: #f59e0b; --link: #9a3412; --sky-top: #fddcc8; }
+[data-theme="dark"][data-accent="carnelian"] { --link: #fdba74; --sky-top: #2a1006; }
+/* Agate: warm brown. */
+[data-accent="agate"] { --fill-1: #7a4a2c; --fill-2: #94613a; --accent-rgb: 176 122 78; --spark: #5eead4; --aurora-1: #a8714a; --aurora-2: #c89a6a; --aurora-3: #8f6f9c; --link: #6b3f24; --sky-top: #ecdccb; }
+[data-theme="dark"][data-accent="agate"] { --link: #e6bf97; --sky-top: #21150c; }
+/* Ruby: wine into red. */
+[data-accent="ruby"] { --fill-1: #9f1239; --fill-2: #c81e2b; --accent-rgb: 225 29 72; --spark: #fbbf24; --aurora-1: #dc2626; --aurora-2: #e11d48; --aurora-3: #7c3aed; --link: #9b1230; --sky-top: #fbd3d6; }
+[data-theme="dark"][data-accent="ruby"] { --link: #fda4af; --sky-top: #2a060f; }
+/* Quartz: quiet rose. */
+[data-accent="quartz"] { --fill-1: #8a4459; --fill-2: #a2566d; --accent-rgb: 192 122 144; --spark: #fcd34d; --aurora-1: #b5667f; --aurora-2: #d295a8; --aurora-3: #7d74b4; --link: #783a4e; --sky-top: #f1dbe2; }
+[data-theme="dark"][data-accent="quartz"] { --link: #f0b6c6; --sky-top: #25101a; }
+/* Amethyst: purple into magenta. */
+[data-accent="amethyst"] { --fill-1: #7e22ce; --fill-2: #b91cc9; --accent-rgb: 168 85 247; --spark: #facc15; --aurora-1: #9333ea; --aurora-2: #d946ef; --aurora-3: #2563eb; --link: #6b21a8; --sky-top: #ead5fb; }
+[data-theme="dark"][data-accent="amethyst"] { --link: #d8b4fe; --sky-top: #1c0a30; }
+/* Iolite: quiet violet. */
+[data-accent="iolite"] { --fill-1: #55508c; --fill-2: #6e63a3; --accent-rgb: 139 129 196; --spark: #fcd34d; --aurora-1: #6f66ad; --aurora-2: #8f86c9; --aurora-3: #4f8f9b; --link: #48427c; --sky-top: #dedbf0; }
+[data-theme="dark"][data-accent="iolite"] { --link: #c4bdf0; --sky-top: #151330; }
+
+/*
+ * A colour the student picked for behind the screens (Settings › Appearance › Background). lib/backdrop.ts works out its shades
+ * and puts them on <html>. Quiet words and links that stand straight on it are strong enough to read on any colour; on the panes
+ * of glass they are the usual softer ones again.
+ */
+[data-backdrop] { --blue: #101f6b; }
+[data-theme="dark"][data-backdrop] { --blue: #f4f7ff; }
+[data-backdrop] :is(.card, .glass-panel, .glass-float, .glass-bar, dialog, .bg-surface-solid) { --text-muted: #3a4363; --blue: var(--link); }
+[data-theme="dark"][data-backdrop] :is(.card, .glass-panel, .glass-float, .glass-bar, dialog, .bg-surface-solid) { --text-muted: #d3dced; --blue: color-mix(in srgb, var(--link) 72%, #fff); }
 
 @media (prefers-reduced-transparency: reduce) {
   :root, [data-theme="dark"] { --surface: var(--surface-solid); --glass-bar: var(--surface-solid); --glass-float: var(--surface-solid); --glass-light: none; }
@@ -201,6 +249,10 @@ body { font-size: calc(1rem * var(--ts)); font-weight: 500; overflow-wrap: break
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
+/* On a phone the bar at the bottom lies over the page: what is scrolled to, or typed in, stops above it. */
+@media (max-width: 767.9px) {
+  html:has([data-bottom-bar]) { scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+}
 ::selection { background: rgb(var(--accent-rgb) / 0.25); }
 
 :focus-visible {
@@ -232,6 +284,9 @@ body { font-size: calc(1rem * var(--ts)); font-weight: 500; overflow-wrap: break
 .sky canvas[data-on] { opacity: 1; }
 /* Shared building blocks of the app's screens. */
 @layer components {
+  /* A small button made of words only: easy to hit with a finger all the same. */
+  .tap-more { position: relative; }
+  .tap-more::before { content: ''; position: absolute; inset: -0.6rem -0.5rem; }
   /* A pane of glass. On computers it also blurs what is behind it; on phones a screen holds many panes and only the soft sky is
      behind them, so they skip the blur to stay fast. */
   .card {
@@ -294,6 +349,14 @@ body { font-size: calc(1rem * var(--ts)); font-weight: 500; overflow-wrap: break
   .color-block.tone-sun { color: #2b1700; }
   .tone-sun .block-mark { color: rgb(120 60 0 / 0.14); }
   .tone-sun .block-icon { background: rgb(255 255 255 / 0.42); }
+  /* The box that asks how an exam went, and its five steps that grow up one after the other. */
+  .result-box { animation: result-box 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.1) both; transform-origin: 50% 0; }
+  @keyframes result-box { from { opacity: 0; transform: translateY(-8px) scaleY(0.86); } to { opacity: 1; transform: none; } }
+  .result-step { animation: result-step 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; transform-origin: 50% 100%; }
+  @keyframes result-step { from { opacity: 0; transform: scaleY(0.2); } to { transform: none; } }
+  /* A box of Settings opens out of the tile that was tapped. */
+  .box-open { animation: box-open 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; transform-origin: var(--x, 50%) var(--y, 30vh); }
+  @keyframes box-open { from { opacity: 0.2; transform: scale(0.9); } to { opacity: 1; transform: none; } }
   /* The main button of a coloured panel. */
   .btn-sun {
     @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-sun px-5 py-3 text-sm font-extrabold text-on-sun disabled:opacity-60;
@@ -511,7 +574,7 @@ body { font-size: calc(1rem * var(--ts)); font-weight: 500; overflow-wrap: break
 /* --from-x is which side the screen comes from: the side of the tab that was tapped (components/page-transition.tsx). */
 /* It leaves out where it ends: that is each part's own place, so a mirrored icon stays mirrored and a faint part stays faint. */
 @keyframes app-rise {
-  from { opacity: 0; transform: translate(calc(var(--from-x, 0px) * var(--dir-x, 1)), 18px) scale(0.985); }
+  from { opacity: 0.25; transform: translate(calc(var(--from-x, 0px) * var(--dir-x, 1)), 12px); }
 }
 /* The pill under a chosen tab stretches like a drop on its way. */
 @keyframes app-drop {
@@ -645,13 +708,13 @@ body { font-size: calc(1rem * var(--ts)); font-weight: 500; overflow-wrap: break
 }
 
 /* The parts of a screen come in one after another when you change tab, from the side of the tab you chose. */
-.app-page > * > :not(svg) { animation: app-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--late, 0ms) backwards; }
-.app-page > * > :nth-child(2) { --late: 50ms; }
-.app-page > * > :nth-child(3) { --late: 100ms; }
-.app-page > * > :nth-child(4) { --late: 150ms; }
-.app-page > * > :nth-child(5) { --late: 200ms; }
-.app-page > * > :nth-child(6) { --late: 250ms; }
-.app-page > * > :nth-child(n + 7) { --late: 300ms; }
+.app-page > * > :not(svg) { animation: app-rise 0.36s cubic-bezier(0.16, 1, 0.3, 1) var(--late, 0ms) backwards; }
+.app-page > * > :nth-child(2) { --late: 20ms; }
+.app-page > * > :nth-child(3) { --late: 40ms; }
+.app-page > * > :nth-child(4) { --late: 60ms; }
+.app-page > * > :nth-child(5) { --late: 80ms; }
+.app-page > * > :nth-child(6) { --late: 100ms; }
+.app-page > * > :nth-child(n + 7) { --late: 120ms; }
 
 /* Navigation: the sliding highlight, icons that pop when chosen and nudge on hover. */
 .app-indicator { transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1), height 0.3s ease, opacity 0.2s ease; }
@@ -924,7 +987,7 @@ html.js .reveal.is-in { opacity: 1; transform: none; }
   .net *, .net-word, .fill-phone * { animation: none !important; }
   .net::before, .net-moon, .net-sun, .net-stars, .net-bar, .net-row, .brand-name, .fill-level { transition: none !important; }
   .splash-orbit, .menu-in, .sheet-up[open], .sheet-up::backdrop, .glint::after, .wave-x, .turn-to, .flame, .halo, .app-drop, .app-page > * > :not(svg), .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
-  .ring-in, .pulse-dot::after, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
+  .box-open, .result-box, .result-step, .ring-in, .pulse-dot::after, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
     animation: none !important;
   }
   .glint::after, .pulse-dot::after { display: none; }

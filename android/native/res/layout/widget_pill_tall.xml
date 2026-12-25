@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A button that starts the timer, beside others, with its number large. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_pill" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_pill_light">
+    <ImageView android:id="@+id/widget_pill_glyph" android:layout_width="18dp" android:layout_height="18dp" android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_glyph_play" android:layout_marginBottom="5dp"/>
+    <TextView android:id="@+id/widget_pill_number" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="30dp" android:textColor="#312E81" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold" android:fontFamily="sans-serif-black"/>
+    <TextView android:id="@+id/widget_pill_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12.5sp" android:textColor="#312E81" android:maxLines="1" android:ellipsize="end" android:textAlignment="center" android:textDirection="firstStrong" android:includeFontPadding="false" android:textStyle="bold"/>
+</LinearLayout>
