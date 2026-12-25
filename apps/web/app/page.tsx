@@ -5,6 +5,7 @@ import {
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { MIN_AGE, SiteFooter, SiteHeader } from '@/components/legal-page';
+import { OpenApp } from '@/components/open-app';
 import { RecordingGlimpse } from '@/components/recording-glimpse';
 import { RevealObserver } from '@/components/reveal';
 import { Logo } from '@/components/logo';
@@ -70,12 +71,15 @@ export default async function Home() {
               {l.intro}
             </p>
             <div className="welcome-rise mt-8 flex flex-wrap gap-3" style={v({ '--d': '360ms' })}>
-              <Link href="/sign-in" className="glint group inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5">
+              <Link href="/sign-in" className="if-out glint group inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5">
                 {l.start} <ArrowRight size={19} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
               </Link>
-              <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-xl glass-btn px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+              <Link href="/dashboard" className="if-out inline-flex items-center gap-2 rounded-xl glass-btn px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
                 {l.open}
               </Link>
+              <OpenApp className="glint group inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)] transition-transform hover:-translate-y-0.5">
+                {l.open} <ArrowRight size={19} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
+              </OpenApp>
             </div>
             <ul className="welcome-rise mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white" style={v({ '--d': '460ms' })}>
               {l.points.map((point) => (
@@ -163,9 +167,12 @@ export default async function Home() {
           <Logo className="welcome-bob relative mx-auto size-20 drop-shadow-xl" />
           <h2 className="relative mt-6 text-3xl font-bold tracking-tight sm:text-4xl">{l.ctaTitle}</h2>
           <p className="relative mx-auto mt-3 max-w-lg text-white">{l.ctaText}</p>
-          <Link href="/sign-in" className="sheen group relative mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3 text-sm font-bold text-navy shadow-xl transition-transform hover:-translate-y-0.5">
+          <Link href="/sign-in" className="if-out sheen group relative mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3 text-sm font-bold text-navy shadow-xl transition-transform hover:-translate-y-0.5">
             {l.ctaButton} <ArrowRight size={19} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
           </Link>
+          <OpenApp className="sheen group relative mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3 text-sm font-bold text-navy shadow-xl transition-transform hover:-translate-y-0.5">
+            {l.open} <ArrowRight size={19} aria-hidden className="arrow-nudge rtl:-scale-x-100" />
+          </OpenApp>
         </div>
       </section>
 

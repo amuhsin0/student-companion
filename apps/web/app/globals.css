@@ -161,9 +161,9 @@
 :root[data-size="large"] { --ts: 1.13; }
 :root[data-size="xlarge"] { --ts: 1.26; }
 @theme {
-  --text-3xs: calc(0.75rem * var(--ts));
-  --text-2xs: calc(0.8rem * var(--ts));
-  --text-xs: calc(0.86rem * var(--ts));
+  --text-3xs: max(12px, calc(0.75rem * var(--ts)));
+  --text-2xs: max(12px, calc(0.8rem * var(--ts)));
+  --text-xs: max(12px, calc(0.86rem * var(--ts)));
   --text-sm: calc(0.96rem * var(--ts));
   --text-md: calc(1.02rem * var(--ts));
   --text-base: calc(1.07rem * var(--ts));
@@ -823,6 +823,14 @@ html[data-moving] :is(.glint, .pulse-dot)::after { animation-play-state: paused;
 .fade-in { animation: fade-in 0.4s ease both; }
 .orbit { animation: orbit var(--t, 9s) linear infinite; }
 .dash-flow { stroke-dasharray: 6 6; animation: dash-flow 1.2s linear infinite; }
+/* The parts of the storage bar (Settings) grow to their size. */
+@keyframes space-in { from { transform: scaleX(0); } }
+.space-in { transform-origin: left; animation: space-in 0.8s 0.15s cubic-bezier(0.22, 1, 0.36, 1) both; }
+[dir='rtl'] .space-in { transform-origin: right; }
+
+/* The public pages for a visitor (.if-out), and for someone signed in on this device (.if-in). See lib/signed-in.ts. */
+html:not([data-in]) .if-in, html[data-in] .if-out { display: none; }
+
 .skeleton {
   background: linear-gradient(90deg, var(--skeleton) 30%, var(--skeleton-hi) 50%, var(--skeleton) 70%);
   background-size: 200% 100%;
@@ -987,7 +995,7 @@ html.js .reveal.is-in { opacity: 1; transform: none; }
   .net *, .net-word, .fill-phone * { animation: none !important; }
   .net::before, .net-moon, .net-sun, .net-stars, .net-bar, .net-row, .brand-name, .fill-level { transition: none !important; }
   .splash-orbit, .menu-in, .sheet-up[open], .sheet-up::backdrop, .glint::after, .wave-x, .turn-to, .flame, .halo, .app-drop, .app-page > * > :not(svg), .app-pop, .app-hop, .app-badge, .app-float, .app-tutor-glow, .page-icon, .bar-reveal, .grow-up, .pop-in,
-  .box-open, .result-box, .result-step, .ring-in, .pulse-dot::after, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .sheen:hover::after {
+  .box-open, .result-box, .result-step, .ring-in, .pulse-dot::after, .spark-draw, .check-draw, .sparkle, .msg-in, .shake, .fade-in, .orbit, .dash-flow, .skeleton, .splash-bar, .space-in, .sheen:hover::after {
     animation: none !important;
   }
   .glint::after, .pulse-dot::after { display: none; }

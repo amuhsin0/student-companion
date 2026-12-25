@@ -54,7 +54,8 @@ const Env = z
     AWS_ACCESS_KEY_ID: z.string().trim().optional(),
     AWS_SECRET_ACCESS_KEY: z.string().trim().optional(),
     FILES_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/).default('zanora-files'),
-    /** Photos, recordings and (in a personal space) course materials one person can keep, in megabytes. 1024 with file storage, otherwise 150. */
+    /** Photos, recordings and (in a personal space) course materials one person can keep, in megabytes: one storage
+     * for all of it, in all their spaces. 5120 with file storage, otherwise 150. */
     STORAGE_PER_PERSON_MB: z.coerce.number().int().min(1).optional(),
     /** New files are refused once the whole database is this big, in megabytes. Neon's free plan stops at 1024. */
     STORAGE_TOTAL_MB: z.coerce.number().int().min(1).default(850),

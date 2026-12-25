@@ -25,6 +25,7 @@ import { KeepAllCard } from './keep-all';
 import { Profile, yearLine, type Me } from './profile';
 import { SignIn } from './sign-in';
 import { Studies } from './studies';
+import { StorageCard } from './storage';
 import { TwoStep } from './two-step';
 
 /** Each box's own colour and sign. Profile is the wide one on top. */
@@ -138,6 +139,7 @@ function SettingsBoxes() {
     widgets: <WidgetCard />,
     data: (
       <>
+        {uni && <StorageCard uni={uni} />}
         {uni && <KeepAllCard uni={uni} />}
         {uni && <BackupCard uni={uni} email={me.user.email} onRestored={() => { setRestored((n) => n + 1); void load(true); }} />}
         {TUTOR_ON && me.memberships.filter((m) => m.university.kind === 'university' && m.role === 'UNIVERSITY_ADMIN').map((m) => <AiBudgetCard key={m.university.id} uni={m.university.id} name={m.university.name} />)}

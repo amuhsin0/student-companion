@@ -12,6 +12,7 @@ import { useSyncExternalStore } from 'react';
 import type { OwnKind, StudyFile } from './files';
 import { isOfflineError } from './network';
 import { realId } from './pending-ids';
+import { markSignedIn, USER_KEY } from './signed-in';
 import type { CourseDocument } from './tutor';
 
 // ---- Files kept for offline -------------------------------------------------------------------
@@ -376,14 +377,12 @@ export function onWaitingChange(fn: () => void) {
 
 // ---- Clearing ---------------------------------------------------------------------------------
 
-const SAVED_USER = 'zanora-user';
-
 export interface SavedUser { id: string; email: string; displayName: string | null; isPlatformOwner: boolean; locale?: string | null }
 
 /** The person last signed in on this device, for opening the app without the internet. */
 export function savedUser(): SavedUser | null {
   try {
-    const u = JSON.parse(localStorage.getItem(SAVED_USER) ?? 'null') as SavedUser | null;
+    const u = JSON.parse(localStorage.getItem(USER_KEY) ?? 'null') as SavedUser | null;
     return u && typeof u.id === 'string' ? u : null;
   } catch {
     return null;
@@ -395,7 +394,8 @@ export async function rememberUser(u: SavedUser): Promise<void> {
   const before = savedUser();
   if (before && before.id !== u.id) await clearKept();
   try {
-    localStorage.setItem(SAVED_USER, JSON.stringify({ id: u.id, email: u.email, displayName: u.displayName, isPlatformOwner: u.isPlatformOwner, locale: u.locale ?? null }));
+    localStorage.setItem(USER_KEY, JSON.stringify({ id: u.id, email: u.email, displayName: u.displayName, isPlatformOwner: u.isPlatformOwner, locale: u.locale ?? null }));
+    markSignedIn(true);
   } catch { /* Then the app needs the internet to open. */ }
 }
 
@@ -410,8 +410,9 @@ async function clearKept() {
 /** On sign-out: everything this device kept for the person, the files still waiting to be uploaded included. */
 export async function forgetEverything(): Promise<void> {
   await clearKept();
+  markSignedIn(false);
   try {
-    localStorage.removeItem(SAVED_USER);
+    localStorage.removeItem(USER_KEY);
   } catch { /* Not saved. */ }
   waiting = [];
   sending = {};

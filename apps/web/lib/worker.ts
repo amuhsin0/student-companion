@@ -3,6 +3,9 @@
 /** The pages kept for opening at once, and offline (the same list as SCREENS in public/sw.js). */
 const PAGES = ['/dashboard', '/planner', '/courses', '/library', '/progress', '/notifications', '/settings'];
 
+/** Pages outside the app that it links to: kept too, so they open offline. */
+const ALSO = ['/privacy', '/terms'];
+
 /** Remembers when the pages were last kept, and of which version (components/offline.tsx). */
 export const WARM_KEY = 'zanora-warm';
 
@@ -13,7 +16,7 @@ export async function dropPages(): Promise<void> {
     for (const name of await caches.keys()) {
       if (!name.startsWith('zanora-shell')) continue;
       const shell = await caches.open(name);
-      await Promise.all(PAGES.map((p) => shell.delete(new URL(p, window.location.origin).href)));
+      await Promise.all([...PAGES, ...ALSO].map((p) => shell.delete(new URL(p, window.location.origin).href)));
     }
   } catch { /* None are kept here. */ }
 }
@@ -43,7 +46,7 @@ export async function keepPages(ms = 120_000): Promise<boolean> {
   if (!sw) return false;
   const { port1, port2 } = new MessageChannel();
   const answer = new Promise<boolean>((done) => { port1.onmessage = (e: MessageEvent<boolean>) => done(e.data); });
-  sw.postMessage({ type: 'warm', pages: PAGES }, [port2]);
+  sw.postMessage({ type: 'warm', pages: [...PAGES, ...ALSO] }, [port2]);
   const all = await Promise.race([answer, late(ms)]);
   port1.close();
   return all === true;

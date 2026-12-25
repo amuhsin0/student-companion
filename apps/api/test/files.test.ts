@@ -275,6 +275,38 @@ describe('photos and voice recordings', () => {
     await admin.call('delete', `/courses/${c}/enrollments/${SEED.studentA6}`);
   });
 
+  it('has one storage for everything, over all their spaces and not divided by course', async () => {
+    const use = async (p: Person) => (await p.call('get', '/files/storage')).body as { used: number; limit: number; kinds: { kind: string; files: number; size: number }[] };
+    const sum = (u: { kinds: { size: number }[] }) => u.kinds.reduce((n, k) => n + k.size, 0);
+    const before = await use(me);
+    expect(before.limit).toBe(30 * 1024 * 1024);
+    expect(before.used).toBe(sum(before));
+    const theirs = await use(other);
+    // The same person in a university too: a photo they keep there counts against the same storage.
+    const admin = await person(SEED.emails.adminA, SEED.uniA, true);
+    await su.query(`INSERT INTO membership (id, user_id, university_id, role) SELECT gen_random_uuid(), id, $1, 'STUDENT' FROM users WHERE email = 'files@gmail.com'`, [SEED.uniA]);
+    const c = (await admin.call('post', '/courses', { title: 'Second space', term: '2026 Fall' })).body.id;
+    expect((await admin.call('post', `/courses/${c}/enrollments`, { emails: ['files@gmail.com'] })).status).toBeLessThan(300);
+    const there = await person('files@gmail.com', SEED.uniA);
+    expect((await there.add({ kind: 'photo', courseId: c }, PHOTO)).status).toBe(200);
+    const after = await use(me);
+    expect(after.used).toBe(before.used + PHOTO.length);
+    expect(await use(there)).toEqual(after);
+    expect((await me.call('get', `/files?courseId=${course}`)).body.storage).toEqual({ used: after.used, limit: after.limit });
+    // Course materials: their own space's are theirs, a university's are not.
+    const doc = await me.send('post', `/courses/${course}/documents`, Buffer.from('Light bends.'), 'light.txt');
+    expect(doc.status).toBe(201);
+    expect((await use(me)).kinds).toContainEqual({ kind: 'material', files: 1, size: 12 });
+    expect((await admin.send('post', `/courses/${c}/documents`, Buffer.from('Of the university.'), 'uni.txt')).status).toBe(201);
+    expect((await use(there)).used).toBe(after.used + 12);
+    // Nobody else's changes.
+    expect(await use(other)).toEqual(theirs);
+    await me.call('delete', `/documents/${doc.body.id}`);
+    await admin.call('delete', `/courses/${c}/enrollments/${(await su.query("SELECT id FROM users WHERE email = 'files@gmail.com'")).rows[0].id}`);
+    await su.query(`DELETE FROM study_file WHERE course_id = $1`, [c]);
+    await su.query(`DELETE FROM membership WHERE university_id = $1 AND user_id = (SELECT id FROM users WHERE email = 'files@gmail.com')`, [SEED.uniA]);
+  });
+
   it('refuses new files when the whole database is full', async () => {
     const full = await createApp(testConfig({ STORAGE_TOTAL_MB: '1' }));
     await full.init();

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { SHADE_NAMES, isColor, shadesOf } from './backdrop';
+import { USER_KEY } from './signed-in';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = 'zanora-theme';
@@ -29,7 +30,7 @@ const NAV_KEY = 'zanora-nav';
  * (no white flash in dark mode, no jump of the sidebar). It also marks that scripts run, which lets the public pages animate
  * sections in as they scroll into view.
  */
-export const THEME_SCRIPT = `(function(){var e=document.documentElement;e.classList.add('js');try{var t=localStorage.getItem('${KEY}');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);e.dataset.theme=d?'dark':'light';var a=localStorage.getItem('${ACCENT_KEY}');if(${JSON.stringify(ACCENTS)}.indexOf(a)>0)e.dataset.accent=a;var b=JSON.parse(localStorage.getItem('${BACKDROP_KEY}')||'null');if(b){var v=d?b.d:b.l;for(var k in v)e.style.setProperty(k,v[k]);e.dataset.backdrop=b.c}var s=localStorage.getItem('${SIZE_KEY}');if(s!=='normal'&&${JSON.stringify(TEXT_SIZES)}.indexOf(s)>=0)e.dataset.size=s;if(localStorage.getItem('${NAV_KEY}')==='mini')e.dataset.nav='mini'}catch(_){}})()`;
+export const THEME_SCRIPT = `(function(){var e=document.documentElement;e.classList.add('js');try{var t=localStorage.getItem('${KEY}');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);e.dataset.theme=d?'dark':'light';var a=localStorage.getItem('${ACCENT_KEY}');if(${JSON.stringify(ACCENTS)}.indexOf(a)>0)e.dataset.accent=a;var b=JSON.parse(localStorage.getItem('${BACKDROP_KEY}')||'null');if(b){var v=d?b.d:b.l;for(var k in v)e.style.setProperty(k,v[k]);e.dataset.backdrop=b.c}var s=localStorage.getItem('${SIZE_KEY}');if(s!=='normal'&&${JSON.stringify(TEXT_SIZES)}.indexOf(s)>=0)e.dataset.size=s;if(localStorage.getItem('${NAV_KEY}')==='mini')e.dataset.nav='mini';if(localStorage.getItem('${USER_KEY}'))e.dataset.in='1'}catch(_){}})()`;
 
 /** Puts the picked colour's shades on the page, for light or dark as it is now, or takes them away. */
 function paintBackdrop(color: string | null) {

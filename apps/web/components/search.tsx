@@ -12,6 +12,7 @@ import { NAV } from '@/lib/nav';
 import { useOffline } from '@/lib/network';
 import { useWaiting } from '@/lib/offline-store';
 import { appEntries, entriesOf, glimpse, GROUPS, marked, search, wordsOf, type Entry, type Group, type Has, type SearchIndex } from '@/lib/search';
+import { rememberPlace } from '@/lib/signed-in';
 import { closeSearch, forgetSearches, openSearch, rememberSearch, searchesOf, useSearchOpen } from '@/lib/search-state';
 import { documentsApi, type SearchHit } from '@/lib/tutor';
 import { useAuth } from './auth-provider';
@@ -219,7 +220,9 @@ function Panel() {
       case 'go': find(to.target); break;
     }
     const href = to.do === 'page' ? to.href : `/${to.target.page}`;
-    if (path !== href) router.push(href);
+    if (path === href) return;
+    if (href === '/privacy' || href === '/terms') rememberPlace();
+    router.push(href);
   }, [q, user.id, path, router]);
 
   const move = (to: number) => {

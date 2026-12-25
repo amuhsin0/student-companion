@@ -763,7 +763,7 @@ export const ar: Messages = {
       language: { title: 'اللغة', line: 'العربية، الإنجليزية، السورانية، البادينية' },
       alarm: { title: 'المنبه والمؤقت', line: 'المنبهات والنغمات والتركيز' },
       widgets: { title: 'أدوات الشاشة', line: 'خمس أدوات لشاشتك الرئيسية' },
-      data: { title: 'دون إنترنت ونسخ احتياطي', line: 'كل شيء على هاتفك' },
+      data: { title: 'المساحة والنسخ الاحتياطي', line: 'مساحتك، وملفاتك دون إنترنت' },
       about: { title: 'عن ZANORA', line: 'ما يقدّمه، والخصوصية والشروط' },
     },
     addPhoto: 'أضف صورة',
@@ -1251,6 +1251,7 @@ export const ar: Messages = {
       sound: 'نغمة صوت الإشعار اختيار sound ringtone',
       widget: 'الشاشة الرئيسية ويدجت widget',
       email: 'بريد إيميل رسالة يومية email',
+      storage: 'مساحة تخزين ممتلئة حجم ملفات storage space gb',
       keepAll: 'تنزيل تحميل حفظ ملفات إنترنت بدون offline download',
       backup: 'تصدير استعادة نسخة backup',
       delete: 'إزالة مسح إغلاق الحساب delete account',
@@ -1420,7 +1421,7 @@ export const ar: Messages = {
     addSound: 'إضافة ملف صوتي',
     empty: 'لا صور ولا تسجيلات بعد.',
     sending: 'جارٍ حفظ {title}',
-    storage: 'استُخدم {used} من {limit}',
+    storage: 'استخدمت {used} من {limit}، لكل مقرراتك معًا',
     name: 'الاسم',
     deleteConfirm: 'هل تريد حذف {title}؟ لا يمكن التراجع عن ذلك.',
     deleteAria: 'حذف {title}',
@@ -1478,6 +1479,16 @@ export const ar: Messages = {
   },
 
   /** Settings › Everything offline. */
+  /** Settings › Your storage. */
+  storage: {
+    title: 'مساحة التخزين',
+    about: 'مساحة واحدة لكل ما تحتفظ به. استخدمها كما تشاء: كلها لمقرر واحد، أو القليل لكل مقرر.',
+    of: 'مستخدم من {limit}',
+    free: 'بقي {size}',
+    kinds: { photo: 'الصور', audio: 'التسجيلات', pdf: 'ملفات PDF', material: 'مواد المقررات' },
+    none: 'لا شيء هنا بعد. تظهر هنا الصور والتسجيلات والملفات التي تضيفها.',
+  },
+
   keepAll: {
     title: 'كل شيء دون إنترنت',
     about: 'نزّل كل مقرراتك وملاحظاتك واختباراتك وملفاتك على هذا الجهاز، لتُفتح دون إنترنت.',

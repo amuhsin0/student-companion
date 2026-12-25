@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { getI18n } from '@/lib/i18n/server';
 import { LanguageMenu } from './language-switcher';
 import { Logo } from '@/components/logo';
+import { OpenApp } from './open-app';
 
 /** Who to write to about privacy and the terms. Set NEXT_PUBLIC_CONTACT_EMAIL where the website is built (Vercel). */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
 /** When the privacy policy and terms last changed. */
-export const UPDATED = '2026-12-24';
+export const UPDATED = '2026-12-25';
 export const MIN_AGE = 13;
 
 export function Contact() {
@@ -24,9 +25,11 @@ export function SiteBrand({ dark = false }: { dark?: boolean }) {
   );
 }
 
-/** The top bar of the public pages. */
+/** The top bar of the public pages: the way in, which for someone signed in here is straight back into the app. */
 export async function SiteHeader({ dark = false }: { dark?: boolean }) {
   const { t } = await getI18n();
+  const button = `group inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 font-semibold sm:px-4 transition-colors ${dark ? 'glass-btn text-white' : 'btn-primary'}`;
+  const arrow = <ArrowRight size={18} aria-hidden className="arrow-nudge max-[399px]:hidden rtl:-scale-x-100" />;
   return (
     <header className={dark ? 'relative z-10' : 'sticky top-0 z-20 px-3 pt-3'}>
       <div className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-5 ${dark ? 'py-4' : 'glass-panel relative rounded-[22px] py-3'}`}>
@@ -36,12 +39,8 @@ export async function SiteHeader({ dark = false }: { dark?: boolean }) {
           <Link href="/#how" className={`hidden rounded-lg px-3 py-2 transition-colors md:inline-block ${dark ? 'text-white/75 hover:text-white' : 'text-muted hover:text-ink'}`}>{t.site.how}</Link>
           <LanguageMenu onDark={dark} className="hidden sm:flex" />
           <LanguageMenu onDark={dark} iconOnly className="sm:hidden" />
-          <Link
-            href="/sign-in"
-            className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 font-semibold sm:px-4 transition-colors ${dark ? 'glass-btn text-white' : 'btn-primary'}`}
-          >
-            {t.site.signIn} <ArrowRight size={18} aria-hidden className="arrow-nudge max-[399px]:hidden rtl:-scale-x-100" />
-          </Link>
+          <Link href="/sign-in" className={`if-out ${button}`}>{t.site.signIn} {arrow}</Link>
+          <OpenApp className={button}>{t.landing.open} {arrow}</OpenApp>
         </nav>
       </div>
     </header>
@@ -61,7 +60,8 @@ export async function SiteFooter() {
         <div className="flex flex-col gap-4 sm:items-end">
           <LanguageMenu className="w-fit" />
           <nav aria-label={t.site.legal} className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-            <Link href="/sign-in" className="hover:text-ink">{t.site.signIn}</Link>
+            <Link href="/sign-in" className="if-out hover:text-ink">{t.site.signIn}</Link>
+            <OpenApp className="hover:text-ink">{t.landing.open}</OpenApp>
             <Link href="/privacy" className="hover:text-ink">{t.site.privacy}</Link>
             <Link href="/terms" className="hover:text-ink">{t.site.terms}</Link>
             <span dir="ltr">© {new Date().getFullYear()} ZANORA</span>

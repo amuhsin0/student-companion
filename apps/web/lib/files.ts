@@ -20,6 +20,8 @@ export interface StudyFile {
   waiting?: boolean;
 }
 export interface Storage { used: number; limit: number }
+/** What fills a person's one storage, by kind. material: the course materials of their own space. */
+export interface StorageUse extends Storage { kinds: { kind: OwnKind | 'upload' | 'material'; files: number; size: number }[] }
 /** A course or a note: what a photo or recording is kept on. */
 export type Place = { courseId: string } | { noteId: string };
 export interface NewFile {
@@ -99,6 +101,8 @@ export function filesApi(universityId: string, quick = false) {
       const r = await call<{ files: StudyFile[]; storage: Storage }>(`/files?${new URLSearchParams(at)}`);
       return { ...r, files: [...r.files, ...(await waitingAt(at, OWN_KINDS)).map(asFile)] };
     },
+    /** How much of their storage is used, and by what. */
+    storage: () => call<StorageUse>('/files/storage'),
     rename: async (id: string, title: string) => (isWaitingId(id) ? asFile(await updateWaiting(id, { title })) : call<StudyFile>(`/files/${id}`, 'PATCH', { title })),
     /** Into one of the person's folders on its course, or out of it (null). */
     move: async (id: string, folderId: string | null) => (isWaitingId(id) ? asFile(await updateWaiting(id, { folderId })) : call<StudyFile>(`/files/${id}`, 'PATCH', { folderId })),

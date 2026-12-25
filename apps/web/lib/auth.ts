@@ -21,6 +21,9 @@ let accessToken: string | null = null;
 
 /** Whether this page has signed in (it holds an access token). */
 export const signedIn = () => accessToken !== null;
+let out = false;
+/** Whether the server has said, since this page was opened, that nobody is signed in here. */
+export const knownSignedOut = () => out;
 let pending: Promise<SessionUser | null> | null = null;
 let mfaHandler: (() => Promise<boolean>) | null = null;
 let mfaPending: Promise<boolean> | null = null;
@@ -73,11 +76,13 @@ export function refreshSession(): Promise<SessionUser | null> {
       await new Promise((done) => setTimeout(done, wait * 1000));
       r = await ask();
     }
-    if (r.status >= 500 || r.status === 429) {
+    // Only 401 is the server saying that nobody is signed in. Anything else (a gateway refusing or failing, say) says nothing about it.
+    if (!r.ok && r.status !== 401) {
       setOffline(true);
       throw offlineError(new Error(`API ${r.status}`));
     }
     setOffline(false);
+    out = !r.ok;
     if (!r.ok) {
       accessToken = null;
       return null;
@@ -223,6 +228,7 @@ export async function signOut(): Promise<boolean> {
     return false;
   }
   accessToken = null;
+  out = true;
   return true;
 }
 

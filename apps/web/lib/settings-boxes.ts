@@ -6,7 +6,7 @@ const HOME: Record<string, BoxId> = {
   'set-profile': 'profile', 'set-studies': 'profile', 'set-spaces': 'profile',
   'set-signIn': 'security', 'set-twoStep': 'security', 'set-reset': 'security', 'set-delete': 'security',
   'set-notifications': 'notifications', 'set-email': 'notifications', 'set-ai': 'data',
-  'set-theme': 'look', 'set-accent': 'look', 'set-background': 'look', 'set-textSize': 'look', 'set-language': 'language', 'set-widget': 'widgets', 'set-keepAll': 'data', 'set-backup': 'data', 'set-about': 'about',
+  'set-theme': 'look', 'set-accent': 'look', 'set-background': 'look', 'set-textSize': 'look', 'set-language': 'language', 'set-widget': 'widgets', 'set-storage': 'data', 'set-keepAll': 'data', 'set-backup': 'data', 'set-about': 'about',
 };
 export const boxOf = (thing: string | undefined): BoxId | null => (thing && HOME[thing]) || null;
 export const isBox = (x: string | null): x is BoxId => (BOXES as readonly (string | null)[]).includes(x);

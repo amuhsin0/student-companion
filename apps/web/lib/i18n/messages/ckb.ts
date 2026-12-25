@@ -763,7 +763,7 @@ export const ckb: Messages = {
       language: { title: 'زمان', line: 'سۆرانی، بادینی، عەرەبی، ئینگلیزی' },
       alarm: { title: 'ئالارم و کاتژمێر', line: 'ئالارم و دەنگی زەنگ و تەرکیز' },
       widgets: { title: 'ویجێتەکان', line: 'پێنج دانە بۆ شاشەی سەرەکی' },
-      data: { title: 'بێ ئینتەرنێت و یەدەگ', line: 'هەموو شتێک لەسەر مۆبایلەکەت' },
+      data: { title: 'هەڵگرتن و یەدەگ', line: 'شوێنەکەت، و فایلەکانت بێ ئینتەرنێت' },
       about: { title: 'دەربارەی ZANORA', line: 'چی دەکات، تایبەتێتی و مەرجەکان' },
     },
     addPhoto: 'وێنەیەک زیاد بکە',
@@ -1251,6 +1251,7 @@ export const ckb: Messages = {
       sound: 'زەنگ دەنگی ئاگادارکردنەوە هەڵبژاردن sound ringtone',
       widget: 'شاشەی سەرەکی ویجێت widget',
       email: 'ئیمەیڵ نامە ڕۆژانە email',
+      storage: 'شوێن هەڵگرتن پڕ قەبارە فایل storage space gb',
       keepAll: 'داگرتن دابەزاندن پاشەکەوت فایل بێ ئینتەرنێت offline download',
       backup: 'هەناردە گەڕاندنەوە کۆپی backup',
       delete: 'سڕینەوە داخستنی هەژمار delete account',
@@ -1420,7 +1421,7 @@ export const ckb: Messages = {
     addSound: 'زیادکردنی فایلی دەنگ',
     empty: 'هێشتا هیچ وێنە یان تۆمارێک نییە.',
     sending: '{title} پاشەکەوت دەکرێت',
-    storage: '{used} لە {limit} بەکارهێنراوە',
+    storage: '{used} لە {limit} بەکارهێنراوە، بۆ هەموو کۆرسەکان پێکەوە',
     name: 'ناو',
     deleteConfirm: '{title} بسڕدرێتەوە؟ ناتوانرێت بگەڕێنرێتەوە.',
     deleteAria: 'سڕینەوەی {title}',
@@ -1470,6 +1471,16 @@ export const ckb: Messages = {
   },
 
   /** Settings › Everything offline. */
+  /** Settings › Your storage. */
+  storage: {
+    title: 'شوێنی هەڵگرتن',
+    about: 'یەک شوێن بۆ هەموو ئەوەی هەڵیدەگریت. چۆنت دەوێت وا بەکاریبهێنە: هەمووی بۆ یەک کۆرس، یان کەمێک بۆ هەر یەکێک.',
+    of: 'لە {limit} بەکارهێنراوە',
+    free: '{size} ماوە',
+    kinds: { photo: 'وێنەکان', audio: 'تۆمارەکان', pdf: 'فایلەکانی PDF', material: 'کەرەستەکانی کۆرس' },
+    none: 'هێشتا هیچ لێرە نییە. ئەو وێنە، تۆمار و فایلانەی زیادیان دەکەیت لێرە دەردەکەون.',
+  },
+
   keepAll: {
     title: 'هەموو شتێک بێ ئینتەرنێت',
     about: 'هەموو کۆرس، تێبینی، تاقیکردنەوە و فایلەکانت بۆ ئەم ئامێرە دابگرە، تا بێ ئینتەرنێت بکرێنەوە.',

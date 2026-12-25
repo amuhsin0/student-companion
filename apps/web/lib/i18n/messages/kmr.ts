@@ -763,7 +763,7 @@ export const kmr: Messages = {
       language: { title: 'زمان', line: 'بادینی، سۆرانی، عەرەبی، ئینگلیزی' },
       alarm: { title: 'ئالارم و دەمژمێر', line: 'ئالارم و دەنگێ زەنگێ و تەرکیز' },
       widgets: { title: 'ویجێت', line: 'پێنج ویجێت بۆ شاشا سەرەکی' },
-      data: { title: 'بێ ئینتەرنێت و یەدەک', line: 'هەمی تشت ل سەر مۆبایلا تە' },
+      data: { title: 'جهێ فایلان و یەدەک', line: 'جهێ تە، و فایلێن تە بێ ئینتەرنێت' },
       about: { title: 'دەربارەی ZANORA', line: 'چ دکەت، تایبەتمەندی و مەرج' },
     },
     addPhoto: 'وێنەیەکێ زێدە بکە',
@@ -1251,6 +1251,7 @@ export const kmr: Messages = {
       sound: 'زەنگ دەنگێ ئاگەهداریێ هەلبژارتن sound ringtone',
       widget: 'شاشا سەرەکی ویجێت widget',
       email: 'ئیمەیل نامە ڕۆژانە email',
+      storage: 'جهـ پاراستن تژی قەبارە فایل storage space gb',
       keepAll: 'داگرتن پاشەکەفت فایل بێ ئینتەرنێت offline download',
       backup: 'هنارتن زڤڕاندن کۆپی backup',
       delete: 'ژێبرن گرتنا هەژمارێ delete account',
@@ -1420,7 +1421,7 @@ export const kmr: Messages = {
     addSound: 'زێدەکرنا فایلەکێ دەنگی',
     empty: 'هێشتا چ وێنە یان تۆمار نینن.',
     sending: '{title} پاشەکەفت دبیت',
-    storage: '{used} ژ {limit} هاتیە بکارئینان',
+    storage: '{used} ژ {limit} هاتیە بکارئینان، بۆ هەمی کۆرسان پێکڤە',
     name: 'ناڤ',
     deleteConfirm: 'دێ {title} ژێبەی؟ نائێتە زڤڕاندن.',
     deleteAria: 'ژێبرنا {title}',
@@ -1470,6 +1471,16 @@ export const kmr: Messages = {
   },
 
   /** Settings › Everything offline. */
+  /** Settings › Your storage. */
+  storage: {
+    title: 'جهێ پاراستنێ',
+    about: 'ئێک جهـ بۆ هەمی تشتێن تو دپارێزی. چاوا تە بڤێت وەسا بکاربینە: هەمی بۆ ئێک کۆرسێ، یان کێمەک بۆ هەر ئێکێ.',
+    of: 'ژ {limit} هاتیە بکارئینان',
+    free: '{size} مایە',
+    kinds: { photo: 'وێنە', audio: 'تۆمار', pdf: 'فایلێن PDF', material: 'کەرەستێن کۆرسان' },
+    none: 'هێشتا چ ل ڤێرێ نینە. ئەو وێنە، تۆمار و فایلێن تو زێدە دکەی ل ڤێرێ دیار دبن.',
+  },
+
   keepAll: {
     title: 'هەمی تشت بێ ئینتەرنێت',
     about: 'هەمی کۆرس، تێبینی، تاقیکرن و فایلێن خۆ بۆ ڤی ئامیری داگرە، دا بێ ئینتەرنێت ڤەبن.',

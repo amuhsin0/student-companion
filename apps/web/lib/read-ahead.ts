@@ -83,7 +83,7 @@ export async function readAhead(uni: string, all: boolean, step: (share: number)
       // The search, which then finds things without the internet too.
       () => api('/search', { universityId: uni }),
       // Settings.
-      ...['/notifications/count', '/notifications/preferences', '/departments', '/me/mfa'].map((path) => () => api(path, path === '/me/mfa' ? {} : { universityId: uni })),
+      ...['/notifications/count', '/notifications/preferences', '/departments', '/files/storage', '/me/mfa'].map((path) => () => api(path, path === '/me/mfa' ? {} : { universityId: uni })),
     ]),
   ]);
 

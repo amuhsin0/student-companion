@@ -1,12 +1,22 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { API_URL } from '@/lib/auth';
+import { API_URL, knownSignedOut, refreshSession } from '@/lib/auth';
+import { isOfflineError } from '@/lib/network';
+import { savedUser } from '@/lib/offline-store';
 
+/** How long to wait for the server's word before the app opens with what this device saved: it waits for the rest itself. */
+const PATIENCE_MS = 6000;
+
+/**
+ * The way in with Google. Someone still signed in on this device does not sign in again, whatever link brought them here: they
+ * go straight to where they were going, unless the server says they are signed out.
+ */
 export function SignInForm() {
   const { t } = useI18n();
+  const router = useRouter();
   const ERRORS: Record<string, string> = t.signIn.errors;
   const params = useSearchParams();
   const error = params.get('error');
@@ -15,6 +25,28 @@ export function SignInForm() {
   const returnTo = asked.startsWith('/') && !asked.startsWith('//') && !asked.startsWith('/\\') ? asked : '/dashboard';
   // Unknown until the API answers; the button shows meanwhile.
   const [google, setGoogle] = useState<boolean | null>(null);
+  const [out, setOut] = useState(!!error);
+  useEffect(() => {
+    if (error || knownSignedOut() || !savedUser()) return setOut(true);
+    let live = true;
+    const open = () => { if (live) router.replace(returnTo); };
+    const slow = window.setTimeout(open, PATIENCE_MS);
+    refreshSession().then((u) => {
+      window.clearTimeout(slow);
+      if (u) open();
+      else if (live) setOut(true);
+    }, (e) => {
+      window.clearTimeout(slow);
+      if (isOfflineError(e)) open();
+      else if (live) setOut(true);
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(slow);
+    };
+    // Once, as the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     fetch(`${API_URL}/auth/providers`).then((r) => r.json()).then((p: { google?: boolean }) => setGoogle(!!p.google)).catch(() => {});
   }, []);
@@ -26,6 +58,13 @@ export function SignInForm() {
           {ERRORS[error] ?? ERRORS.sso_failed}
         </p>
       )}
+      {!out && (
+        <p role="status" className="if-in mt-8 rounded-xl border border-line bg-bg-subtle px-4 py-3.5 text-center text-md font-semibold text-ink">
+          {t.account.opening}
+          <span aria-hidden className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line"><span className="splash-bar block h-full w-1/3 rounded-full bg-gradient-to-r from-blue-fill via-fill-2 to-gold" /></span>
+        </p>
+      )}
+      <div className={out ? undefined : 'if-out'}>
       {google === false ? (
         <p className="mt-6 rounded-lg border border-line bg-bg-subtle px-3 py-2 text-sm text-muted">{ERRORS.google_off}</p>
       ) : (
@@ -37,6 +76,7 @@ export function SignInForm() {
           {t.signIn.google}
         </a>
       )}
+      </div>
     </>
   );
 }

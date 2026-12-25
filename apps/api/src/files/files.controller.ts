@@ -18,6 +18,12 @@ export class FilesController {
     return this.files.list(q);
   }
 
+  /** What fills the person's storage, for Settings. */
+  @Get('storage')
+  storage() {
+    return this.files.storageUse();
+  }
+
   @Post()
   @RateLimit('files')
   begin(@Body(new ZodPipe(FileBegin)) body: FileBegin) {

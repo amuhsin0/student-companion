@@ -778,7 +778,7 @@ export const en = {
       language: { title: 'Language', line: 'English, Arabic, Sorani, Badini' },
       alarm: { title: 'Alarm and timer', line: 'Alarms, ringtones and focus' },
       widgets: { title: 'Widgets', line: 'Five for your Home screen' },
-      data: { title: 'Offline and backup', line: 'Everything on your phone' },
+      data: { title: 'Storage and backup', line: 'Your space, and files offline' },
       about: { title: 'About ZANORA', line: 'What it does, privacy and terms' },
     },
     addPhoto: 'Add a photo',
@@ -1269,6 +1269,7 @@ export const en = {
       sound: 'ringtone tone notification sound choose',
       widget: 'home screen next class',
       email: 'mail daily message',
+      storage: 'space full gb free room files size',
       keepAll: 'offline download save files internet everything storage',
       backup: 'export restore save copy',
       delete: 'remove erase close account',
@@ -1438,7 +1439,7 @@ export const en = {
     addSound: 'Add a sound file',
     empty: 'No photos or recordings yet.',
     sending: 'Saving {title}',
-    storage: '{used} of {limit} used',
+    storage: '{used} of your {limit} used, all courses together',
     name: 'Name',
     deleteConfirm: 'Delete {title}? This cannot be undone.',
     deleteAria: 'Delete {title}',
@@ -1494,6 +1495,16 @@ export const en = {
   },
 
   /** Settings › Everything offline. */
+  /** Settings › Your storage. */
+  storage: {
+    title: 'Your storage',
+    about: 'One space for everything you keep. Use it as you like: all of it for one course, or a little for each.',
+    of: 'of {limit} used',
+    free: '{size} free',
+    kinds: { photo: 'Photos', audio: 'Recordings', pdf: 'PDFs', material: 'Course materials' },
+    none: 'Nothing here yet. The photos, recordings and files you add show up here.',
+  },
+
   keepAll: {
     title: 'Everything offline',
     about: 'Download all your courses, notes, quizzes and files to this device, so they open without the internet.',

@@ -307,7 +307,7 @@ function Today({ uni, first }: { uni: string; first: string }) {
                       aria-pressed={!!r.item.done}
                       disabled={busy}
                       onClick={(e) => toggle(r.item!, e.currentTarget)}
-                      className={`grid size-6 shrink-0 place-items-center rounded-full border-2 transition-all duration-200 active:scale-90 ${
+                      className={`tap-more grid size-6 shrink-0 place-items-center rounded-full border-2 transition-all duration-200 active:scale-90 ${
                         r.item.done ? 'border-success-fill bg-success-fill text-white' : 'border-line bg-surface-solid hover:border-blue hover:shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.14)]'
                       }`}
                     >

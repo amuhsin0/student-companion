@@ -2,7 +2,7 @@ import type { Group } from '@/lib/search';
 import type { IconName } from '@/lib/search-look';
 import {
   AlarmClock, Archive, Bell, BookOpen, CalendarCheck, CalendarClock, CalendarDays, CircleHelp, Clock, CloudDownload, FileDown, FilePdf, FileText, Files, Folder, Globe, GraduationCap,
-  ImageIcon, Languages, Layers, LayoutDashboard, LayoutGrid, LineChart, LinkIcon, ListChecks, Mail, MessageCircle, Mic, MonitorPlay, MonitorSmartphone, Moon, NotebookPen,
+  HardDrive, ImageIcon, Languages, Layers, LayoutDashboard, LayoutGrid, LineChart, LinkIcon, ListChecks, Mail, MessageCircle, Mic, MonitorPlay, MonitorSmartphone, Moon, NotebookPen,
   RotateCcw, Settings, ShieldCheck, Sparkles, SunMoon, Timer, Trash2, TriangleAlert, University, User, Volume2, Youtube, type IconType,
 } from './icons';
 
@@ -52,7 +52,7 @@ export const RESULT_LOOK: Record<IconName, { icon: IconType; tone: string }> = {
   widget: { icon: LayoutGrid, tone: 'violet' },
   mail: { icon: Mail, tone: 'blue' },
   download: { icon: CloudDownload, tone: 'indigo' },
-  backup: { icon: Archive, tone: 'blue' },
+  backup: { icon: Archive, tone: 'blue' }, storage: { icon: HardDrive, tone: 'blue' },
   trash: { icon: Trash2, tone: 'rose' },
 };
 

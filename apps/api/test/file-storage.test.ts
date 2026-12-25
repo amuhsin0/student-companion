@@ -109,7 +109,8 @@ describe('keeping files in file storage', () => {
     expect((await other.call('get', `/files/${r.body.id}/parts/0`)).status).toBe(404);
 
     const list = (await me.call('get', `/files?courseId=${course}`)).body;
-    expect(list.storage).toEqual({ used: long.length, limit: 1024 * 1024 * 1024 });
+    // All of the 5 GB is theirs, for one course or for many.
+    expect(list.storage).toEqual({ used: long.length, limit: 5 * 1024 * 1024 * 1024 });
 
     expect((await me.call('delete', `/files/${r.body.id}`)).status).toBe(204);
     expect(await sweep()).toBe(3);

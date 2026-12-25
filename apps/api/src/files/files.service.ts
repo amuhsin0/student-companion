@@ -162,11 +162,23 @@ export class FilesService {
     return { originalname: f.filename, buffer: Buffer.concat(await Promise.all(parts.map((p) => this.store.read(p)))), size: f.size };
   }
 
-  /** How much of their space this person's files take up, with the course materials in their personal space. */
+  /** What fills this person's storage, by kind. */
+  storageUse() {
+    return this.db.tx(async (tx) => ({ kinds: await this.kinds(tx), ...(await this.storage(tx)) }));
+  }
+
+  /**
+   * How much this person keeps, and how much they may. It is one storage for everything, never divided: all of it can go to one
+   * course, and every space they have counts together, with the course materials of their own.
+   */
   async storage(tx: Tx) {
-    const files = await tx.studyFile.aggregate({ _sum: { size: true } });
-    const documents = ctx().personal ? await tx.document.aggregate({ _sum: { size: true } }) : null;
-    return { used: (files._sum.size ?? 0) + (documents?._sum.size ?? 0), limit: (this.config.STORAGE_PER_PERSON_MB ?? (this.store.on ? 1024 : 150)) * MB };
+    const used = (await this.kinds(tx)).reduce((sum, k) => sum + k.size, 0);
+    return { used, limit: (this.config.STORAGE_PER_PERSON_MB ?? (this.store.on ? 5120 : 150)) * MB };
+  }
+
+  private async kinds(tx: Tx): Promise<{ kind: FileKind | 'material'; files: number; size: number }[]> {
+    const rows = await tx.$queryRaw<{ kind: FileKind | 'material'; files: number; size: bigint }[]>`SELECT kind, files, size FROM app_storage_used()`;
+    return rows.map((r) => ({ ...r, size: Number(r.size) }));
   }
 
   /** Refuses a file that would go over the person's space, or fill the space everyone shares. */

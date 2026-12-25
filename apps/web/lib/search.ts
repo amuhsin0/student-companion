@@ -162,6 +162,7 @@ export function appEntries({ t }: Pick<Speech, 't'>, has: Has): Entry[] {
     { ...set('notifications', 'sound', t.sounds.notice, s.words.sound), key: 'set-sound' },
     ...(has.phone ? [set('widget', 'widget', t.glance.title, `${s.words.widget} ${Object.values(t.glance.kinds).map((k) => k.name).join(' ')}`)] : []),
     ...(has.email ? [set('email', 'mail', t.settings.emailTitle)] : []),
+    set('storage', 'storage', t.storage.title),
     set('keepAll', 'download', t.keepAll.title),
     set('backup', 'backup', t.settings.backupTitle),
     ...(has.owner ? [set('reset', 'lock', t.settings.resetTitle, '')] : []),
